@@ -53,6 +53,8 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+const APP_VERSION = 'v1.2.0 PRO';
+
 // HELPER DE CORREO DE ALTA GAMA CON AVISO INFORMATIVO
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
   if (!to) return;
@@ -456,15 +458,15 @@ function HelpModal({ isOpen, onClose, rol }) {
             <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400"><HelpCircle className="w-5 h-5" /></div>
             <div>
               <h3 className="text-lg font-black text-white">Guía de Uso • CC Athletics</h3>
-              <p className="text-xs text-slate-400">Todo lo que necesitas saber de la plataforma</p>
+              <p className="text-xs text-slate-400">Todo lo que necesitas saber de la plataforma ({APP_VERSION})</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Control de Chat (Switch)</h4>
-            <p>Carlos puede abrir o cerrar el chat general desde su panel para evitar saturación de mensajes fuera de horario.</p>
+            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Gestión de Alumnos y Cargas Masivas</h4>
+            <p>Puedes ver los perfiles y progreso de tus atletas, además de importar planillas de entrenamiento vía Excel.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">¡Entendido!</button>
@@ -760,7 +762,7 @@ export default function App() {
           <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shadow-lg shadow-emerald-500/20">
             <Dumbbell className="w-8 h-8 text-emerald-400 animate-bounce" />
           </div>
-          <span className="text-xs font-black tracking-widest uppercase text-slate-400">CC Athletics</span>
+          <span className="text-xs font-black tracking-widest uppercase text-slate-400">CC Athletics • {APP_VERSION}</span>
         </div>
       </div>
     );
@@ -829,7 +831,7 @@ export default function App() {
                 CC Athletics
               </h1>
               <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-400 mt-1">
-                Carlos Curinao • Performance
+                Carlos Curinao • Performance ({APP_VERSION})
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-1.5 mt-4">
@@ -1034,6 +1036,7 @@ export default function App() {
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   {profile?.rol || 'USER'}
                 </span>
+                <span className="text-[9px] text-slate-500 font-semibold">{APP_VERSION}</span>
               </div>
               <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -1150,8 +1153,160 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   );
 }
 
+// ----------------------------------------------------
+// VISTA DE GESTIÓN DE ALUMNOS (Para el Coach)
+// ----------------------------------------------------
+function CoachAlumnosView({ alumnos = [], onBack }) {
+  const [busqueda, setBusqueda] = useState('');
+
+  const alumnosFiltrados = alumnos.filter(a => 
+    a.nombre?.toLowerCase().includes(busqueda.toLowerCase()) || 
+    a.email?.toLowerCase().includes(busqueda.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 border border-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
+          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
+        </button>
+        <div className="relative flex-1 max-w-xs ml-4">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar alumno..."
+            className="w-full bg-slate-950 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+      </div>
+
+      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <h3 className="text-lg font-black text-white flex items-center gap-2">
+          <Users className="w-5 h-5 text-emerald-400" /> Directorio de Atletas ({alumnos.length})
+        </h3>
+
+        {alumnosFiltrados.length === 0 ? (
+          <div className="text-center py-14 bg-slate-950/50 rounded-2xl border border-white/5">
+            <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
+            <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron atletas</p>
+          </div>
+        ) : (
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            {alumnosFiltrados.map((al) => (
+              <div key={al.id} className="bg-slate-950/85 border border-white/10 rounded-2xl p-4 flex items-center gap-4">
+                <div className="w-12 h-12 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0">
+                  {al.avatar || '💪'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-black text-white text-sm truncate">{al.nombre}</p>
+                  <p className="text-xs text-emerald-400 truncate">{al.email || 'Sin correo registrado'}</p>
+                  <p className="text-[11px] text-slate-400 truncate mt-0.5">📱 {al.telefono || 'Sin WhatsApp'}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------------------------------
+// VISTA DE CARGA EXCEL / PLANILLAS (Para el Coach)
+// ----------------------------------------------------
+function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
+  const [archivo, setArchivo] = useState(null);
+  const [cargando, setCargando] = useState(false);
+
+  const handleFileUpload = async (e) => {
+    e.preventDefault();
+    if (!archivo) return alert('Selecciona un archivo Excel primero.');
+    setCargando(true);
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = XLSX.utils.sheet_to_json(worksheet);
+
+        let count = 0;
+        for (const row of rows) {
+          const emailAlumno = row.Email || row.Correo;
+          const alumnoEncontrado = alumnos.find(a => a.email?.toLowerCase() === emailAlumno?.toLowerCase());
+          
+          if (alumnoEncontrado && row.Ejercicio && row.Peso) {
+            await supabase.from('historial_cargas').insert([{
+              alumno_id: alumnoEncontrado.id,
+              ejercicio: row.Ejercicio,
+              series: parseInt(row.Series) || 4,
+              repeticiones: parseInt(row.Reps) || 10,
+              peso_kg: parseFloat(row.Peso) || 0,
+              rpe: parseInt(row.RPE) || 8,
+              notas_tecnicas: row.Notas || null,
+              fecha: parseExcelDate(row.Fecha) || new Date().toISOString().split('T')[0]
+            }]);
+            count++;
+          }
+        }
+
+        notify(`📊 ¡Proceso exitoso! Se importaron ${count} registros desde Excel.`);
+        setArchivo(null);
+      } catch (err) {
+        alert('Error procesando el archivo: ' + err.message);
+      } finally {
+        setCargando(false);
+      }
+    };
+    reader.readAsArrayBuffer(archivo);
+  };
+
+  return (
+    <div className="space-y-6">
+      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 border border-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
+        <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
+      </button>
+
+      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-5 max-w-xl mx-auto">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-cyan-500/15 rounded-2xl text-cyan-400"><Upload className="w-6 h-6" /></div>
+          <div>
+            <h3 className="text-lg font-black text-white">Importar Planilla de Cargas (Excel)</h3>
+            <p className="text-xs text-slate-400">Sube un archivo .xlsx con columnas: Email, Ejercicio, Series, Reps, Peso, RPE, Fecha</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleFileUpload} className="space-y-4">
+          <div className="border-2 border-dashed border-white/10 rounded-2xl p-6 text-center bg-slate-950/60">
+            <input 
+              type="file" 
+              accept=".xlsx, .xls, .csv" 
+              onChange={(e) => setArchivo(e.target.files[0])} 
+              className="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400 cursor-pointer"
+            />
+            {archivo && <p className="text-xs font-bold text-emerald-400 mt-3">Archivo seleccionado: {archivo.name}</p>}
+          </div>
+
+          <button 
+            type="submit" 
+            disabled={cargando || !archivo} 
+            className="w-full bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50"
+          >
+            {cargando ? 'Procesando Planilla...' : 'Cargar y Sincronizar Cargas'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function CoachDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
+  const [subView, setSubView] = useState(null); // 'alumnos' o 'excel'
   const [disponibilidad, setDisponibilidad] = useState([]);
   const [reservas, setReservas] = useState([]);
   const [alumnos, setAlumnos] = useState([]);
@@ -1457,6 +1612,14 @@ function CoachDashboard({ session, profile, notify }) {
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
 
+  if (subView === 'alumnos') {
+    return <CoachAlumnosView alumnos={alumnos} onBack={() => setSubView(null)} />;
+  }
+
+  if (subView === 'excel') {
+    return <CoachCargaExcelView alumnos={alumnos} notify={notify} onBack={() => setSubView(null)} />;
+  }
+
   return (
     <div className="space-y-6">
       {agendaVacia && (
@@ -1482,7 +1645,7 @@ function CoachDashboard({ session, profile, notify }) {
       {/* TARJETAS SUPERIORES INTERACTIVAS */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <div 
-          onClick={() => setActiveTab('chat')}
+          onClick={() => setSubView('alumnos')}
           className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-emerald-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
         >
           <Users className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -1605,11 +1768,11 @@ function CoachDashboard({ session, profile, notify }) {
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
                     <option value="Presencial">📍 Presencial</option>
                     <option value="Online">💻 Online</option>
                   </select>
-                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
                 </div>
                 <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
                 <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">Publicar Semana</button>
@@ -1657,8 +1820,21 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
+            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-black text-white">Importar Planilla Excel</h2>
+                <p className="text-xs text-slate-400">Carga masiva de levantamientos y marcas</p>
+              </div>
+              <button 
+                onClick={() => setSubView('excel')}
+                className="px-4 py-2.5 bg-cyan-500 text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all"
+              >
+                <Upload className="w-4 h-4" /> Subir Excel
+              </button>
+            </div>
+
             <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-              <h2 className="text-lg font-black">Registrar Marca / PR</h2>
+              <h2 className="text-lg font-black">Registrar Marca / PR Manual</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
                 <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
                   <option value="">-- Selecciona un alumno --</option>
@@ -1796,7 +1972,6 @@ function StudentDashboard({ session, profile, notify }) {
     const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
     const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
     
-    // Contar cuántas reservas tiene cada bloque para respetar cupos máximos
     const conteoReservas = {};
     (todasRes || []).forEach(r => {
       conteoReservas[r.disponibilidad_id] = (conteoReservas[r.disponibilidad_id] || 0) + 1;
@@ -1806,7 +1981,7 @@ function StudentDashboard({ session, profile, notify }) {
       const dispValida = disp.filter((d) => {
         const inscritos = conteoReservas[d.id] || 0;
         const cuposMax = d.cupos_max || 1;
-        if (inscritos >= cuposMax) return false; // Lleno
+        if (inscritos >= cuposMax) return false;
 
         if (d.fecha > hoyStr) return true;
         if (d.fecha === hoyStr) {
@@ -1851,7 +2026,6 @@ function StudentDashboard({ session, profile, notify }) {
     const correoDestino = profile?.email || session.user.email;
     const nombreAtleta = profile?.nombre || 'Atleta';
 
-    // 1. Enviar confirmación al alumno
     await enviarNotificacionCorreo({
       to: correoDestino,
       subject: '🔥 Cupo Confirmado • CC Athletics',
@@ -1866,7 +2040,6 @@ function StudentDashboard({ session, profile, notify }) {
       esAlerta: false
     });
 
-    // 2. Enviar aviso al correo de Carlos
     await enviarNotificacionCorreo({
       to: 'Carloscurinao@icloud.com',
       subject: `📌 Nueva Reserva • ${nombreAtleta}`,
@@ -1902,7 +2075,6 @@ function StudentDashboard({ session, profile, notify }) {
       return;
     }
 
-    // 1. Notificar al alumno
     await enviarNotificacionCorreo({
       to: correoAlumno,
       subject: '❌ Reserva Cancelada • CC Athletics',
@@ -1915,7 +2087,6 @@ function StudentDashboard({ session, profile, notify }) {
       esAlerta: true
     });
 
-    // 2. Notificar al Coach Carlos
     await enviarNotificacionCorreo({
       to: 'Carloscurinao@icloud.com',
       subject: `⚠️ Cancelación de Reserva • ${nombreAlumno}`,
