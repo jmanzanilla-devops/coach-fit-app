@@ -39,7 +39,8 @@ import {
   Eye,
   EyeOff,
   Phone,
-  Sparkles
+  Sparkles,
+  AlertTriangle
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -473,19 +474,13 @@ export default function App() {
     );
   }
 
-  // ----------------------------------------------------
-  // PANTALLA DE LOGIN / REGISTRO RENOVADA (CYBER-ATHLETIC)
-  // ----------------------------------------------------
   if (!session) {
     return (
       <div className="min-h-screen bg-[#04070f] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
-        {/* Efectos ambientales de luz */}
         <div className="absolute -top-32 -left-32 w-[450px] h-[450px] bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none" />
         <div className="absolute -bottom-36 -right-32 w-[450px] h-[450px] bg-cyan-500/15 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-md w-full space-y-4 relative z-10">
-          {/* Banner de Despedida al Cerrar Sesión */}
           {logoutFarewell && (
             <div className="bg-slate-900/90 backdrop-blur-xl border border-emerald-500/40 rounded-2xl p-4 shadow-xl flex items-start gap-3 animate-fadeIn">
               <div className="p-2 bg-emerald-500/15 rounded-xl text-emerald-400 shrink-0 mt-0.5">
@@ -495,19 +490,11 @@ export default function App() {
                 <p className="text-xs font-bold text-white">Sesión Finalizada</p>
                 <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{logoutFarewell}</p>
               </div>
-              <button
-                onClick={() => setLogoutFarewell(null)}
-                className="text-slate-500 hover:text-white text-xs font-bold px-1.5"
-                title="Cerrar aviso"
-              >
-                ✕
-              </button>
+              <button onClick={() => setLogoutFarewell(null)} className="text-slate-500 hover:text-white text-xs font-bold px-1.5">✕</button>
             </div>
           )}
 
-          {/* Tarjeta Principal de Acceso */}
           <div className="bg-slate-900/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-8 shadow-2xl">
-            {/* Marca y Logo */}
             <div className="text-center mb-6">
               <div className="relative inline-flex mb-4">
                 <div className="absolute inset-0 bg-emerald-500/30 rounded-3xl blur-xl" />
@@ -523,7 +510,6 @@ export default function App() {
                 Carlos Curinao • Performance
               </p>
 
-              {/* Píldoras de propuesta de valor */}
               <div className="flex flex-wrap items-center justify-center gap-1.5 mt-4">
                 <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
                   <Calendar className="w-3 h-3 text-emerald-400" /> Agenda 24/7
@@ -537,16 +523,13 @@ export default function App() {
               </div>
             </div>
 
-            {/* Selector visual de modo (Login / Registro) */}
             {authMode !== 'forgot' && (
               <div className="grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl border border-white/10 mb-6">
                 <button
                   type="button"
                   onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
                   className={`py-2.5 rounded-xl text-xs font-black transition-all ${
-                    authMode === 'login'
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md shadow-emerald-500/20'
-                      : 'text-slate-400 hover:text-white'
+                    authMode === 'login' ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   Iniciar Sesión
@@ -555,9 +538,7 @@ export default function App() {
                   type="button"
                   onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
                   className={`py-2.5 rounded-xl text-xs font-black transition-all ${
-                    authMode === 'signup'
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md shadow-emerald-500/20'
-                      : 'text-slate-400 hover:text-white'
+                    authMode === 'signup' ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   Crear Cuenta
@@ -592,11 +573,10 @@ export default function App() {
                         value={nombre}
                         onChange={(e) => setNombre(e.target.value)}
                         placeholder="Ej. Andrés Manzanilla"
-                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
-
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">WhatsApp (Opcional)</label>
                     <div className="relative">
@@ -606,7 +586,7 @@ export default function App() {
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
                         placeholder="+56 9 1234 5678"
-                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
@@ -623,7 +603,7 @@ export default function App() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="atleta@correo.com"
-                    className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                    className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -636,7 +616,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => { setAuthMode('forgot'); setAuthError(null); setAuthMessage(null); }}
-                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
+                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
                       >
                         ¿Olvidaste tu clave?
                       </button>
@@ -651,13 +631,12 @@ export default function App() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-11 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                      className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-11 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-                      title={showPassword ? 'Ocultar' : 'Ver contraseña'}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -684,7 +663,7 @@ export default function App() {
               <div className="text-center mt-5 pt-4 border-t border-white/5">
                 <button
                   onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
-                  className="text-xs font-bold text-slate-400 hover:text-emerald-400 transition-colors"
+                  className="text-xs font-bold text-slate-400 hover:text-emerald-400"
                 >
                   ← Volver a Iniciar Sesión
                 </button>
@@ -719,14 +698,9 @@ export default function App() {
         </div>
       )}
 
-      {/* TOP HEADER CON AVATAR INTERACTIVO */}
       <header className="border-b border-white/10 bg-[#050811]/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div
-            onClick={() => setCurrentView('perfil')}
-            className="flex items-center gap-3 cursor-pointer group"
-            title="Ir a mi perfil"
-          >
+          <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3 cursor-pointer group" title="Ir a mi perfil">
             <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/25 to-cyan-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 group-hover:border-emerald-400 transition-all">
               {profile?.avatar || '💪'}
             </div>
@@ -845,7 +819,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL COACH
+// DASHBOARD DEL COACH (CON ASISTENTE DE AGENDA VACÍA)
 // ----------------------------------------------------
 function CoachDashboard({ notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -1059,6 +1033,8 @@ function CoachDashboard({ notify }) {
     });
   }, [reservas, filtroAgenda]);
 
+  const agendaVacia = disponibilidad.length === 0;
+
   const diasSemanaLabels = [
     { num: 1, label: 'Lun' }, { num: 2, label: 'Mar' }, { num: 3, label: 'Mié' },
     { num: 4, label: 'Jue' }, { num: 5, label: 'Vie' }, { num: 6, label: 'Sáb' }, { num: 0, label: 'Dom' }
@@ -1074,6 +1050,27 @@ function CoachDashboard({ notify }) {
 
   return (
     <div className="space-y-6">
+      {/* ASISTENTE INTELIGENTE: ALERTA DE AGENDA VACÍA PARA CARLOS */}
+      {agendaVacia && (
+        <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 bg-amber-500/20 border border-amber-500/30 rounded-2xl text-amber-400 shrink-0">
+              <AlertTriangle className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-white">Asistente de Agenda: ¡No hay horarios publicados!</h3>
+              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar turnos hasta que cargues la disponibilidad de la semana.</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab('horarios')}
+            className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shrink-0 transition-all active:scale-95"
+          >
+            Publicar Horarios Ahora
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3">
           <Users className="w-5 h-5 text-emerald-400" />
