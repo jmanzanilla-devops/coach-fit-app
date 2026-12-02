@@ -28,7 +28,8 @@ import {
   Inbox,
   Clock,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  AlertTriangle
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -550,7 +551,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
 }
 
 // ----------------------------------------------------
-// VISTA DEL COACH (ADMIN)
+// VISTA DEL COACH (ADMIN) CON ALERTAS DE CANCELACIONES
 // ----------------------------------------------------
 function CoachDashboard() {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -631,15 +632,13 @@ function CoachDashboard() {
     if (error) alert('Error: ' + error.message);
     else {
       alert('¡Ejercicio agregado a la biblioteca!');
-      setNuevoNombreEj('');
-      setNuevaDescEj('');
-      setNuevoVideoEj('');
+      setNuevoNombreEj(''); setNuevaDescEj(''); setNuevoVideoEj('');
       fetchCoachData();
     }
   };
 
   const eliminarEjercicio = async (id) => {
-    if (!confirm('¿Eliminar esta guía de ejercicio?')) return;
+    if (!confirm('¿Eliminar esta guía?')) return;
     const { error } = await supabase.from('ejercicios').delete().eq('id', id);
     if (error) alert(error.message);
     else fetchCoachData();
@@ -696,8 +695,24 @@ function CoachDashboard() {
     else { alert(`¡Publicados ${nuevosBloques.length} horarios!`); fetchCoachData(); }
   };
 
+  // Cancelar bloque o reserva con notificación integrada
+  const cancelarBloqueCoach = async (disponibilidadId) => {
+    if (!confirm('⚠️ ¿Estás seguro de cancelar este bloque? Si hay un alumno inscrito, su reserva se eliminará y el bloque desaparecerá de la agenda.')) return;
+    
+    // Borramos primero la reserva asociada si existe
+    await supabase.from('reservas').delete().eq('disponibilidad_id', disponibilidadId);
+    
+    // Borramos el bloque de disponibilidad
+    const { error } = await supabase.from('disponibilidad').delete().eq('id', disponibilidadId);
+    if (error) alert(error.message);
+    else {
+      alert('Bloque cancelado y retirado de la agenda.');
+      fetchCoachData();
+    }
+  };
+
   const cancelarReservaCoach = async (reservaId) => {
-    if (!confirm('¿Cancelar reserva?')) return;
+    if (!confirm('¿Deseas cancelar la reserva de este alumno? El horario volverá a quedar disponible.')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', reservaId);
     if (error) alert(error.message);
     else fetchCoachData();
@@ -765,7 +780,7 @@ function CoachDashboard() {
             <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto mb-3" />
               <p className="text-sm font-semibold text-slate-300">Aún no hay reservas de alumnos</p>
-              <p className="text-xs text-slate-500 mt-1">Comparte el enlace con tus alumnos para que comiencen a agendar.</p>
+              <p className="text-xs text-slate-500 mt-1">Cuando un alumno reserve una hora, aparecerá reflejado aquí.</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -778,7 +793,12 @@ function CoachDashboard() {
                       <p className="text-xs text-slate-400 mt-0.5">📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)}</p>
                     </div>
                   </div>
-                  <button onClick={() => cancelarReservaCoach(r.id)} className="p-1.5 text-slate-500 hover:text-rose-400"><XCircle className="w-5 h-5" /></button>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">Confirmada</span>
+                    <button onClick={() => cancelarReservaCoach(r.id)} className="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors" title="Cancelar reserva del alumno">
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -812,19 +832,24 @@ function CoachDashboard() {
             </form>
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-            <h2 className="text-lg font-bold mb-4">Bloques ({disponibilidad.length})</h2>
+            <h2 className="text-lg font-bold mb-4">Bloques Publicados ({disponibilidad.length})</h2>
             {disponibilidad.length === 0 ? (
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
                 <Clock className="w-10 h-10 text-slate-600 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-300">No hay horarios publicados</p>
-                <p className="text-xs text-slate-500 mt-1">Usa el generador automático o sube un Excel para crear bloques.</p>
+                <p className="text-xs text-slate-500 mt-1">Usa el generador para crear tus turnos de entrenamiento.</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[450px] overflow-y-auto">
+              <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
                 {disponibilidad.map((d) => (
                   <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
-                    <div><p className="text-sm font-bold text-white">{d.fecha} • {d.hora_inicio?.slice(0, 5)}</p></div>
-                    <button onClick={() => eliminarDisponibilidad(d.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+                    <div>
+                      <p className="text-sm font-bold text-white">{d.fecha} • {d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                      <p className="text-[11px] text-slate-400">📍 {d.ubicacion}</p>
+                    </div>
+                    <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors" title="Cancelar este bloque completo">
+                      Cancelar Bloque
+                    </button>
                   </div>
                 ))}
               </div>
@@ -857,7 +882,6 @@ function CoachDashboard() {
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
                 <TrendingUp className="w-10 h-10 text-slate-600 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-300">Sin marcas registradas</p>
-                <p className="text-xs text-slate-500 mt-1">Selecciona un alumno para ver o agregar sus cargas.</p>
               </div>
             ) : (
               <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -875,14 +899,14 @@ function CoachDashboard() {
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2"><Plus className="w-5 h-5 text-emerald-400" /> Crear Guía de Ejercicio</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2"><Plus className="w-5 h-5 text-emerald-400" /> Crear Guía</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-4">
               <input type="text" required placeholder="Nombre (Ej. Sentadilla Hack)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
               <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white">
                 <option value="Piernas">Piernas</option><option value="Espalda">Espalda</option><option value="Pecho">Pecho</option><option value="Hombros">Hombros</option><option value="Brazos">Brazos</option><option value="Core">Core</option>
               </select>
-              <textarea rows="3" required placeholder="Instrucciones técnicas paso a paso..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link de video demostrativo (YouTube)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <textarea rows="3" required placeholder="Instrucciones técnicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <input type="url" placeholder="Link video YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
               <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Publicar Guía</button>
             </form>
           </div>
@@ -893,7 +917,6 @@ function CoachDashboard() {
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
                 <BookOpen className="w-10 h-10 text-slate-600 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-300">Catálogo vacío</p>
-                <p className="text-xs text-slate-500 mt-1">Crea guías técnicas para ayudar a tus alumnos con la postura.</p>
               </div>
             ) : (
               <div className="space-y-3 max-h-[500px] overflow-y-auto">
@@ -905,11 +928,6 @@ function CoachDashboard() {
                     </div>
                     <h3 className="font-bold text-white text-base">{ex.nombre}</h3>
                     <p className="text-xs text-slate-300 whitespace-pre-line">{ex.descripcion}</p>
-                    {ex.video_url && (
-                      <a href={ex.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1">
-                        <Video className="w-3.5 h-3.5" /> Ver video demostrativo
-                      </a>
-                    )}
                   </div>
                 ))}
               </div>
@@ -933,7 +951,7 @@ function CoachDashboard() {
 }
 
 // ----------------------------------------------------
-// VISTA DEL ALUMNO ESTILIZADA Y CON ESTADOS VACÍOS
+// VISTA DEL ALUMNO CON SISTEMA DE RECORDATORIOS Y CANCELACIÓN
 // ----------------------------------------------------
 function StudentDashboard({ session, profile }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -973,24 +991,35 @@ function StudentDashboard({ session, profile }) {
   };
 
   const cancelarMiReserva = async (id) => {
-    if (!confirm('¿Deseas cancelar esta clase?')) return;
+    if (!confirm('⚠️ ¿Deseas cancelar tu asistencia a esta clase? El cupo quedará libre para otro atleta.')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) alert(error.message);
-    else fetchStudentData();
+    else {
+      alert('Reserva cancelada correctamente.');
+      fetchStudentData();
+    }
   };
+
+  // Alerta recordatorio: Próxima clase agendada
+  const proximaClase = misReservas.length > 0 ? misReservas[0] : null;
 
   return (
     <div className="space-y-6">
-      {/* Tarjeta de Bienvenida y Motivación para el Alumno */}
-      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex items-center justify-between shadow-xl">
+      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-2xl">{profile?.avatar || '💪'}</span>
             <h2 className="text-xl font-bold text-white">¡Hola, {profile?.nombre || 'Atleta'}!</h2>
           </div>
-          <p className="text-xs text-slate-400">Listo para darlo todo en el entrenamiento de hoy. Revisa tus horarios o tu progreso.</p>
+          <p className="text-xs text-slate-400">
+            {proximaClase ? (
+              <span className="text-emerald-400 font-medium">🔔 Recordatorio: Tienes clase agendada el {proximaClase.disponibilidad?.fecha} a las {proximaClase.disponibilidad?.hora_inicio?.slice(0, 5)}.</span>
+            ) : (
+              'No tienes clases próximas agendadas. ¡Asegura tu cupo de la semana!'
+            )}
+          </p>
         </div>
-        <div className="hidden sm:flex p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 hidden sm:block">
           <Sparkles className="w-6 h-6" />
         </div>
       </div>
@@ -1012,7 +1041,7 @@ function StudentDashboard({ session, profile }) {
                 <Clock className="w-6 h-6 animate-pulse" />
               </div>
               <h4 className="text-base font-bold text-white">No hay horarios publicados todavía</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach aún no ha cargado los bloques de entrenamiento de esta semana. Vuelve a revisar más tarde.</p>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach aún no ha cargado los bloques de entrenamiento. Vuelve a revisar más tarde.</p>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1042,18 +1071,18 @@ function StudentDashboard({ session, profile }) {
                 <Calendar className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-white">No tienes clases agendadas</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">Ve a la pestaña "Reservar Clase" y asegura tu espacio para la próxima sesión.</p>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Ve a la pestaña "Reservar Clase" y asegura tu espacio para la sesión.</p>
             </div>
           ) : (
             <div className="space-y-3">
               {misReservas.map((r) => (
-                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
                   <div>
                     <p className="font-bold text-emerald-400">{r.disponibilidad?.fecha}</p>
                     <p className="text-xs text-slate-300 mt-1">🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}</p>
                   </div>
                   <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
-                    Cancelar
+                    Cancelar Asistencia
                   </button>
                 </div>
               ))}
@@ -1071,7 +1100,7 @@ function StudentDashboard({ session, profile }) {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-white">Aún no hay registros en tu historial</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach irá registrando tus pesos y marcas personales conforme avancemos en los entrenamientos.</p>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach irá registrando tus pesos y marcas personales conforme avancemos.</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -1098,7 +1127,6 @@ function StudentDashboard({ session, profile }) {
                 <BookOpen className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-white">No hay guías disponibles</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">Pronto tu coach subirá explicaciones y videos de los ejercicios.</p>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1107,11 +1135,6 @@ function StudentDashboard({ session, profile }) {
                   <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">{ex.categoria}</span>
                   <h4 className="font-bold text-white text-base">{ex.nombre}</h4>
                   <p className="text-xs text-slate-300 whitespace-pre-line">{ex.descripcion}</p>
-                  {ex.video_url && (
-                    <a href={ex.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1">
-                      <Video className="w-3.5 h-3.5" /> Ver video demostrativo
-                    </a>
-                  )}
                 </div>
               ))}
             </div>
@@ -1128,12 +1151,11 @@ function StudentDashboard({ session, profile }) {
                 <Inbox className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-white">No tienes mensajes nuevos</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">Aquí aparecerán las rutinas especiales y avisos que te envíe Carlos.</p>
             </div>
           ) : (
             <div className="space-y-3">
               {misNotas.map((n) => (
-                <div key={n.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4">
+                <div key={n.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-4">
                   <h4 className="font-bold text-white text-base">{n.titulo}</h4>
                   <p className="text-sm text-slate-300 mt-2 whitespace-pre-line">{n.contenido}</p>
                 </div>
