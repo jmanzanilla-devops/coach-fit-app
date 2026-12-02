@@ -54,7 +54,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v1.3.0 PRO';
+const APP_VERSION = 'v1.4.0 PRO';
 
 // HELPER DE CORREO DE ALTA GAMA CON AVISO INFORMATIVO
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
@@ -466,8 +466,8 @@ function HelpModal({ isOpen, onClose, rol }) {
         </div>
         <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Gestión de Alumnos y Cargas Masivas</h4>
-            <p>Puedes ver los perfiles y antecedentes detallados de tus atletas, además de importar planillas de entrenamiento vía Excel.</p>
+            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Asignación Directa y Reposiciones</h4>
+            <p>Carlos puede agendar clases directamente a sus atletas y gestionar cancelaciones con notas de reposición automáticas.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">¡Entendido!</button>
@@ -1421,6 +1421,10 @@ function CoachDashboard({ session, profile, notify }) {
   const [recModalidad, setRecModalidad] = useState('Presencial');
   const [recCuposMax, setRecCuposMax] = useState(1);
 
+  // Estados para Agendamiento Directo 1 a 1 del Coach
+  const [asignarAlumnoId, setAsignarAlumnoId] = useState('');
+  const [asignarDispoId, setAsignarDispoId] = useState('');
+
   const [masivoTipo, setMasivoTipo] = useState('rango');
   const [masivoDesde, setMasivoDesde] = useState('');
   const [masivoHasta, setMasivoHasta] = useState('');
@@ -1443,6 +1447,12 @@ function CoachDashboard({ session, profile, notify }) {
   const [destinatarioNota, setDestinatarioNota] = useState('global');
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
+
+  // Estados para Modal de Cancelación con Motivo y Reposición
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [reservaACancelar, setReservaACancelar] = useState(null);
+  const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [infoReposicion, setInfoReposicion] = useState('');
 
   const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
   const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
@@ -1530,6 +1540,46 @@ function CoachDashboard({ session, profile, notify }) {
     else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
   };
 
+  // Función para que el Coach asigne una clase de forma directa a un alumno
+  const asignarClaseCoach = async (e) => {
+    e.preventDefault();
+    if (!asignarAlumnoId || !asignarDispoId) return alert('Selecciona un atleta y un horario disponible.');
+
+    const { error } = await supabase.from('reservas').insert([{ 
+      disponibilidad_id: asignarDispoId, 
+      alumno_id: asignarAlumnoId 
+    }]);
+
+    if (error) {
+      alert('Error al asignar el cupo: ' + error.message);
+      return;
+    }
+
+    const atletaObj = alumnos.find(a => a.id === asignarAlumnoId);
+    const bloqueObj = disponibilidad.find(d => d.id === asignarDispoId);
+
+    if (atletaObj?.email) {
+      await enviarNotificacionCorreo({
+        to: atletaObj.email,
+        subject: '🔥 Clase Asignada por tu Coach • CC Athletics',
+        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes una nueva clase agendada!`,
+        cuerpoHtml: `
+          <p>El coach Carlos Curinao te ha agendado una sesión de entrenamiento:</p>
+          <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloqueObj?.fecha)}<br/>
+          🕒 <b>Horario:</b> ${bloqueObj?.hora_inicio?.slice(0, 5)} - ${bloqueObj?.hora_fin?.slice(0, 5)}<br/>
+          💻 <b>Modalidad:</b> ${bloqueObj?.modalidad || 'Presencial'}<br/>
+          📍 <b>Ubicación:</b> ${bloqueObj?.ubicacion || 'Gimnasio'}</p>
+        `,
+        esAlerta: false
+      });
+    }
+
+    notify(`✅ Clase asignada correctamente a ${atletaObj?.nombre}`);
+    setAsignarAlumnoId('');
+    setAsignarDispoId('');
+    fetchCoachData();
+  };
+
   const cancelarHorariosMasivo = async (e) => {
     e.preventDefault();
     if (!masivoDesde || !masivoHasta) return;
@@ -1557,15 +1607,22 @@ function CoachDashboard({ session, profile, notify }) {
     fetchCoachData();
   };
 
-  const cancelarReservaCoach = async (id) => {
-    if (!confirm('¿Liberar este horario?')) return;
-    
-    const reservaObj = reservas.find((r) => r.id === id);
-    const correoAlumno = reservaObj?.profiles?.email;
-    const fechaClase = reservaObj?.disponibilidad?.fecha;
-    const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
+  const iniciarCancelacionReservaCoach = (r) => {
+    setReservaACancelar(r);
+    setMotivoCancelacion('');
+    setInfoReposicion('');
+    setCancelModalOpen(true);
+  };
 
-    const { error } = await supabase.from('reservas').delete().eq('id', id);
+  const confirmarCancelacionReservaCoach = async (e) => {
+    e.preventDefault();
+    if (!reservaACancelar) return;
+
+    const correoAlumno = reservaACancelar.profiles?.email;
+    const fechaClase = reservaACancelar.disponibilidad?.fecha;
+    const horaClase = reservaACancelar.disponibilidad?.hora_inicio?.slice(0, 5);
+
+    const { error } = await supabase.from('reservas').delete().eq('id', reservaACancelar.id);
     if (error) {
       alert(error.message);
       return;
@@ -1578,15 +1635,18 @@ function CoachDashboard({ session, profile, notify }) {
         titulo: 'Tu reserva ha sido cancelada',
         cuerpoHtml: `
           <p>El coach Carlos Curinao ha cancelado la sesión agendada:</p>
-          <p>📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+          <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
           🕒 <b>Horario:</b> ${horaClase || ''}</p>
-          <p>Te invitamos a ingresar a la plataforma para reagendar un nuevo horario.</p>
+          <p><b>Motivo de la cancelación:</b> ${motivoCancelacion || 'No especificado'}</p>
+          <p><b>Información de reposición:</b> ${infoReposicion || 'Carlos se comunicará contigo pronto para coordinar la reprogramación.'}</p>
         `,
         esAlerta: true
       });
     }
 
-    notify('Reserva cancelada y alumno notificado por correo');
+    setCancelModalOpen(false);
+    setReservaACancelar(null);
+    notify('Reserva cancelada y alumno notificado con motivo y reposición');
     fetchCoachData();
   };
 
@@ -1718,6 +1778,52 @@ function CoachDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
+      {/* Modal de Cancelación de Coach con Motivo y Reposición */}
+      {cancelModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+          <div className="max-w-md w-full bg-slate-900 border border-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-black text-white flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Clase de Atleta
+            </h3>
+            <p className="text-xs text-slate-300">
+              Indica el motivo y los detalles de reposición para notificar a <strong className="text-white">{reservaACancelar?.profiles?.nombre}</strong>.
+            </p>
+            <form onSubmit={confirmarCancelacionReservaCoach} className="space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo de la Cancelación</label>
+                <input 
+                  type="text" 
+                  required 
+                  value={motivoCancelacion} 
+                  onChange={(e) => setMotivoCancelacion(e.target.value)} 
+                  placeholder="Ej. Imprevisto médico, mal clima" 
+                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" 
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Información de Reposición / Reprogramación</label>
+                <textarea 
+                  rows="3" 
+                  required 
+                  value={infoReposicion} 
+                  onChange={(e) => setInfoReposicion(e.target.value)} 
+                  placeholder="Ej. La clase se repondrá este jueves a las 10:00 o te escribiré para coordinar." 
+                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" 
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button type="submit" className="flex-1 bg-rose-500 hover:bg-rose-400 text-white font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
+                  Confirmar y Enviar Aviso
+                </button>
+                <button type="button" onClick={() => setCancelModalOpen(false)} className="px-4 py-3 bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
+                  Volver
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {agendaVacia && (
         <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3.5">
@@ -1829,7 +1935,7 @@ function CoachDashboard({ session, profile, notify }) {
                       <p className="text-xs text-emerald-400 font-medium">📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
                     </div>
                   </div>
-                  <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
+                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
                     Cancelar
                   </button>
                 </div>
@@ -1872,6 +1978,33 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
                 <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
                 <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">Publicar Semana</button>
+              </form>
+            </div>
+
+            {/* SECCIÓN DE ASIGNACIÓN DIRECTA DE CLASE 1 A 1 */}
+            <div className="bg-slate-900/70 border border-cyan-500/30 rounded-3xl p-5 space-y-3">
+              <h3 className="font-bold text-sm text-cyan-400 flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4" /> Asignar Clase Directa (1 a 1)
+              </h3>
+              <p className="text-xs text-slate-400">Selecciona un atleta y un bloque disponible para asignarle la clase directamente.</p>
+              <form onSubmit={asignarClaseCoach} className="space-y-3">
+                <select value={asignarAlumnoId} onChange={(e) => setAsignarAlumnoId(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                  <option value="">-- Seleccionar Atleta --</option>
+                  {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                </select>
+
+                <select value={asignarDispoId} onChange={(e) => setAsignarDispoId(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                  <option value="">-- Seleccionar Horario Disponible --</option>
+                  {disponibilidad.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)} ({d.modalidad || 'Presencial'})
+                    </option>
+                  ))}
+                </select>
+
+                <button type="submit" className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black py-2.5 rounded-xl text-xs active:scale-95 transition-all">
+                  Asignar y Notificar Atleta
+                </button>
               </form>
             </div>
 
