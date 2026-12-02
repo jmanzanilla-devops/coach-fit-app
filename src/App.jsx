@@ -47,16 +47,23 @@ import {
   Power,
   Monitor,
   UserCheck,
-  Info
+  Info,
+  Sliders,
+  Plus,
+  Award,
+  HeartPulse,
+  Target
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v1.4.0 PRO';
+const APP_VERSION = 'v2.0.0 PRO';
 
-// HELPER DE CORREO DE ALTA GAMA CON AVISO INFORMATIVO
+// ----------------------------------------------------
+// HELPER DE CORREO DE ALTA GAMA
+// ----------------------------------------------------
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
   if (!to) return;
 
@@ -67,7 +74,6 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
   const html = `
     <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#030712;color:#f8fafc;padding:32px 16px;border-radius:24px;">
       <div style="max-width:520px;margin:0 auto;background:linear-gradient(145deg, #0f172a 0%, #090d16 100%);border:1px solid rgba(255,255,255,0.08);border-radius:24px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.6);">
-        
         <div style="background:#020617;padding:24px 28px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">
           <div>
             <h1 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-0.5px;color:#ffffff;">CC ATHLETICS</h1>
@@ -77,25 +83,20 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
             ${esAlerta ? '⚠️ Aviso' : '🔥 Confirmado'}
           </div>
         </div>
-
         <div style="padding:28px;">
           <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:900;color:#ffffff;line-height:1.3;">${titulo}</h2>
-          
           <div style="background:#020617;border:1px solid rgba(255,255,255,0.06);padding:20px;border-radius:16px;font-size:14px;line-height:1.6;color:#cbd5e1;margin-top:16px;">
             ${cuerpoHtml}
           </div>
-
           <div style="margin-top:24px;text-align:center;">
             <a href="https://cc-athletics.vercel.app" style="display:inline-block;background:linear-gradient(135deg, #10b981 0%, #06b6d4 100%);color:#020617;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:1px;padding:12px 24px;border-radius:14px;text-decoration:none;box-shadow:0 8px 20px rgba(16,185,129,0.3);">
-              Ver en la Plataforma
+              Abrir Plataforma
             </a>
           </div>
         </div>
-
         <div style="background:#020617;padding:16px 28px;border-top:1px solid rgba(255,255,255,0.04);text-align:center;">
           <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este correo es meramente informativo. Por favor no respondas a esta casilla ya que no se encuentra monitoreada.</p>
         </div>
-
       </div>
     </div>
   `;
@@ -129,20 +130,6 @@ function parseExcelDate(val) {
   return str;
 }
 
-function parseExcelTime(val) {
-  if (val === undefined || val === null || val === '') return null;
-  if (typeof val === 'number') {
-    const totalMinutes = Math.round(val * 24 * 60);
-    const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
-    const mm = String(totalMinutes % 60).padStart(2, '0');
-    return `${hh}:${mm}`;
-  }
-  const str = String(val).trim();
-  const match = str.match(/^(\d{1,2}):(\d{2})/);
-  if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
-  return str;
-}
-
 function formatFechaBonita(fechaStr) {
   if (!fechaStr) return '';
   const [y, m, d] = fechaStr.split('-').map(Number);
@@ -157,7 +144,7 @@ function formatHoraMensaje(isoStr) {
 }
 
 // ----------------------------------------------------
-// CHAT EN VIVO CON SWITCH MAESTRO DE ESTADO
+// CHAT EN VIVO REDISEÑADO
 // ----------------------------------------------------
 function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
   const isCoach = profile?.rol === 'coach';
@@ -202,7 +189,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
 
     if (!error) {
       setChatActivo(nuevoEstado);
-      notify(nuevoEstado ? '🟢 Chat abierto para los atletas' : '🔴 Chat cerrado (Offline)');
+      notify(nuevoEstado ? '🟢 Canal de chat abierto para atletas' : '🔴 Canal de chat cerrado (Offline)');
     }
   };
 
@@ -257,7 +244,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
         if (esDelHiloActual) {
           setMensajes((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         } else if (esParaMi) {
-          onNewMessageNotify('💬 ¡Nuevo mensaje recibido en el chat!');
+          onNewMessageNotify('💬 ¡Nuevo mensaje recibido!');
         }
       })
       .subscribe();
@@ -301,57 +288,61 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
   return (
     <div className="space-y-4">
       {isCoach && (
-        <div className="bg-slate-900/90 border border-white/10 rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
-          <div className="flex items-center gap-3">
-            <div className={`p-3 rounded-2xl border ${chatActivo ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-rose-500/20 border-rose-500/40 text-rose-400'}`}>
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-center gap-3.5">
+            <div className={`p-3 rounded-2xl ring-1 ${chatActivo ? 'bg-emerald-500/15 ring-emerald-500/40 text-emerald-400' : 'bg-rose-500/15 ring-rose-500/40 text-rose-400'}`}>
               <Power className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-black text-white">Estado del Chat General: {chatActivo ? 'ONLINE (Abierto)' : 'OFFLINE (Cerrado)'}</h4>
-              <p className="text-xs text-slate-400">Activa el switch para permitir que los atletas te escriban consultas.</p>
+              <div className="flex items-center gap-2">
+                <h4 className="text-sm font-black text-white">Disponibilidad del Chat</h4>
+                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${chatActivo ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
+                  {chatActivo ? 'ONLINE' : 'OFFLINE'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">Controla cuándo tus atletas pueden enviarte consultas directas.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={toggleSwitchChat}
-            className={`px-5 py-2.5 rounded-2xl font-black text-xs transition-all shadow-lg active:scale-95 ${
+            className={`w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs transition-all shadow-lg active:scale-95 ${
               chatActivo
-                ? 'bg-rose-500 hover:bg-rose-400 text-white shadow-rose-500/20'
-                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20'
+                ? 'bg-rose-500/90 hover:bg-rose-500 text-white shadow-rose-500/20'
+                : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-emerald-500/25'
             }`}
           >
-            {chatActivo ? '🔴 Apagar Chat' : '🟢 Abrir Chat'}
+            {chatActivo ? 'Cerrar Canal' : 'Abrir Canal'}
           </button>
         </div>
       )}
 
       {!chatActivo && !isCoach ? (
-        <div className="bg-slate-900/75 border border-white/10 rounded-3xl p-12 text-center space-y-4 shadow-2xl">
-          <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/30 rounded-3xl flex items-center justify-center text-amber-400 mx-auto">
+        <div className="bg-slate-900/50 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-12 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 bg-amber-500/10 ring-1 ring-amber-500/30 rounded-3xl flex items-center justify-center text-amber-400 mx-auto">
             <AlertTriangle className="w-8 h-8 animate-pulse" />
           </div>
-          <h3 className="text-xl font-black text-white">El Chat se encuentra Offline</h3>
+          <h3 className="text-xl font-black text-white tracking-tight">Canal de Consultas Pausado</h3>
           <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-            Carlos mantiene el canal de consultas cerrado temporalmente. Se habilitará cuando inicie el próximo ciclo de atención.
+            Carlos mantiene el chat cerrado fuera de horario de atención. Se habilitará automáticamente en el próximo bloque operativo.
           </p>
         </div>
       ) : (
-        <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[500px]">
-          <div className="border-b md:border-b-0 md:border-r border-white/10 bg-slate-950/60 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                <MessageCircle className="w-4 h-4" /> Chat Directo
+        <div className="bg-slate-900/60 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[520px]">
+          {/* Lista de contactos */}
+          <div className="border-b md:border-b-0 md:border-r border-white/10 bg-[#050914]/80 p-4 space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-xs font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
+                <MessageCircle className="w-4 h-4" /> Conversaciones
               </h3>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${chatActivo ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
-                {chatActivo ? 'Online' : 'Offline'}
-              </span>
+              <span className={`w-2.5 h-2.5 rounded-full ${chatActivo ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
             </div>
 
             {isCoach ? (
               alumnos.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4">Aún no hay alumnos registrados.</p>
+                <p className="text-xs text-slate-500 py-4 text-center">Sin atletas registrados.</p>
               ) : (
-                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-96 pb-1">
+                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-[420px] pb-1">
                   {alumnos.map((al) => {
                     const selected = al.id === selectedPeerId;
                     return (
@@ -359,16 +350,18 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                         key={al.id}
                         type="button"
                         onClick={() => setSelectedPeerId(al.id)}
-                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl text-left transition-all shrink-0 md:shrink border ${
-                          selected ? 'bg-emerald-500/15 border-emerald-400/50 text-white' : 'bg-slate-900/80 border-white/5 text-slate-400 hover:text-white'
+                        className={`flex items-center gap-3 p-3 rounded-2xl text-left transition-all shrink-0 md:shrink ring-1 ${
+                          selected
+                            ? 'bg-emerald-500/15 ring-emerald-400/50 text-white shadow-md'
+                            : 'bg-slate-900/60 ring-white/5 text-slate-400 hover:text-white hover:bg-slate-900'
                         }`}
                       >
-                        <span className="w-9 h-9 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center text-lg shrink-0">
+                        <span className="w-10 h-10 rounded-xl bg-slate-950 ring-1 ring-white/10 flex items-center justify-center text-lg shrink-0">
                           {al.avatar || '💪'}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold truncate">{al.nombre}</p>
-                          <p className="text-[10px] text-slate-500 truncate">{al.email || al.telefono || 'Atleta CC Athletics'}</p>
+                          <p className="text-xs font-black truncate">{al.nombre}</p>
+                          <p className="text-[10px] text-slate-400 truncate">{al.objetivo || 'Atleta CC Athletics'}</p>
                         </div>
                       </button>
                     );
@@ -376,46 +369,49 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                 </div>
               )
             ) : (
-              <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">
+              <div className="bg-slate-900/90 ring-1 ring-emerald-500/30 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-500/30 flex items-center justify-center text-2xl">
                   🏋️‍♂️
                 </div>
                 <div>
                   <p className="text-sm font-black text-white">Carlos Curinao</p>
-                  <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Canal Directo Coach
+                  <p className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Head Coach
                   </p>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="md:col-span-2 flex flex-col justify-between h-[460px] md:h-[520px]">
-            <div className="px-5 py-3.5 border-b border-white/10 bg-slate-950/40 flex items-center gap-3">
-              <span className="text-xl">{peerActivoObj?.avatar || '💬'}</span>
+          {/* Área de mensajes */}
+          <div className="md:col-span-2 flex flex-col justify-between h-[480px] md:h-[540px]">
+            <div className="px-5 py-3.5 border-b border-white/10 bg-[#050914]/50 flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-slate-900 ring-1 ring-white/10 flex items-center justify-center text-lg">
+                {peerActivoObj?.avatar || '💬'}
+              </span>
               <div>
                 <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
-                <p className="text-[11px] text-slate-400">Mensajería instantánea en CC Athletics</p>
+                <p className="text-[11px] text-slate-400">Canal directo • Respuesta encriptada</p>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#04070f]/60">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[#03060c]/80">
               {!activePeerId ? (
                 <div className="h-full flex items-center justify-center text-xs text-slate-500">Selecciona una conversación</div>
               ) : mensajes.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2">
-                  <MessageCircle className="w-9 h-9 text-slate-700" />
-                  <p className="text-xs font-bold text-slate-400">No hay mensajes aún</p>
+                  <div className="p-3 bg-white/5 rounded-2xl text-slate-600"><MessageCircle className="w-7 h-7" /></div>
+                  <p className="text-xs font-bold text-slate-400">Inicia la conversación</p>
                 </div>
               ) : (
                 mensajes.map((m) => {
                   const esMio = m.remitente_id === session.user.id;
                   return (
                     <div key={m.id} className={`flex flex-col ${esMio ? 'items-end' : 'items-start'}`}>
-                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-md ${esMio ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-semibold rounded-br-sm' : 'bg-slate-800/95 text-slate-100 border border-white/10 rounded-bl-sm'}`}>
+                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-lg ${esMio ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-bold rounded-br-sm' : 'bg-slate-800/90 text-slate-100 ring-1 ring-white/10 rounded-bl-sm'}`}>
                         <p className="whitespace-pre-wrap">{m.contenido}</p>
                       </div>
-                      <span className="text-[9px] text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
+                      <span className="text-[9px] font-medium text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
                     </div>
                   );
                 })
@@ -423,19 +419,19 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
               <div ref={chatEndRef} />
             </div>
 
-            <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-slate-950/70 flex gap-2">
+            <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-[#050914]/90 flex gap-2">
               <input
                 type="text"
                 disabled={!activePeerId}
                 value={nuevoTexto}
                 onChange={(e) => setNuevoTexto(e.target.value)}
-                placeholder="Escribe tu mensaje..."
-                className="flex-1 bg-slate-900 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                placeholder="Escribe tu mensaje aquí..."
+                className="flex-1 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-emerald-500 transition-all"
               />
               <button
                 type="submit"
                 disabled={!activePeerId || !nuevoTexto.trim() || enviando}
-                className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95"
+                className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-lg shadow-emerald-500/20"
               >
                 <Send className="w-4 h-4" />
                 <span className="hidden sm:inline">Enviar</span>
@@ -448,34 +444,43 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
   );
 }
 
-// Modal de Guía
-function HelpModal({ isOpen, onClose, rol }) {
+// ----------------------------------------------------
+// MODAL DE GUÍA RÁPIDA
+// ----------------------------------------------------
+function HelpModal({ isOpen, onClose }) {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-      <div className="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div className="max-w-lg w-full bg-slate-900 ring-1 ring-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400"><HelpCircle className="w-5 h-5" /></div>
             <div>
-              <h3 className="text-lg font-black text-white">Guía de Uso • CC Athletics</h3>
-              <p className="text-xs text-slate-400">Todo lo que necesitas saber de la plataforma ({APP_VERSION})</p>
+              <h3 className="text-lg font-black text-white">Guía Rápida • CC Athletics</h3>
+              <p className="text-xs text-slate-400">Ecosistema de Alto Rendimiento ({APP_VERSION})</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5"><X className="w-4 h-4" /></button>
         </div>
-        <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-          <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Asignación Directa y Reposiciones</h4>
-            <p>Carlos puede agendar clases directamente a sus atletas y gestionar cancelaciones con notas de reposición automáticas.</p>
+        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+          <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
+            <h4 className="font-bold text-emerald-400 text-sm">📅 Agenda y Cupos Inteligentes</h4>
+            <p>Las clases indican modalidad (Presencial u Online) y cupos disponibles. Si el coach cancela una sesión, recibirás el motivo y la fecha de reposición en tu correo.</p>
+          </div>
+          <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
+            <h4 className="font-bold text-cyan-400 text-sm">🧬 Ficha Deportiva y Biografía</h4>
+            <p>Completa tu objetivo, edad y posibles lesiones en "Mi Perfil" para que tu entrenamiento sea 100% personalizado.</p>
           </div>
         </div>
-        <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">¡Entendido!</button>
+        <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
       </div>
     </div>
   );
 }
 
+// ----------------------------------------------------
+// CALCULADORA DE DISCOS OLÍMPICOS
+// ----------------------------------------------------
 function PlateCalculator() {
   const [pesoObjetivo, setPesoObjetivo] = useState(100);
   const [pesoBarra, setPesoBarra] = useState(20);
@@ -498,36 +503,37 @@ function PlateCalculator() {
   }, [pesoObjetivo, pesoBarra]);
 
   const colorDisco = (kg) => {
-    if (kg === 25) return 'bg-rose-500 text-white border-rose-400';
-    if (kg === 20) return 'bg-blue-500 text-white border-blue-400';
-    if (kg === 15) return 'bg-amber-400 text-slate-950 border-amber-300';
-    if (kg === 10) return 'bg-emerald-500 text-slate-950 border-emerald-400';
-    return 'bg-slate-700 text-white border-slate-500';
+    if (kg === 25) return 'bg-rose-600 text-white ring-rose-400';
+    if (kg === 20) return 'bg-blue-600 text-white ring-blue-400';
+    if (kg === 15) return 'bg-amber-400 text-slate-950 ring-amber-300';
+    if (kg === 10) return 'bg-emerald-500 text-slate-950 ring-emerald-300';
+    return 'bg-slate-700 text-white ring-slate-500';
   };
 
   return (
-    <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl p-5 space-y-4 shadow-xl">
+    <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400 flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> Utilidad de Gimnasio</span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400 flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> Herramienta de Sala</span>
           <h4 className="text-base font-black text-white mt-0.5">Calculadora de Discos</h4>
         </div>
-        <select value={pesoBarra} onChange={(e) => setPesoBarra(Number(e.target.value))} className="bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer">
-          <option value={20}>Barra 20 kg</option><option value={15}>Barra 15 kg</option><option value={10}>Barra 10 kg</option><option value={0}>Sin barra</option>
+        <select value={pesoBarra} onChange={(e) => setPesoBarra(Number(e.target.value))} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-emerald-500 cursor-pointer">
+          <option value={20}>Barra Olímpica 20 kg</option>
+          <option value={15}>Barra 15 kg</option>
+          <option value={10}>Barra Z / 10 kg</option>
+          <option value={0}>Sin barra (Mancuernas/Prensa)</option>
         </select>
       </div>
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Peso Total (kg)</label>
-          <input type="number" step="2.5" min="0" value={pesoObjetivo} onChange={(e) => setPesoObjetivo(e.target.value)} className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-2.5 text-lg font-black text-emerald-400 focus:outline-none focus:border-emerald-500" />
-        </div>
+      <div>
+        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Peso Objetivo Total (kg)</label>
+        <input type="number" step="2.5" min="0" value={pesoObjetivo} onChange={(e) => setPesoObjetivo(e.target.value)} className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xl font-black text-emerald-400 focus:outline-none focus:ring-emerald-500" />
       </div>
-      <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-3.5">
-        <p className="text-[11px] font-bold uppercase text-slate-400 mb-2.5">Cargar por cada lado:</p>
-        {discosPorLado.length === 0 ? <p className="text-xs text-slate-500">Solo barra vacía o peso menor.</p> : (
+      <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
+        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">Discos a cargar POR LADO:</p>
+        {discosPorLado.length === 0 ? <p className="text-xs text-slate-500">Solo barra vacía o peso inferior.</p> : (
           <div className="flex flex-wrap gap-2">
             {discosPorLado.map((d) => (
-              <div key={d.peso} className={`px-3 py-1.5 rounded-xl border text-xs font-black flex items-center gap-1.5 shadow-sm ${colorDisco(d.peso)}`}>
+              <div key={d.peso} className={`px-3.5 py-2 rounded-xl ring-1 text-xs font-black flex items-center gap-1.5 shadow-md ${colorDisco(d.peso)}`}>
                 <span>{d.cantidad}x</span><span>{d.peso} kg</span>
               </div>
             ))}
@@ -538,6 +544,9 @@ function PlateCalculator() {
   );
 }
 
+// ----------------------------------------------------
+// GRÁFICO DE PROGRESIÓN DE FUERZA
+// ----------------------------------------------------
 function ProgressChart({ records }) {
   const ejerciciosUnicos = useMemo(() => [...new Set(records.map((r) => r.ejercicio))], [records]);
   const [selectedEx, setSelectedEx] = useState('');
@@ -553,7 +562,7 @@ function ProgressChart({ records }) {
 
   const maxPeso = Math.max(...datosFiltrados.map((d) => Number(d.peso_kg) || 0), 1);
   const minPeso = Math.min(...datosFiltrados.map((d) => Number(d.peso_kg) || 0));
-  const width = 520, height = 160, padX = 28, padY = 26;
+  const width = 520, height = 165, padX = 28, padY = 28;
 
   const points = datosFiltrados.map((item, idx) => {
     const x = datosFiltrados.length === 1 ? width / 2 : padX + (idx / (datosFiltrados.length - 1)) * (width - padX * 2);
@@ -567,34 +576,34 @@ function ProgressChart({ records }) {
   const areaPoints = points.length > 1 ? `${points[0].x},${height - 8} ${polylinePoints} ${points[points.length - 1].x},${height - 8}` : '';
 
   return (
-    <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-950/20 border border-white/10 rounded-3xl p-5 space-y-4 shadow-xl">
+    <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-950/20 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5"><Activity className="w-3.5 h-3.5" /> Curva de Fuerza</span>
-          <h4 className="text-base font-black text-white mt-0.5">Evolución de Cargas</h4>
+          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5"><Activity className="w-3.5 h-3.5" /> Analítica de Rendimiento</span>
+          <h4 className="text-base font-black text-white mt-0.5">Curva de Fuerza (PRs)</h4>
         </div>
-        <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-2xl">
-          <Trophy className="w-4 h-4 text-amber-400" /><span className="text-xs font-bold text-amber-300">PR: {maxPeso} kg</span>
+        <div className="flex items-center gap-2 bg-amber-500/15 ring-1 ring-amber-500/30 px-3.5 py-1.5 rounded-2xl">
+          <Trophy className="w-4 h-4 text-amber-400" /><span className="text-xs font-black text-amber-300">Récord: {maxPeso} kg</span>
         </div>
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {ejerciciosUnicos.map((ex) => (
-          <button key={ex} type="button" onClick={() => setSelectedEx(ex)} className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${selectedEx === ex ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{ex}</button>
+          <button key={ex} type="button" onClick={() => setSelectedEx(ex)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${selectedEx === ex ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'bg-slate-950 text-slate-400 hover:text-white'}`}>{ex}</button>
         ))}
       </div>
-      <div className="bg-slate-950/70 border border-white/5 rounded-2xl p-3 overflow-hidden">
+      <div className="bg-[#040812] ring-1 ring-white/5 rounded-2xl p-4 overflow-hidden">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
           <defs>
             <linearGradient id="emeraldGlow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.4" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
             </linearGradient>
           </defs>
           {areaPoints && <polygon points={areaPoints} fill="url(#emeraldGlow)" />}
-          {points.length > 1 && <polyline fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints} />}
+          {points.length > 1 && <polyline fill="none" stroke="#10b981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints} />}
           {points.map((p, i) => (
             <g key={i}>
-              <circle cx={p.x} cy={p.y} r="6" fill="#020617" stroke="#10b981" strokeWidth="3" />
-              <text x={p.x} y={p.y - 12} textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold">{p.peso}kg</text>
+              <circle cx={p.x} cy={p.y} r="6" fill="#03060c" stroke="#10b981" strokeWidth="3" />
+              <text x={p.x} y={p.y - 13} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="900">{p.peso}kg</text>
             </g>
           ))}
         </svg>
@@ -603,6 +612,9 @@ function ProgressChart({ records }) {
   );
 }
 
+// ----------------------------------------------------
+// COMPONENTE PRINCIPAL
+// ----------------------------------------------------
 export default function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -758,9 +770,9 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050811] flex items-center justify-center text-white font-sans">
+      <div className="min-h-screen bg-[#03060c] flex items-center justify-center text-white font-sans">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 ring-1 ring-emerald-500/30 flex items-center justify-center shadow-lg shadow-emerald-500/20">
             <Dumbbell className="w-8 h-8 text-emerald-400 animate-bounce" />
           </div>
           <span className="text-xs font-black tracking-widest uppercase text-slate-400">CC Athletics • {APP_VERSION}</span>
@@ -771,15 +783,15 @@ export default function App() {
 
   if (authMode === 'recovery') {
     return (
-      <div className="min-h-screen bg-[#050811] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
-        <div className="max-w-md w-full bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl relative z-10">
+      <div className="min-h-screen bg-[#03060c] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
+        <div className="max-w-md w-full bg-slate-900/80 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-8 shadow-2xl relative z-10">
           <div className="text-center mb-6">
-            <div className="inline-flex p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-emerald-400 mb-3">
+            <div className="inline-flex p-3.5 bg-emerald-500/10 ring-1 ring-emerald-500/20 rounded-2xl text-emerald-400 mb-3">
               <KeyRound className="w-8 h-8" />
             </div>
             <h1 className="text-2xl font-black tracking-tight">Nueva Contraseña</h1>
           </div>
-          {authError && <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs rounded-xl">{authError}</div>}
+          {authError && <div className="mb-4 p-3 bg-rose-500/10 ring-1 ring-rose-500/20 text-rose-400 text-xs rounded-xl">{authError}</div>}
           <form onSubmit={handleUpdatePassword} className="space-y-4">
             <input
               type="password"
@@ -788,7 +800,7 @@ export default function App() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Nueva clave"
-              className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white"
+              className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl px-4 py-3.5 text-sm text-white"
             />
             <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl">
               Guardar Nueva Clave
@@ -801,13 +813,13 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#04070f] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[450px] h-[450px] bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute -bottom-36 -right-32 w-[450px] h-[450px] bg-cyan-500/15 rounded-full blur-[120px] pointer-events-none" />
+      <div className="min-h-screen bg-[#03060c] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
+        <div className="absolute -top-32 -left-32 w-[450px] h-[450px] bg-emerald-500/15 rounded-full blur-[130px] pointer-events-none" />
+        <div className="absolute -bottom-36 -right-32 w-[450px] h-[450px] bg-cyan-500/15 rounded-full blur-[130px] pointer-events-none" />
 
         <div className="max-w-md w-full space-y-4 relative z-10">
           {logoutFarewell && (
-            <div className="bg-slate-900/90 backdrop-blur-xl border border-emerald-500/40 rounded-2xl p-4 shadow-xl flex items-start gap-3 animate-fadeIn">
+            <div className="bg-slate-900/90 backdrop-blur-xl ring-1 ring-emerald-500/40 rounded-2xl p-4 shadow-xl flex items-start gap-3 animate-fadeIn">
               <div className="p-2 bg-emerald-500/15 rounded-xl text-emerald-400 shrink-0 mt-0.5">
                 <Sparkles className="w-4 h-4" />
               </div>
@@ -819,11 +831,11 @@ export default function App() {
             </div>
           )}
 
-          <div className="bg-slate-900/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-8 shadow-2xl">
+          <div className="bg-slate-900/70 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl p-7 sm:p-8 shadow-2xl">
             <div className="text-center mb-6">
               <div className="relative inline-flex mb-4">
                 <div className="absolute inset-0 bg-emerald-500/30 rounded-3xl blur-xl" />
-                <div className="relative p-4 bg-gradient-to-br from-emerald-500/25 via-slate-900 to-cyan-500/15 border border-emerald-400/40 rounded-3xl text-emerald-400 shadow-inner">
+                <div className="relative p-4 bg-gradient-to-br from-emerald-500/25 via-slate-900 to-cyan-500/15 ring-1 ring-emerald-400/40 rounded-3xl text-emerald-400 shadow-inner">
                   <Dumbbell className="w-9 h-9" />
                 </div>
               </div>
@@ -836,20 +848,20 @@ export default function App() {
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-1.5 mt-4">
-                <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
                   <Calendar className="w-3 h-3 text-emerald-400" /> Agenda 24/7
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
                   <TrendingUp className="w-3 h-3 text-cyan-400" /> Curva PRs
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
-                  <MessageCircle className="w-3 h-3 text-amber-400" /> Chat en Vivo
+                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
+                  <MessageCircle className="w-3 h-3 text-amber-400" /> Chat Directo
                 </span>
               </div>
             </div>
 
             {authMode !== 'forgot' && (
-              <div className="grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl border border-white/10 mb-6">
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl ring-1 ring-white/10 mb-6">
                 <button
                   type="button"
                   onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
@@ -872,14 +884,14 @@ export default function App() {
             )}
 
             {authError && (
-              <div className="mb-4 p-3.5 bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs rounded-2xl flex items-center gap-2">
+              <div className="mb-4 p-3.5 bg-rose-500/10 ring-1 ring-rose-500/25 text-rose-300 text-xs rounded-2xl flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{authError}</span>
               </div>
             )}
 
             {authMessage && (
-              <div className="mb-4 p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs rounded-2xl flex items-start gap-2">
+              <div className="mb-4 p-3.5 bg-emerald-500/10 ring-1 ring-emerald-500/25 text-emerald-300 text-xs rounded-2xl flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" />
                 <span>{authMessage}</span>
               </div>
@@ -898,7 +910,7 @@ export default function App() {
                         value={nombre}
                         onChange={(e) => setNombre(e.target.value)}
                         placeholder="Ej. Andrés Manzanilla"
-                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                       />
                     </div>
                   </div>
@@ -911,7 +923,7 @@ export default function App() {
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
                         placeholder="+56 9 1234 5678"
-                        className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                       />
                     </div>
                   </div>
@@ -928,7 +940,7 @@ export default function App() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="atleta@correo.com"
-                    className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -956,7 +968,7 @@ export default function App() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full bg-slate-950/90 border border-white/10 rounded-2xl pl-10 pr-11 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-11 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                     />
                     <button
                       type="button"
@@ -1001,9 +1013,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050811] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 relative pb-28 sm:pb-8">
+    <div className="min-h-screen bg-[#03060c] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 relative pb-28 sm:pb-8">
       {globalToast && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-xl border border-emerald-500/40 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
+        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ring-emerald-500/50 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
           <div className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
             <Check className="w-4 h-4 stroke-[3]" />
           </div>
@@ -1012,8 +1024,8 @@ export default function App() {
       )}
 
       {showInactivityWarning && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-slate-900 border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-center space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-slate-900 ring-1 ring-amber-500/40 rounded-3xl p-6 shadow-2xl text-center space-y-4">
             <ShieldCheck className="w-10 h-10 text-amber-400 mx-auto animate-pulse" />
             <h3 className="text-lg font-black text-white">¿Sigues ahí?</h3>
             <button onClick={() => setShowInactivityWarning(false)} className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl">
@@ -1023,25 +1035,26 @@ export default function App() {
         </div>
       )}
 
-      <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} rol={profile?.rol} />
+      <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
 
-      <header className="border-b border-white/10 bg-[#050811]/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
+      {/* HEADER GLASSMORPHISM */}
+      <header className="border-b border-white/10 bg-[#03060c]/85 backdrop-blur-2xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3 cursor-pointer group" title="Ir a mi perfil">
-            <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/25 to-cyan-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 group-hover:border-emerald-400 transition-all">
+          <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3.5 cursor-pointer group" title="Ver mi perfil">
+            <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/20 to-cyan-500/10 ring-1 ring-emerald-500/40 rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-all">
               {profile?.avatar || '💪'}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-black text-base text-white group-hover:text-emerald-400 transition-colors">CC Athletics</h1>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                <h1 className="font-black text-base text-white tracking-tight group-hover:text-emerald-400 transition-colors">CC Athletics</h1>
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
                   {profile?.rol || 'USER'}
                 </span>
-                <span className="text-[9px] text-slate-500 font-semibold">{APP_VERSION}</span>
+                <span className="hidden sm:inline text-[9px] text-slate-500 font-bold tracking-wider">{APP_VERSION}</span>
               </div>
-              <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                {profile?.nombre || session.user.email} (Ver perfil)
+              <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                {profile?.nombre || session.user.email}
               </p>
             </div>
           </div>
@@ -1049,21 +1062,23 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowHelpModal(true)}
-              className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-emerald-400 hover:bg-slate-800 transition-colors"
+              className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-emerald-400 hover:bg-slate-800 transition-all"
               title="Guía de uso"
             >
               <HelpCircle className="w-4 h-4" />
             </button>
             <button
               onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border transition-all ${
-                currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-200 border-white/10 hover:border-emerald-500/40'
+              className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 ring-1 transition-all ${
+                currentView === 'perfil'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 ring-emerald-400 shadow-lg shadow-emerald-500/20'
+                  : 'bg-slate-900/90 text-slate-200 ring-white/10 hover:ring-emerald-500/40'
               }`}
             >
               <Settings className="w-4 h-4" />
               <span className="hidden sm:inline">Mi Perfil</span>
             </button>
-            <button onClick={handleLogout} className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-colors" title="Salir">
+            <button onClick={handleLogout} className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-all" title="Cerrar Sesión">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
@@ -1083,6 +1098,9 @@ export default function App() {
   );
 }
 
+// ----------------------------------------------------
+// PERFIL DE USUARIO Y BIOGRAFÍA DEPORTIVA
+// ----------------------------------------------------
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
   const [telefono, setTelefono] = useState(profile?.telefono || '');
@@ -1098,19 +1116,19 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   const guardarPerfil = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('profiles').update({ 
-      nombre, 
-      telefono, 
-      email: emailInput, 
+    const { error } = await supabase.from('profiles').update({
+      nombre,
+      telefono,
+      email: emailInput,
       bio: bio.trim() || null,
       objetivo: objetivo.trim() || null,
       lesiones: lesiones.trim() || null,
       edad: edad ? parseInt(edad, 10) : null,
-      avatar 
+      avatar
     }).eq('id', session.user.id);
 
     if (error) alert(error.message);
-    else { notify('¡Perfil y biografía actualizados!'); onUpdate(); }
+    else { notify('¡Ficha de atleta actualizada!'); onUpdate(); }
   };
 
   const cambiarPassword = async (e) => {
@@ -1122,26 +1140,26 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
-      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 border border-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
+      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-emerald-500/40 transition-all">
         <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
       </button>
 
-      <div className="bg-gradient-to-r from-emerald-500/15 via-slate-900 to-cyan-500/10 border border-emerald-500/35 rounded-3xl p-6 flex items-center gap-5 shadow-2xl">
-        <div className="w-20 h-20 bg-slate-950 border-2 border-emerald-500/40 rounded-3xl flex items-center justify-center text-4xl shrink-0">
+      <div className="bg-gradient-to-r from-emerald-500/15 via-slate-900 to-cyan-500/10 ring-1 ring-emerald-500/35 rounded-3xl p-6 flex items-center gap-5 shadow-2xl">
+        <div className="w-20 h-20 bg-slate-950 ring-2 ring-emerald-500/40 rounded-3xl flex items-center justify-center text-4xl shrink-0">
           {avatar}
         </div>
         <div className="min-w-0">
           <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
-          <p className="text-xs text-slate-400 mt-1">{emailInput || session.user.email}</p>
+          <p className="text-xs text-emerald-400 font-semibold mt-1">{emailInput || session.user.email}</p>
         </div>
       </div>
 
-      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-5">
-        <h3 className="font-bold text-base flex items-center gap-2"><User className="w-5 h-5 text-emerald-400" /> Datos Personales y Biografía</h3>
+      <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-5 shadow-xl">
+        <h3 className="font-black text-base flex items-center gap-2 text-white"><User className="w-5 h-5 text-emerald-400" /> Datos Personales y Ficha Deportiva</h3>
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
             {avataresDisponibles.map((em) => (
-              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center border transition-all active:scale-95 ${avatar === em ? 'bg-emerald-500/20 border-emerald-400 scale-105' : 'bg-slate-950 border-white/5'}`}>
+              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center ring-1 transition-all active:scale-95 ${avatar === em ? 'bg-emerald-500/20 ring-emerald-400 scale-105' : 'bg-slate-950 ring-white/5'}`}>
                 {em}
               </button>
             ))}
@@ -1149,47 +1167,47 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nombre Completo</label>
-              <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nombre Completo</label>
+              <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Edad</label>
-              <input type="number" min="10" max="100" value={edad} onChange={(e) => setEdad(e.target.value)} placeholder="Ej. 32" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Edad</label>
+              <input type="number" min="10" max="100" value={edad} onChange={(e) => setEdad(e.target.value)} placeholder="Ej. 35" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">WhatsApp</label>
-              <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="+56 9..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">WhatsApp</label>
+              <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="+56 9..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Correo Electrónico</label>
-              <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} placeholder="correo@..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Correo Electrónico</label>
+              <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Objetivo Principal de Entrenamiento</label>
-            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima, Recomposición corporal" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Objetivo Principal</label>
+            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima, Recomposición corporal" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Lesiones, Dolencias o Restricciones (Opcional)</label>
-            <input type="text" value={lesiones} onChange={(e) => setLesiones(e.target.value)} placeholder="Ej. Molestia leve en rodilla derecha, hernia lumbar cuidada" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Lesiones o Restricciones Médicas (Opcional)</label>
+            <input type="text" value={lesiones} onChange={(e) => setLesiones(e.target.value)} placeholder="Ej. Molestia leve en hombro derecho" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Biografía / Antecedentes Deportivos</label>
-            <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos un poco sobre tu experiencia previa, disponibilidad o estilo de vida..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Biografía y Antecedentes Deportivos</label>
+            <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos sobre tu experiencia previa, nivel de actividad o disponibilidad..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
-          <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">Guardar Perfil</button>
+          <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-emerald-500/20">Guardar Ficha Deportiva</button>
         </form>
       </div>
 
-      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-4">
-        <h3 className="font-bold text-base flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Cambiar Contraseña</h3>
+      <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4">
+        <h3 className="font-bold text-base flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Seguridad • Cambiar Contraseña</h3>
         <form onSubmit={cambiarPassword} className="flex flex-col sm:flex-row gap-3">
-          <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nueva clave" className="flex-1 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-          <button type="submit" className="px-6 py-3 bg-slate-800 text-white font-bold rounded-2xl text-xs active:scale-95 transition-all">Actualizar</button>
+          <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nueva clave (mín. 6 caracteres)" className="flex-1 bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+          <button type="submit" className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs active:scale-95 transition-all">Actualizar</button>
         </form>
       </div>
     </div>
@@ -1197,106 +1215,109 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// VISTA DE GESTIÓN DE ALUMNOS (Fichas detalladas para el Coach)
+// DIRECTORIO DE ATLETAS (Vista Coach con Ficha Clínica)
 // ----------------------------------------------------
 function CoachAlumnosView({ alumnos = [], onBack }) {
   const [busqueda, setBusqueda] = useState('');
   const [alumnoSeleccionadoDetalle, setAlumnoSeleccionadoDetalle] = useState(null);
 
-  const alumnosFiltrados = alumnos.filter(a => 
-    a.nombre?.toLowerCase().includes(busqueda.toLowerCase()) || 
+  const alumnosFiltrados = alumnos.filter(a =>
+    a.nombre?.toLowerCase().includes(busqueda.toLowerCase()) ||
     a.email?.toLowerCase().includes(busqueda.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 border border-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-emerald-500/40">
           <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
         </button>
-        <div className="relative flex-1 max-w-xs ml-4">
+        <div className="relative flex-1 max-w-xs">
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar atleta..."
-            className="w-full bg-slate-950 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+            className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:ring-emerald-500"
           />
         </div>
       </div>
 
       {alumnoSeleccionadoDetalle ? (
-        <div className="bg-slate-900/80 border border-emerald-500/35 rounded-3xl p-6 space-y-6 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+        <div className="bg-slate-900/75 backdrop-blur-2xl ring-1 ring-emerald-500/40 rounded-3xl p-6 sm:p-7 space-y-6 shadow-2xl animate-fadeIn">
+          <div className="flex items-center justify-between border-b border-white/10 pb-5">
             <div className="flex items-center gap-4">
-              <span className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-3xl">
+              <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/10 ring-1 ring-emerald-400/50 flex items-center justify-center text-3xl">
                 {alumnoSeleccionadoDetalle.avatar || '💪'}
               </span>
               <div>
-                <h2 className="text-xl font-black text-white">{alumnoSeleccionadoDetalle.nombre}</h2>
-                <p className="text-xs text-emerald-400 font-medium">{alumnoSeleccionadoDetalle.email}</p>
+                <h2 className="text-xl font-black text-white tracking-tight">{alumnoSeleccionadoDetalle.nombre}</h2>
+                <p className="text-xs text-emerald-400 font-semibold">{alumnoSeleccionadoDetalle.email}</p>
               </div>
             </div>
-            <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-3 py-1.5 bg-slate-800 text-slate-300 font-bold rounded-xl text-xs">Cerrar Ficha</button>
+            <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition-all">Cerrar Ficha</button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
-              <p className="text-[10px] uppercase font-bold text-slate-400">Edad</p>
-              <p className="text-lg font-black text-white mt-1">{alumnoSeleccionadoDetalle.edad ? `${alumnoSeleccionadoDetalle.edad} años` : 'No especificada'}</p>
+            <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Edad</p>
+              <p className="text-lg font-black text-white mt-1">{alumnoSeleccionadoDetalle.edad ? `${alumnoSeleccionadoDetalle.edad} años` : 'No registrada'}</p>
             </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
-              <p className="text-[10px] uppercase font-bold text-slate-400">WhatsApp</p>
+            <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">WhatsApp Directo</p>
               <p className="text-lg font-black text-cyan-400 mt-1">{alumnoSeleccionadoDetalle.telefono || 'Sin registro'}</p>
             </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
-              <p className="text-[10px] uppercase font-bold text-slate-400">Objetivo Principal</p>
+            <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1"><Target className="w-3 h-3 text-amber-400" /> Objetivo</p>
               <p className="text-sm font-black text-amber-300 mt-1">{alumnoSeleccionadoDetalle.objetivo || 'Sin definir'}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-2">
+            <div className="bg-rose-950/20 ring-1 ring-rose-500/30 rounded-2xl p-5 space-y-2">
               <h4 className="text-xs font-black uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4" /> Lesiones o Restricciones
+                <HeartPulse className="w-4 h-4" /> Alertas Médicas / Lesiones
               </h4>
-              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.lesiones || 'Ninguna lesión reportada por el atleta.'}</p>
+              <p className="text-xs text-slate-200 leading-relaxed">{alumnoSeleccionadoDetalle.lesiones || 'Sin lesiones ni restricciones reportadas.'}</p>
             </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-2">
+            <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-5 space-y-2">
               <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                <Info className="w-4 h-4" /> Biografía / Antecedentes
+                <Info className="w-4 h-4" /> Biografía y Antecedentes
               </h4>
-              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.bio || 'El atleta aún no ha redactado su biografía.'}</p>
+              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.bio || 'El atleta aún no ha completado su biografía deportiva.'}</p>
             </div>
           </div>
         </div>
       ) : (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <h3 className="text-lg font-black text-white flex items-center gap-2">
             <Users className="w-5 h-5 text-emerald-400" /> Directorio de Atletas ({alumnos.length})
           </h3>
 
           {alumnosFiltrados.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/50 rounded-2xl border border-white/5">
+            <div className="text-center py-14 bg-slate-950/50 rounded-2xl ring-1 ring-white/5">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
               <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron atletas</p>
             </div>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
               {alumnosFiltrados.map((al) => (
-                <div 
-                  key={al.id} 
+                <div
+                  key={al.id}
                   onClick={() => setAlumnoSeleccionadoDetalle(al)}
-                  className="bg-slate-950/85 border border-white/10 hover:border-emerald-500/50 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
+                  className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-emerald-500/50 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
                 >
-                  <div className="w-12 h-12 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="w-12 h-12 bg-emerald-500/15 ring-1 ring-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
                     {al.avatar || '💪'}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-black text-white text-sm truncate group-hover:text-emerald-400 transition-colors">{al.nombre}</p>
-                    <p className="text-xs text-emerald-400 truncate">{al.email || 'Sin correo'}</p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">🎯 {al.objetivo || 'Sin objetivo definido'}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-black text-white text-sm truncate group-hover:text-emerald-400 transition-colors">{al.nombre}</p>
+                      {al.lesiones && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" title="Tiene observaciones médicas" />}
+                    </div>
+                    <p className="text-xs text-slate-400 truncate">{al.email || 'Sin correo'}</p>
+                    <p className="text-[11px] text-emerald-400/90 font-semibold truncate mt-1">🎯 {al.objetivo || 'Ver ficha completa'}</p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 transition-colors" />
                 </div>
@@ -1310,7 +1331,7 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
 }
 
 // ----------------------------------------------------
-// VISTA DE CARGA EXCEL / PLANILLAS (Para el Coach)
+// CARGA DE EXCEL MASIVA (Para el Coach)
 // ----------------------------------------------------
 function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
   const [archivo, setArchivo] = useState(null);
@@ -1334,7 +1355,7 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
         for (const row of rows) {
           const emailAlumno = row.Email || row.Correo;
           const alumnoEncontrado = alumnos.find(a => a.email?.toLowerCase() === emailAlumno?.toLowerCase());
-          
+
           if (alumnoEncontrado && row.Ejercicio && row.Peso) {
             await supabase.from('historial_cargas').insert([{
               alumno_id: alumnoEncontrado.id,
@@ -1350,7 +1371,7 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
           }
         }
 
-        notify(`📊 ¡Proceso exitoso! Se importaron ${count} registros desde Excel.`);
+        notify(`📊 ¡Importación completada! ${count} registros cargados.`);
         setArchivo(null);
       } catch (err) {
         alert('Error procesando el archivo: ' + err.message);
@@ -1363,36 +1384,36 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
 
   return (
     <div className="space-y-6">
-      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 border border-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
+      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
         <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
       </button>
 
-      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-5 max-w-xl mx-auto">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-cyan-500/15 rounded-2xl text-cyan-400"><Upload className="w-6 h-6" /></div>
+      <div className="bg-slate-900/70 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-5 max-w-xl mx-auto shadow-2xl">
+        <div className="flex items-center gap-3.5">
+          <div className="p-3 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Upload className="w-6 h-6" /></div>
           <div>
-            <h3 className="text-lg font-black text-white">Importar Planilla de Cargas (Excel)</h3>
-            <p className="text-xs text-slate-400">Sube un archivo .xlsx con columnas: Email, Ejercicio, Series, Reps, Peso, RPE, Fecha</p>
+            <h3 className="text-lg font-black text-white">Carga Masiva por Excel</h3>
+            <p className="text-xs text-slate-400">Columnas requeridas: Email, Ejercicio, Series, Reps, Peso, RPE, Fecha</p>
           </div>
         </div>
 
         <form onSubmit={handleFileUpload} className="space-y-4">
-          <div className="border-2 border-dashed border-white/10 rounded-2xl p-6 text-center bg-slate-950/60">
-            <input 
-              type="file" 
-              accept=".xlsx, .xls, .csv" 
-              onChange={(e) => setArchivo(e.target.files[0])} 
-              className="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400 cursor-pointer"
+          <div className="border-2 border-dashed border-white/15 hover:border-cyan-500/50 transition-colors rounded-2xl p-8 text-center bg-slate-950/60">
+            <input
+              type="file"
+              accept=".xlsx, .xls, .csv"
+              onChange={(e) => setArchivo(e.target.files[0])}
+              className="w-full text-xs text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400 cursor-pointer"
             />
-            {archivo && <p className="text-xs font-bold text-emerald-400 mt-3">Archivo seleccionado: {archivo.name}</p>}
+            {archivo && <p className="text-xs font-bold text-emerald-400 mt-4">📄 {archivo.name}</p>}
           </div>
 
-          <button 
-            type="submit" 
-            disabled={cargando || !archivo} 
-            className="w-full bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50"
+          <button
+            type="submit"
+            disabled={cargando || !archivo}
+            className="w-full bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-lg shadow-cyan-500/20"
           >
-            {cargando ? 'Procesando Planilla...' : 'Cargar y Sincronizar Cargas'}
+            {cargando ? 'Procesando Planilla...' : 'Sincronizar Registros'}
           </button>
         </form>
       </div>
@@ -1400,9 +1421,12 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
   );
 }
 
+// ----------------------------------------------------
+// DASHBOARD DEL COACH
+// ----------------------------------------------------
 function CoachDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
-  const [subView, setSubView] = useState(null); // 'alumnos' o 'excel'
+  const [subView, setSubView] = useState(null);
   const [disponibilidad, setDisponibilidad] = useState([]);
   const [reservas, setReservas] = useState([]);
   const [alumnos, setAlumnos] = useState([]);
@@ -1421,7 +1445,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [recModalidad, setRecModalidad] = useState('Presencial');
   const [recCuposMax, setRecCuposMax] = useState(1);
 
-  // Estados para Agendamiento Directo 1 a 1 del Coach
   const [asignarAlumnoId, setAsignarAlumnoId] = useState('');
   const [asignarDispoId, setAsignarDispoId] = useState('');
 
@@ -1448,7 +1471,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
 
-  // Estados para Modal de Cancelación con Motivo y Reposición
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
@@ -1520,10 +1542,10 @@ function CoachDashboard({ session, profile, notify }) {
             const iniM = String(t % 60).padStart(2, '0');
             const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
             const finM = String((t + dur) % 60).padStart(2, '0');
-            nuevosBloques.push({ 
-              fecha: fechaStr, 
-              hora_inicio: `${iniH}:${iniM}`, 
-              hora_fin: `${finH}:${finM}`, 
+            nuevosBloques.push({
+              fecha: fechaStr,
+              hora_inicio: `${iniH}:${iniM}`,
+              hora_fin: `${finH}:${finM}`,
               ubicacion: recUbicacion,
               modalidad: recModalidad,
               cupos_max: cupos
@@ -1534,20 +1556,19 @@ function CoachDashboard({ session, profile, notify }) {
       cursor.setDate(cursor.getDate() + 1);
     }
 
-    if (nuevosBloques.length === 0) return alert('No hay bloques válidos en el rango seleccionado (evita fechas pasadas).');
+    if (nuevosBloques.length === 0) return alert('No hay bloques válidos en el rango seleccionado.');
     const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
     if (error) alert(error.message);
     else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
   };
 
-  // Función para que el Coach asigne una clase de forma directa a un alumno
   const asignarClaseCoach = async (e) => {
     e.preventDefault();
     if (!asignarAlumnoId || !asignarDispoId) return alert('Selecciona un atleta y un horario disponible.');
 
-    const { error } = await supabase.from('reservas').insert([{ 
-      disponibilidad_id: asignarDispoId, 
-      alumno_id: asignarAlumnoId 
+    const { error } = await supabase.from('reservas').insert([{
+      disponibilidad_id: asignarDispoId,
+      alumno_id: asignarAlumnoId
     }]);
 
     if (error) {
@@ -1562,9 +1583,9 @@ function CoachDashboard({ session, profile, notify }) {
       await enviarNotificacionCorreo({
         to: atletaObj.email,
         subject: '🔥 Clase Asignada por tu Coach • CC Athletics',
-        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes una nueva clase agendada!`,
+        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes una sesión agendada!`,
         cuerpoHtml: `
-          <p>El coach Carlos Curinao te ha agendado una sesión de entrenamiento:</p>
+          <p>El coach Carlos Curinao te ha agendado una clase personalizada:</p>
           <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloqueObj?.fecha)}<br/>
           🕒 <b>Horario:</b> ${bloqueObj?.hora_inicio?.slice(0, 5)} - ${bloqueObj?.hora_fin?.slice(0, 5)}<br/>
           💻 <b>Modalidad:</b> ${bloqueObj?.modalidad || 'Presencial'}<br/>
@@ -1574,7 +1595,7 @@ function CoachDashboard({ session, profile, notify }) {
       });
     }
 
-    notify(`✅ Clase asignada correctamente a ${atletaObj?.nombre}`);
+    notify(`✅ Clase asignada a ${atletaObj?.nombre}`);
     setAsignarAlumnoId('');
     setAsignarDispoId('');
     fetchCoachData();
@@ -1591,16 +1612,16 @@ function CoachDashboard({ session, profile, notify }) {
     }).map((d) => d.id);
 
     if (idsABorrar.length === 0) return alert('No hay bloques en ese criterio.');
-    if (!confirm(`⚠️ Se eliminarán ${idsABorrar.length} bloques. Confirmar?`)) return;
+    if (!confirm(`⚠️ Se eliminarán ${idsABorrar.length} bloques. ¿Confirmar?`)) return;
 
     await supabase.from('reservas').delete().in('disponibilidad_id', idsABorrar);
     const { error } = await supabase.from('disponibilidad').delete().in('id', idsABorrar);
     if (error) alert(error.message);
-    else { notify(`¡${idsABorrar.length} bloques cancelados!`); setMasivoDesde(''); setMasivoHasta(''); fetchCoachData(); }
+    else { notify(`¡${idsABorrar.length} bloques eliminados!`); setMasivoDesde(''); setMasivoHasta(''); fetchCoachData(); }
   };
 
   const cancelarBloqueCoach = async (id) => {
-    if (!confirm('¿Cancelar este bloque?')) return;
+    if (!confirm('¿Eliminar este bloque?')) return;
     await supabase.from('reservas').delete().eq('disponibilidad_id', id);
     await supabase.from('disponibilidad').delete().eq('id', id);
     notify('Bloque eliminado');
@@ -1632,13 +1653,13 @@ function CoachDashboard({ session, profile, notify }) {
       await enviarNotificacionCorreo({
         to: correoAlumno,
         subject: '⚠️ Clase Cancelada por el Coach • CC Athletics',
-        titulo: 'Tu reserva ha sido cancelada',
+        titulo: 'Aviso de Cancelación y Reprogramación',
         cuerpoHtml: `
           <p>El coach Carlos Curinao ha cancelado la sesión agendada:</p>
           <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
           🕒 <b>Horario:</b> ${horaClase || ''}</p>
-          <p><b>Motivo de la cancelación:</b> ${motivoCancelacion || 'No especificado'}</p>
-          <p><b>Información de reposición:</b> ${infoReposicion || 'Carlos se comunicará contigo pronto para coordinar la reprogramación.'}</p>
+          <p><b>Motivo:</b> ${motivoCancelacion || 'No especificado'}</p>
+          <p><b>Reposición / Reprogramación:</b> ${infoReposicion || 'Carlos se comunicará contigo pronto para coordinar la nueva fecha.'}</p>
         `,
         esAlerta: true
       });
@@ -1646,7 +1667,7 @@ function CoachDashboard({ session, profile, notify }) {
 
     setCancelModalOpen(false);
     setReservaACancelar(null);
-    notify('Reserva cancelada y alumno notificado con motivo y reposición');
+    notify('Clase cancelada y atleta notificado');
     fetchCoachData();
   };
 
@@ -1699,7 +1720,7 @@ function CoachDashboard({ session, profile, notify }) {
       cuerpoHtml: `<p>${contenidoNota.replace(/\n/g, '<br/>')}</p>`
     });
 
-    notify('¡Aviso enviado en la app y por correo!');
+    notify('¡Aviso enviado!');
     setTituloNota('');
     setContenidoNota('');
     fetchCoachData();
@@ -1739,7 +1760,7 @@ function CoachDashboard({ session, profile, notify }) {
         : '<p>No hay reservas registradas en el período.</p>'
     });
 
-    notify('📊 Reporte Excel generado y enviado a tu correo');
+    notify('📊 Reporte Excel generado y enviado');
   };
 
   const reservasFiltradas = useMemo(() => {
@@ -1778,42 +1799,42 @@ function CoachDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      {/* Modal de Cancelación de Coach con Motivo y Reposición */}
+      {/* MODAL DE CANCELACIÓN CON MOTIVO */}
       {cancelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-          <div className="max-w-md w-full bg-slate-900 border border-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+          <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
             <h3 className="text-lg font-black text-white flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Clase de Atleta
+              <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Sesión de Atleta
             </h3>
             <p className="text-xs text-slate-300">
-              Indica el motivo y los detalles de reposición para notificar a <strong className="text-white">{reservaACancelar?.profiles?.nombre}</strong>.
+              Redacta el motivo y la nota de reposición para <strong className="text-white">{reservaACancelar?.profiles?.nombre}</strong>.
             </p>
             <form onSubmit={confirmarCancelacionReservaCoach} className="space-y-3">
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo de la Cancelación</label>
-                <input 
-                  type="text" 
-                  required 
-                  value={motivoCancelacion} 
-                  onChange={(e) => setMotivoCancelacion(e.target.value)} 
-                  placeholder="Ej. Imprevisto médico, mal clima" 
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" 
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo de Cancelación</label>
+                <input
+                  type="text"
+                  required
+                  value={motivoCancelacion}
+                  onChange={(e) => setMotivoCancelacion(e.target.value)}
+                  placeholder="Ej. Imprevisto médico, ajuste de horario"
+                  className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Información de Reposición / Reprogramación</label>
-                <textarea 
-                  rows="3" 
-                  required 
-                  value={infoReposicion} 
-                  onChange={(e) => setInfoReposicion(e.target.value)} 
-                  placeholder="Ej. La clase se repondrá este jueves a las 10:00 o te escribiré para coordinar." 
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" 
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Detalle de Reposición / Reprogramación</label>
+                <textarea
+                  rows="3"
+                  required
+                  value={infoReposicion}
+                  onChange={(e) => setInfoReposicion(e.target.value)}
+                  placeholder="Ej. Te escribiré por WhatsApp para reagendar este jueves."
+                  className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
                 />
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="flex-1 bg-rose-500 hover:bg-rose-400 text-white font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
-                  Confirmar y Enviar Aviso
+                  Confirmar y Notificar
                 </button>
                 <button type="button" onClick={() => setCancelModalOpen(false)} className="px-4 py-3 bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
                   Volver
@@ -1825,65 +1846,75 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {agendaVacia && (
-        <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+        <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 ring-1 ring-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-amber-500/20 border border-amber-500/30 rounded-2xl text-amber-400 shrink-0">
+            <div className="p-3 bg-amber-500/20 ring-1 ring-amber-500/30 rounded-2xl text-amber-400 shrink-0">
               <AlertTriangle className="w-6 h-6 animate-pulse" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Asistente de Agenda: ¡No hay horarios publicados!</h3>
-              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar turnos hasta que cargues la disponibilidad.</p>
+              <h3 className="text-base font-black text-white">Sin horarios publicados</h3>
+              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar hasta que cargues disponibilidad.</p>
             </div>
           </div>
           <button
             onClick={() => setActiveTab('horarios')}
             className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shrink-0 transition-all active:scale-95"
           >
-            Publicar Horarios Ahora
+            Publicar Ahora
           </button>
         </div>
       )}
 
-      {/* TARJETAS SUPERIORES INTERACTIVAS */}
+      {/* KPI CARDS INTERACTIVAS */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <div 
+        <div
           onClick={() => setSubView('alumnos')}
-          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-emerald-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-emerald-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
-          <Users className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
-          <div><p className="text-[10px] uppercase font-bold text-slate-400">Alumnos</p><p className="text-xl font-black text-white">{alumnos.length}</p></div>
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400 group-hover:scale-110 transition-transform"><Users className="w-5 h-5" /></div>
+            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Atletas</p><p className="text-xl font-black text-white">{alumnos.length}</p></div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 hidden sm:block" />
         </div>
 
-        <div 
+        <div
           onClick={() => setActiveTab('agenda')}
-          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-cyan-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-cyan-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
-          <Flame className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
-          <div><p className="text-[10px] uppercase font-bold text-slate-400">Reservas</p><p className="text-xl font-black text-white">{reservas.length}</p></div>
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-cyan-500/15 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-5 h-5" /></div>
+            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-xl font-black text-white">{reservas.length}</p></div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-cyan-400 hidden sm:block" />
         </div>
 
-        <div 
+        <div
           onClick={() => setActiveTab('guias')}
-          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-amber-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-amber-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
-          <BookOpen className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
-          <div><p className="text-[10px] uppercase font-bold text-slate-400">Guías</p><p className="text-xl font-black text-white">{ejercicios.length}</p></div>
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/15 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-5 h-5" /></div>
+            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-xl font-black text-white">{ejercicios.length}</p></div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-amber-400 hidden sm:block" />
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
+      {/* BARRA DE NAVEGACIÓN FLOTANTE */}
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/10 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070b16]/95 backdrop-blur-xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -1900,14 +1931,14 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'agenda' && (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-black">Clases Agendadas</h2>
+            <h2 className="text-lg font-black text-white">Clases Agendadas</h2>
             <div className="flex items-center gap-2">
-              <button onClick={exportarReporteCoach} className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-xl text-xs font-bold text-emerald-400 flex items-center gap-1.5 active:scale-95 transition-all">
+              <button onClick={exportarReporteCoach} className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 ring-1 ring-emerald-500/30 rounded-xl text-xs font-bold text-emerald-400 flex items-center gap-1.5 active:scale-95 transition-all">
                 <FileText className="w-3.5 h-3.5" /> Exportar Reporte
               </button>
-              <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-white/10">
+              <div className="flex gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                 {[{ id: 'hoy', label: 'Hoy' }, { id: 'proximas', label: 'Próximas' }, { id: 'todas', label: 'Todas' }].map((f) => (
                   <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}>
                     {f.label}
@@ -1918,24 +1949,29 @@ function CoachDashboard({ session, profile, notify }) {
           </div>
 
           {reservasFiltradas.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/50 rounded-2xl border border-white/5">
+            <div className="text-center py-14 bg-slate-950/60 rounded-2xl ring-1 ring-white/5">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
               <p className="text-sm font-bold text-slate-300 mt-2">Sin reservas en este filtro</p>
             </div>
           ) : (
             <div className="space-y-3">
               {reservasFiltradas.map((r) => (
-                <div key={r.id} className="bg-slate-950/85 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <span className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-2xl shrink-0">
+                    <span className="w-11 h-11 rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-500/30 flex items-center justify-center text-2xl shrink-0">
                       {r.profiles?.avatar || '👤'}
                     </span>
                     <div className="min-w-0">
-                      <p className="font-bold text-white truncate">{r.profiles?.nombre}</p>
-                      <p className="text-xs text-emerald-400 font-medium">📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
+                      <p className="font-black text-white truncate">{r.profiles?.nombre}</p>
+                      <p className="text-xs text-emerald-400 font-semibold mt-0.5">
+                        📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-white/5 text-slate-300">
+                          {r.disponibilidad?.modalidad || 'Presencial'}
+                        </span>
+                      </p>
                     </div>
                   </div>
-                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
+                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
                     Cancelar
                   </button>
                 </div>
@@ -1948,97 +1984,97 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
-            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-              <h2 className="text-lg font-black">Publicar Horarios (Con Cupos y Modalidad)</h2>
+            {/* PUBLICAR BLOQUES */}
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+              <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-950 border-white/5 text-slate-500'}`}>
+                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-emerald-500/20 ring-emerald-400 text-emerald-300' : 'bg-slate-950 ring-white/5 text-slate-500'}`}>
                       {d.label}
                     </button>
                   ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="bg-slate-950 border border-white/10 rounded-xl px-2 py-2 text-xs text-white" />
-                  <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="bg-slate-950 border border-white/10 rounded-xl px-2 py-2 text-xs text-white" />
-                  <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="bg-slate-950 border border-white/10 rounded-xl px-2 py-2 text-xs text-white">
+                  <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                  <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                  <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white">
                     <option value={60}>60m</option><option value={45}>45m</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
                     <option value="Presencial">📍 Presencial</option>
                     <option value="Online">💻 Online</option>
                   </select>
-                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
-                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">Publicar Semana</button>
+                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-emerald-500/20">Publicar Semana</button>
               </form>
             </div>
 
-            {/* SECCIÓN DE ASIGNACIÓN DIRECTA DE CLASE 1 A 1 */}
-            <div className="bg-slate-900/70 border border-cyan-500/30 rounded-3xl p-5 space-y-3">
-              <h3 className="font-bold text-sm text-cyan-400 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4" /> Asignar Clase Directa (1 a 1)
+            {/* ASIGNAR CLASE DIRECTA 1 A 1 */}
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-cyan-500/30 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+              <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4" /> Asignación Directa (1 a 1)
               </h3>
-              <p className="text-xs text-slate-400">Selecciona un atleta y un bloque disponible para asignarle la clase directamente.</p>
+              <p className="text-xs text-slate-400">Asigna un turno disponible directamente a un atleta específico.</p>
               <form onSubmit={asignarClaseCoach} className="space-y-3">
-                <select value={asignarAlumnoId} onChange={(e) => setAsignarAlumnoId(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                <select value={asignarAlumnoId} onChange={(e) => setAsignarAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
                   <option value="">-- Seleccionar Atleta --</option>
                   {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                 </select>
-
-                <select value={asignarDispoId} onChange={(e) => setAsignarDispoId(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                  <option value="">-- Seleccionar Horario Disponible --</option>
+                <select value={asignarDispoId} onChange={(e) => setAsignarDispoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                  <option value="">-- Seleccionar Horario --</option>
                   {disponibilidad.map(d => (
                     <option key={d.id} value={d.id}>
                       {formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)} ({d.modalidad || 'Presencial'})
                     </option>
                   ))}
                 </select>
-
-                <button type="submit" className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black py-2.5 rounded-xl text-xs active:scale-95 transition-all">
-                  Asignar y Notificar Atleta
+                <button type="submit" className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20">
+                  Asignar y Notificar
                 </button>
               </form>
             </div>
 
-            <div className="bg-slate-900/70 border border-rose-500/25 rounded-3xl p-5 space-y-3">
+            {/* CANCELACIÓN MASIVA */}
+            <div className="bg-slate-900/60 ring-1 ring-rose-500/25 rounded-3xl p-5 space-y-3">
               <h3 className="font-bold text-sm text-rose-400">Cancelación Masiva</h3>
               <form onSubmit={cancelarHorariosMasivo} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-white/5">
+                <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl ring-1 ring-white/5">
                   <button type="button" onClick={() => setMasivoTipo('rango')} className={`py-1 rounded-lg text-xs font-bold ${masivoTipo === 'rango' ? 'bg-rose-500 text-white' : 'text-slate-400'}`}>Rango</button>
                   <button type="button" onClick={() => setMasivoTipo('dia')} className={`py-1 rounded-lg text-xs font-bold ${masivoTipo === 'dia' ? 'bg-rose-500 text-white' : 'text-slate-400'}`}>Día Fijo</button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <input type="date" required value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                  <input type="date" required value={masivoHasta} onChange={(e) => setMasivoHasta(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input type="date" required value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input type="date" required value={masivoHasta} onChange={(e) => setMasivoHasta(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs text-white" />
                 </div>
                 {masivoTipo === 'dia' && (
-                  <select value={masivoDiaSemana} onChange={(e) => setMasivoDiaSemana(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <select value={masivoDiaSemana} onChange={(e) => setMasivoDiaSemana(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs text-white">
                     <option value={6}>Sábado</option><option value={0}>Domingo</option><option value={1}>Lunes</option>
                   </select>
                 )}
-                <button type="submit" className="w-full bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold py-2.5 rounded-2xl text-xs active:scale-95 transition-all">Ejecutar Cancelación</button>
+                <button type="submit" className="w-full bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30 font-bold py-2.5 rounded-2xl text-xs active:scale-95 transition-all">Ejecutar Cancelación</button>
               </form>
             </div>
           </div>
 
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5">
-            <h2 className="text-lg font-black mb-4">Bloques Activos ({disponibilidad.length})</h2>
-            <div className="space-y-2 max-h-[600px] overflow-y-auto">
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <h2 className="text-lg font-black mb-4 text-white">Bloques Activos ({disponibilidad.length})</h2>
+            <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
               {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950 border border-white/10 rounded-2xl p-3 flex items-center justify-between">
+                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-bold text-white">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
-                    <p className="text-[10px] text-emerald-400">{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} alumnos</p>
+                    <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
+                    <p className="text-[11px] text-emerald-400 font-semibold mt-0.5">{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} cupos</p>
                   </div>
-                  <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-lg active:scale-95 transition-all">Borrar</button>
+                  <button onClick={() => cancelarBloqueCoach(d.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl active:scale-95 transition-all">Borrar</button>
                 </div>
               ))}
             </div>
@@ -2049,34 +2085,34 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
-            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4 flex items-center justify-between">
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-cyan-500/30 rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
                 <h2 className="text-base font-black text-white">Importar Planilla Excel</h2>
-                <p className="text-xs text-slate-400">Carga masiva de levantamientos y marcas</p>
+                <p className="text-xs text-slate-400">Carga masiva de levantamientos</p>
               </div>
-              <button 
+              <button
                 onClick={() => setSubView('excel')}
-                className="px-4 py-2.5 bg-cyan-500 text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all"
+                className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all shadow-lg shadow-cyan-500/20"
               >
                 <Upload className="w-4 h-4" /> Subir Excel
               </button>
             </div>
 
-            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-              <h2 className="text-lg font-black">Registrar Marca / PR Manual</h2>
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+              <h2 className="text-lg font-black text-white">Registrar Marca / PR Manual</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
-                <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500">
                   <option value="">-- Selecciona un alumno --</option>
                   {alumnos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                 </select>
-                <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+                <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-3 gap-2">
-                  <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
-                <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">
+                <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-emerald-500/20">
                   Guardar Levantamiento
                 </button>
               </form>
@@ -2086,8 +2122,8 @@ function CoachDashboard({ session, profile, notify }) {
 
           <div className="space-y-4">
             {historialAlumno.length > 0 && <ProgressChart records={historialAlumno} />}
-            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5">
-              <h2 className="text-base font-black mb-3">Historial y Sensaciones del Atleta</h2>
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+              <h2 className="text-base font-black mb-3 text-white">Historial y Sensaciones del Atleta</h2>
               {!alumnoSeleccionado ? (
                 <p className="text-xs text-slate-400">Selecciona un alumno arriba para ver su gráfico y registros automáticamente.</p>
               ) : historialAlumno.length === 0 ? (
@@ -2095,16 +2131,16 @@ function CoachDashboard({ session, profile, notify }) {
               ) : (
                 <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                   {historialAlumno.map((h) => (
-                    <div key={h.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-3.5 space-y-1.5">
+                    <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 space-y-1.5">
                       <div className="flex justify-between items-center">
                         <div>
-                          <p className="text-sm font-bold text-emerald-400">{h.ejercicio}</p>
+                          <p className="text-sm font-black text-emerald-400">{h.ejercicio}</p>
                           <p className="text-[11px] text-slate-400">{h.fecha} • {h.series}x{h.repeticiones}</p>
                         </div>
                         <span className="text-base font-black text-white">{h.peso_kg} kg</span>
                       </div>
                       {h.feedback_alumno && (
-                        <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-xl px-3 py-1.5 text-[11px] text-cyan-300">
+                        <div className="bg-cyan-500/10 ring-1 ring-cyan-500/20 rounded-xl px-3 py-1.5 text-[11px] text-cyan-300">
                           💬 Alumno: "{h.feedback_alumno}"
                         </div>
                       )}
@@ -2119,28 +2155,28 @@ function CoachDashboard({ session, profile, notify }) {
 
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-            <h2 className="text-lg font-black">Nueva Guía Técnica</h2>
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <h2 className="text-lg font-black text-white">Nueva Guía Técnica</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-3.5">
-              <input type="text" required placeholder="Nombre" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <select value={trenPrincipal} onChange={(e) => { const t = e.target.value; setTrenPrincipal(t); setSubGrupoMuscular(t === 'Tren Superior' ? 'Pecho' : 'Cuádriceps'); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
+              <input type="text" required placeholder="Nombre del ejercicio" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <select value={trenPrincipal} onChange={(e) => { const t = e.target.value; setTrenPrincipal(t); setSubGrupoMuscular(t === 'Tren Superior' ? 'Pecho' : 'Cuádriceps'); }} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
                 <option value="Tren Superior">Tren Superior</option><option value="Tren Inferior">Tren Inferior</option>
               </select>
-              <select value={subGrupoMuscular} onChange={(e) => setSubGrupoMuscular(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
+              <select value={subGrupoMuscular} onChange={(e) => setSubGrupoMuscular(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
                 {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
                   <option key={sub} value={sub}>{sub}</option>
                 ))}
               </select>
-              <textarea rows="3" required placeholder="Instrucciones..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl active:scale-95 transition-all">Publicar Guía</button>
+              <textarea rows="3" required placeholder="Indicaciones biomecánicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <input type="url" placeholder="Link YouTube (Opcional)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all">Publicar Guía</button>
             </form>
           </div>
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
-            <h2 className="text-lg font-black">Biblioteca ({ejercicios.length})</h2>
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+            <h2 className="text-lg font-black text-white">Biblioteca ({ejercicios.length})</h2>
             {ejercicios.map((ex) => (
-              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 flex justify-between items-center">
-                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className="text-xs text-slate-400">{ex.categoria}</p></div>
+              <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between items-center">
+                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className="text-xs text-emerald-400 font-semibold">{ex.categoria}</p></div>
                 <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
             ))}
@@ -2150,23 +2186,23 @@ function CoachDashboard({ session, profile, notify }) {
 
       {activeTab === 'notas' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-            <h2 className="text-lg font-black">Enviar Comunicado</h2>
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <h2 className="text-lg font-black text-white">Enviar Comunicado</h2>
             <form onSubmit={publicarComunicado} className="space-y-3.5">
-              <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
+              <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
                 <option value="global">📢 Todos los alumnos</option>
                 {alumnos.map((a) => <option key={a.id} value={a.id}>👤 {a.nombre}</option>)}
               </select>
-              <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <textarea rows="4" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl active:scale-95 transition-all">Enviar</button>
+              <input type="text" required placeholder="Título del aviso" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <textarea rows="4" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all">Enviar Aviso</button>
             </form>
           </div>
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
-            <h2 className="text-lg font-black">Enviados</h2>
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+            <h2 className="text-lg font-black text-white">Avisos Enviados</h2>
             {comunicados.map((c) => (
-              <div key={c.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 flex justify-between">
-                <div><h3 className="font-bold text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300">{c.contenido}</p></div>
+              <div key={c.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between">
+                <div><h3 className="font-bold text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300 mt-1">{c.contenido}</p></div>
                 <button onClick={() => eliminarComunicado(c.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
             ))}
@@ -2177,6 +2213,9 @@ function CoachDashboard({ session, profile, notify }) {
   );
 }
 
+// ----------------------------------------------------
+// DASHBOARD DEL ATLETA
+// ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
   const [disponibilidad, setDisponibilidad] = useState([]);
@@ -2200,7 +2239,7 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
     const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
-    
+
     const conteoReservas = {};
     (todasRes || []).forEach(r => {
       conteoReservas[r.disponibilidad_id] = (conteoReservas[r.disponibilidad_id] || 0) + 1;
@@ -2359,49 +2398,51 @@ function StudentDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/20 via-slate-900/90 to-cyan-500/10 border border-emerald-500/30 rounded-3xl p-6 shadow-2xl">
+      {/* HERO CARD DE ATLETA */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/20 via-slate-900 to-cyan-500/15 ring-1 ring-emerald-500/35 rounded-3xl p-6 sm:p-7 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/70 border border-white/10 text-[11px] font-bold text-emerald-400">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-[10px] font-black uppercase tracking-widest text-emerald-400">
               <Flame className="w-3.5 h-3.5" /> CC ATHLETICS • ATLETA
             </div>
-            <h2 className="text-2xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Atleta'}!</h2>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Atleta'}!</h2>
             {proximaClase ? (
-              <p className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
+              <p className="text-xs text-emerald-300 font-bold flex items-center gap-1.5">
                 <Bell className="w-3.5 h-3.5 animate-bounce" />
                 Próxima sesión: <span className="capitalize">{formatFechaBonita(proximaClase.disponibilidad?.fecha)}</span> a las {proximaClase.disponibilidad?.hora_inicio?.slice(0, 5)}
               </p>
             ) : (
-              <p className="text-xs text-slate-300">Aún no tienes horas reservadas. ¡Asegura tu cupo!</p>
+              <p className="text-xs text-slate-300">No tienes clases agendadas. ¡Asegura tu cupo hoy!</p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 shrink-0">
-            <div className="bg-slate-950/75 border border-white/10 rounded-2xl px-4 py-2.5 text-center">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Sesiones</p>
-              <p className="text-lg font-black text-white">{misReservas.length}</p>
+          <div className="grid grid-cols-2 gap-3 shrink-0">
+            <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sesiones</p>
+              <p className="text-xl font-black text-white mt-0.5">{misReservas.length}</p>
             </div>
-            <div className="bg-slate-950/75 border border-white/10 rounded-2xl px-4 py-2.5 text-center">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Tope Kg</p>
-              <p className="text-lg font-black text-emerald-400">{maxPesoTotal} kg</p>
+            <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tope Kg</p>
+              <p className="text-xl font-black text-emerald-400 mt-0.5">{maxPesoTotal} kg</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
+      {/* NAVEGACIÓN FLOTANTE */}
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/10 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070b16]/95 backdrop-blur-xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2418,28 +2459,28 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'reservar' && (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6">
-          <h3 className="text-lg font-black mb-4">Horarios Disponibles</h3>
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+          <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles</h3>
           {disponibilidad.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-3xl border border-white/5">
+            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
               <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
             </div>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
               {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-4 flex flex-col justify-between">
+                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-emerald-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="font-bold text-emerald-400 capitalize">{formatFechaBonita(d.fecha)}</p>
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="font-bold text-emerald-400 capitalize text-sm">{formatFechaBonita(d.fecha)}</p>
+                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
                         {d.modalidad || 'Presencial'}
                       </span>
                     </div>
-                    <p className="text-xl font-black text-white">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                    <p className="text-xs text-slate-500 mt-1">📍 {d.ubicacion}</p>
+                    <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                    <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {d.ubicacion}</p>
                   </div>
-                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl text-xs active:scale-[0.98] transition-all">
+                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md shadow-emerald-500/20">
                     Reservar Cupo
                   </button>
                 </div>
@@ -2450,22 +2491,22 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'mis-reservas' && (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6">
-          <h3 className="text-lg font-black mb-4">Mis Clases Confirmadas</h3>
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+          <h3 className="text-lg font-black mb-4 text-white">Mis Clases Confirmadas</h3>
           {misReservas.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-3xl border border-white/5">
+            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Calendar className="w-9 h-9 text-slate-600 mx-auto mb-2" />
               <p className="text-xs font-bold text-slate-400">No tienes clases agendadas</p>
             </div>
           ) : (
             <div className="space-y-3">
               {misReservas.map((r) => (
-                <div key={r.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-4 flex justify-between items-center">
+                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between items-center">
                   <div>
-                    <p className="font-black text-white capitalize">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                    <p className="text-xs text-slate-400">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
+                    <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
                   </div>
-                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
+                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
                     Cancelar
                   </button>
                 </div>
@@ -2479,17 +2520,17 @@ function StudentDashboard({ session, profile, notify }) {
         <div className="space-y-5">
           {miHistorial.length > 0 && <ProgressChart records={miHistorial} />}
           <PlateCalculator />
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6">
-            <h3 className="text-lg font-black mb-4">Mi Historial de Levantamientos</h3>
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <h3 className="text-lg font-black mb-4 text-white">Mi Historial de Levantamientos</h3>
             {miHistorial.length === 0 ? (
               <p className="text-xs text-slate-400">Tu coach registrará tus marcas pronto.</p>
             ) : (
               <div className="space-y-3">
                 {miHistorial.map((h) => (
-                  <div key={h.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-4 space-y-2">
+                  <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
                     <div className="flex justify-between items-center">
                       <div>
-                        <p className="font-bold text-emerald-400">{h.ejercicio}</p>
+                        <p className="font-black text-emerald-400">{h.ejercicio}</p>
                         <p className="text-xs text-slate-400">{h.fecha} • {h.series}x{h.repeticiones} • RPE {h.rpe}</p>
                       </div>
                       <span className="text-lg font-black text-white">{h.peso_kg} kg</span>
@@ -2502,7 +2543,7 @@ function StudentDashboard({ session, profile, notify }) {
                           value={textoFeedback}
                           onChange={(e) => setTextoFeedback(e.target.value)}
                           placeholder="¿Cómo sentiste el peso hoy?"
-                          className="flex-1 bg-slate-900 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"
+                          className="flex-1 bg-slate-900 ring-1 ring-white/10 rounded-xl px-3 py-1.5 text-xs text-white"
                         />
                         <button onClick={() => guardarFeedbackAlumno(h.id)} className="px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs">Enviar</button>
                         <button onClick={() => setEditandoFeedbackId(null)} className="px-3 py-1.5 bg-slate-800 text-white font-bold rounded-xl text-xs">X</button>
@@ -2524,20 +2565,20 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'guias' && (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-          <h3 className="text-lg font-black">Biblioteca de Guías Técnicas</h3>
-          <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" />
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+          <h3 className="text-lg font-black text-white">Biblioteca de Guías Técnicas</h3>
+          <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none focus:ring-emerald-500" />
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {['Todas', 'Pecho', 'Espalda', 'Cuádriceps', 'Glúteos'].map((c) => (
-              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
+              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {guiasFiltradas.map((ex) => (
-              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 space-y-2">
+              <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
                 <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">{ex.categoria}</span>
-                <h4 className="font-bold text-white">{ex.nombre}</h4>
-                <p className="text-xs text-slate-300">{ex.descripcion}</p>
+                <h4 className="font-black text-white">{ex.nombre}</h4>
+                <p className="text-xs text-slate-300 leading-relaxed">{ex.descripcion}</p>
               </div>
             ))}
           </div>
@@ -2545,12 +2586,12 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'notas' && (
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
-          <h3 className="text-lg font-black mb-2">Mensajes de Carlos</h3>
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+          <h3 className="text-lg font-black mb-2 text-white">Comunicados de Carlos</h3>
           {misNotas.map((n) => (
-            <div key={n.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4">
-              <h4 className="font-bold text-white text-sm">{n.titulo}</h4>
-              <p className="text-xs text-slate-300 mt-1">{n.contenido}</p>
+            <div key={n.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4">
+              <h4 className="font-black text-white text-sm">{n.titulo}</h4>
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed">{n.contenido}</p>
             </div>
           ))}
         </div>
