@@ -33,7 +33,8 @@ import {
   Calculator,
   MessageSquarePlus,
   FileText,
-  Send
+  Send,
+  HelpCircle
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -124,7 +125,7 @@ function PlateCalculator() {
         <select
           value={pesoBarra}
           onChange={(e) => setPesoBarra(Number(e.target.value))}
-          className="bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 focus:outline-none focus:border-emerald-500"
+          className="bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
         >
           <option value={20}>Barra 20 kg</option>
           <option value={15}>Barra 15 kg</option>
@@ -151,7 +152,7 @@ function PlateCalculator() {
               key={preset}
               type="button"
               onClick={() => setPesoObjetivo(preset)}
-              className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 hover:border-emerald-500/40 text-xs font-bold text-slate-300"
+              className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 hover:border-emerald-500/40 text-xs font-bold text-slate-300 active:scale-95 transition-all"
             >
               {preset}
             </button>
@@ -537,22 +538,27 @@ export default function App() {
         </div>
       )}
 
+      {/* TOP HEADER CON AVATAR INTERACTIVO */}
       <header className="border-b border-white/10 bg-[#050811]/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setCurrentView('app')}>
-            <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/25 to-cyan-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
+          <div
+            onClick={() => setCurrentView('perfil')}
+            className="flex items-center gap-3 cursor-pointer group"
+            title="Ir a mi perfil"
+          >
+            <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/25 to-cyan-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 group-hover:border-emerald-400 transition-all">
               {profile?.avatar || '💪'}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-black text-base text-white">CC Athletics</h1>
+                <h1 className="font-black text-base text-white group-hover:text-emerald-400 transition-colors">CC Athletics</h1>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   {profile?.rol || 'USER'}
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                {profile?.nombre || session.user.email}
+                {profile?.nombre || session.user.email} (Ver perfil)
               </p>
             </div>
           </div>
@@ -560,14 +566,14 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border ${
-                currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-200 border-white/10'
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border transition-all ${
+                currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-200 border-white/10 hover:border-emerald-500/40'
               }`}
             >
               <Settings className="w-4 h-4" />
               <span>Mi Perfil</span>
             </button>
-            <button onClick={handleLogout} className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-slate-400 hover:text-rose-400" title="Salir">
+            <button onClick={handleLogout} className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-colors" title="Salir">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
@@ -633,7 +639,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
             {avataresDisponibles.map((em) => (
-              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center border ${avatar === em ? 'bg-emerald-500/20 border-emerald-400 scale-105' : 'bg-slate-950 border-white/5'}`}>
+              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center border transition-all active:scale-95 ${avatar === em ? 'bg-emerald-500/20 border-emerald-400 scale-105' : 'bg-slate-950 border-white/5'}`}>
                 {em}
               </button>
             ))}
@@ -642,7 +648,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
             <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
             <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="WhatsApp" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
           </div>
-          <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl">Guardar Cambios</button>
+          <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">Guardar Cambios</button>
         </form>
       </div>
 
@@ -650,7 +656,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         <h3 className="font-bold text-base flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Cambiar Contraseña</h3>
         <form onSubmit={cambiarPassword} className="flex flex-col sm:flex-row gap-3">
           <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNuevaClave(e.target.value)} placeholder="Nueva clave" className="flex-1 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-          <button type="submit" className="px-6 py-3 bg-slate-800 text-white font-bold rounded-2xl text-xs">Actualizar</button>
+          <button type="submit" className="px-6 py-3 bg-slate-800 text-white font-bold rounded-2xl text-xs active:scale-95 transition-all">Actualizar</button>
         </form>
       </div>
     </div>
@@ -658,7 +664,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL COACH (CON TREN SUPERIOR / INFERIOR)
+// DASHBOARD DEL COACH
 // ----------------------------------------------------
 function CoachDashboard({ notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -692,10 +698,9 @@ function CoachDashboard({ notify }) {
   const [rpe, setRpe] = useState(8);
   const [notasTecnicas, setNotasTecnicas] = useState('');
 
-  // Estados jerárquicos para Guías Técnicas
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
-  const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior'); // 'Tren Superior' o 'Tren Inferior'
-  const [subGrupoMuscular, setSubGrupoMuscular] = useState('Pecho'); // Se actualiza dinámicamente
+  const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior');
+  const [subGrupoMuscular, setSubGrupoMuscular] = useState('Pecho');
   const [nuevaDescEj, setNuevaDescEj] = useState('');
   const [nuevoVideoEj, setNuevoVideoEj] = useState('');
 
@@ -703,7 +708,6 @@ function CoachDashboard({ notify }) {
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
 
-  // Listas de subgrupos según el tren seleccionado
   const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
   const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
 
@@ -854,7 +858,6 @@ function CoachDashboard({ notify }) {
     }
   };
 
-  // Guardar guía usando la categoría compuesta (ej. "Tren Superior • Pecho")
   const crearEjercicioGuia = async (e) => {
     e.preventDefault();
     const categoriaCompuesta = `${trenPrincipal} • ${subGrupoMuscular}`;
@@ -943,7 +946,7 @@ function CoachDashboard({ notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
@@ -955,7 +958,7 @@ function CoachDashboard({ notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
               <Icon className="w-5 h-5 mb-0.5" /><span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
@@ -968,12 +971,12 @@ function CoachDashboard({ notify }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-black">Clases Agendadas</h2>
             <div className="flex items-center gap-2">
-              <button onClick={exportarReporteCoach} className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-xl text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+              <button onClick={exportarReporteCoach} className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-xl text-xs font-bold text-emerald-400 flex items-center gap-1.5 active:scale-95 transition-all">
                 <FileText className="w-3.5 h-3.5" /> Exportar Reporte
               </button>
               <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-white/10">
                 {[{ id: 'hoy', label: 'Hoy' }, { id: 'proximas', label: 'Próximas' }, { id: 'todas', label: 'Todas' }].map((f) => (
-                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold ${filtroAgenda === f.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}>
+                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}>
                     {f.label}
                   </button>
                 ))}
@@ -999,7 +1002,7 @@ function CoachDashboard({ notify }) {
                       <p className="text-xs text-emerald-400 font-medium">📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                     </div>
                   </div>
-                  <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20">
+                  <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
                     Cancelar
                   </button>
                 </div>
@@ -1022,7 +1025,7 @@ function CoachDashboard({ notify }) {
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-950 border-white/5 text-slate-500'}`}>
+                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-950 border-white/5 text-slate-500'}`}>
                       {d.label}
                     </button>
                   ))}
@@ -1035,7 +1038,7 @@ function CoachDashboard({ notify }) {
                   </select>
                 </div>
                 <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs">Publicar Semana</button>
+                <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">Publicar Semana</button>
               </form>
             </div>
 
@@ -1055,7 +1058,7 @@ function CoachDashboard({ notify }) {
                     <option value={6}>Sábado</option><option value={0}>Domingo</option><option value={1}>Lunes</option>
                   </select>
                 )}
-                <button type="submit" className="w-full bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold py-2.5 rounded-2xl text-xs">Ejecutar Cancelación</button>
+                <button type="submit" className="w-full bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold py-2.5 rounded-2xl text-xs active:scale-95 transition-all">Ejecutar Cancelación</button>
               </form>
             </div>
           </div>
@@ -1066,7 +1069,7 @@ function CoachDashboard({ notify }) {
               {disponibilidad.map((d) => (
                 <div key={d.id} className="bg-slate-950 border border-white/10 rounded-2xl p-3 flex items-center justify-between">
                   <div><p className="text-xs font-bold text-white">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p></div>
-                  <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-lg">Borrar</button>
+                  <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-lg active:scale-95 transition-all">Borrar</button>
                 </div>
               ))}
             </div>
@@ -1092,7 +1095,7 @@ function CoachDashboard({ notify }) {
                   <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl">
+                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">
                   Guardar Levantamiento
                 </button>
               </form>
@@ -1133,61 +1136,32 @@ function CoachDashboard({ notify }) {
         </div>
       )}
 
-      {/* GUÍAS (CON TREN SUPERIOR / INFERIOR Y DESGLOSE) */}
+      {/* GUÍAS */}
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
             <h2 className="text-lg font-black">Nueva Guía Técnica</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-3.5">
-              <input type="text" required placeholder="Nombre del ejercicio (Ej. Press Banca)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              
-              {/* Selector Jerárquico: Tren Principal */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tren Muscular</label>
-                <select
-                  value={trenPrincipal}
-                  onChange={(e) => {
-                    const tren = e.target.value;
-                    setTrenPrincipal(tren);
-                    setSubGrupoMuscular(tren === 'Tren Superior' ? 'Pecho' : 'Cuádriceps');
-                  }}
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white"
-                >
-                  <option value="Tren Superior">Tren Superior</option>
-                  <option value="Tren Inferior">Tren Inferior</option>
-                </select>
-              </div>
-
-              {/* Selector Jerárquico: Subgrupo Específico */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Músculo / Zona</label>
-                <select
-                  value={subGrupoMuscular}
-                  onChange={(e) => setSubGrupoMuscular(e.target.value)}
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white"
-                >
-                  {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
-                    <option key={sub} value={sub}>{sub}</option>
-                  ))}
-                </select>
-              </div>
-
-              <textarea rows="3" required placeholder="Claves técnicas y ejecución..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link YouTube (opcional)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl">Publicar Guía</button>
+              <input type="text" required placeholder="Nombre" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <select value={trenPrincipal} onChange={(e) => { const t = e.target.value; setTrenPrincipal(t); setSubGrupoMuscular(t === 'Tren Superior' ? 'Pecho' : 'Cuádriceps'); }} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
+                <option value="Tren Superior">Tren Superior</option><option value="Tren Inferior">Tren Inferior</option>
+              </select>
+              <select value={subGrupoMuscular} onChange={(e) => setSubGrupoMuscular(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
+                {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
+                  <option key={sub} value={sub}>{sub}</option>
+                ))}
+              </select>
+              <textarea rows="3" required placeholder="Instrucciones..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <input type="url" placeholder="Link YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl active:scale-95 transition-all">Publicar Guía</button>
             </form>
           </div>
-
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
             <h2 className="text-lg font-black">Biblioteca ({ejercicios.length})</h2>
             {ejercicios.map((ex) => (
-              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">{ex.categoria}</span>
-                  <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
-                </div>
-                <h3 className="font-bold text-white text-sm mt-1">{ex.nombre}</h3>
-                <p className="text-xs text-slate-400 whitespace-pre-line">{ex.descripcion}</p>
+              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 flex justify-between items-center">
+                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className="text-xs text-slate-400">{ex.categoria}</p></div>
+                <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
           </div>
@@ -1206,7 +1180,7 @@ function CoachDashboard({ notify }) {
               </select>
               <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <textarea rows="4" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl">Enviar</button>
+              <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl active:scale-95 transition-all">Enviar</button>
             </form>
           </div>
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
@@ -1337,7 +1311,7 @@ function StudentDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
@@ -1349,7 +1323,7 @@ function StudentDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
               <Icon className="w-5 h-5 mb-0.5" /><span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
@@ -1373,7 +1347,7 @@ function StudentDashboard({ session, profile, notify }) {
                     <p className="text-xl font-black text-white mt-0.5">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
                     <p className="text-xs text-slate-500 mt-1">📍 {d.ubicacion}</p>
                   </div>
-                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl text-xs">
+                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl text-xs active:scale-[0.98] transition-all">
                     Reservar Cupo
                   </button>
                 </div>
@@ -1399,7 +1373,7 @@ function StudentDashboard({ session, profile, notify }) {
                     <p className="font-black text-white capitalize">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                     <p className="text-xs text-slate-400">📍 {r.disponibilidad?.ubicacion}</p>
                   </div>
-                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20">
+                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
                     Cancelar
                   </button>
                 </div>
@@ -1444,7 +1418,7 @@ function StudentDashboard({ session, profile, notify }) {
                     ) : (
                       <div className="flex justify-between items-center pt-2 border-t border-white/5">
                         <p className="text-xs text-cyan-300">{h.feedback_alumno ? `💬 Mi nota: "${h.feedback_alumno}"` : 'Sin comentario'}</p>
-                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextoFeedback(h.feedback_alumno || ''); }} className="text-xs font-bold text-emerald-400 flex items-center gap-1">
+                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextoFeedback(h.feedback_alumno || ''); }} className="text-xs font-bold text-emerald-400 flex items-center gap-1 active:scale-95 transition-all">
                           <MessageSquarePlus className="w-3.5 h-3.5" /> {h.feedback_alumno ? 'Editar' : 'Añadir nota'}
                         </button>
                       </div>
@@ -1463,7 +1437,7 @@ function StudentDashboard({ session, profile, notify }) {
           <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" />
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {['Todas', 'Pecho', 'Espalda', 'Cuádriceps', 'Glúteos'].map((c) => (
-              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3 py-1 rounded-xl text-xs font-bold ${catFiltro === c ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
+              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
