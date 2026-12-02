@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Dumbbell, LogOut, Trash2, Send, Calendar, TrendingUp, Users, MessageSquare } from 'lucide-react';
+import { Dumbbell, LogOut, Trash2, Send, KeyRound, XCircle, CheckCircle2 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -11,11 +11,15 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const [isLogin, setIsLogin] = useState(true);
+  // Estados de autenticación y recuperación
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot' | 'recovery'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [nombre, setNombre] = useState('');
+  const [telefono, setTelefono] = useState('');
   const [authError, setAuthError] = useState(null);
+  const [authMessage, setAuthMessage] = useState(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -24,8 +28,13 @@ export default function App() {
       else setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('recovery');
+        setLoading(false);
+        return;
+      }
       if (session) fetchProfile(session.user.id);
       else {
         setProfile(null);
@@ -55,20 +64,43 @@ export default function App() {
   const handleAuth = async (e) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthMessage(null);
+
     try {
-      if (isLogin) {
+      if (authMode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-      } else {
+      } else if (authMode === 'signup') {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { nombre, rol: 'alumno' } }
+          options: { data: { nombre, telefono, rol: 'alumno' } }
         });
         if (error) throw error;
-        alert('¡Cuenta creada con éxito! Ya puedes iniciar sesión.');
-        setIsLogin(true);
+        setAuthMessage('¡Cuenta creada con éxito! Ya puedes iniciar sesión.');
+        setAuthMode('login');
+      } else if (authMode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
+        if (error) throw error;
+        setAuthMessage('Te enviamos un enlace a tu correo para restablecer tu contraseña. Revisa también Spam.');
       }
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  };
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    setAuthError(null);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      alert('¡Contraseña actualizada correctamente!');
+      setNewPassword('');
+      setAuthMode('login');
+      if (session) fetchProfile(session.user.id);
     } catch (err) {
       setAuthError(err.message);
     }
@@ -76,6 +108,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    setAuthMode('login');
   };
 
   if (loading) {
@@ -84,6 +117,50 @@ export default function App() {
         <div className="animate-pulse flex items-center gap-3">
           <Dumbbell className="w-8 h-8 text-emerald-500 animate-spin" />
           <span className="text-lg font-medium">Cargando plataforma...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Pantalla especial cuando el usuario hace clic en el link de recuperación del correo
+  if (authMode === 'recovery') {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-slate-100 font-sans">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+          <div className="text-center mb-6">
+            <div className="inline-flex p-3 bg-emerald-500/10 rounded-xl text-emerald-400 mb-3">
+              <KeyRound className="w-8 h-8" />
+            </div>
+            <h1 className="text-2xl font-bold">Nueva Contraseña</h1>
+            <p className="text-sm text-slate-400 mt-1">Ingresa tu nueva clave de acceso</p>
+          </div>
+
+          {authError && (
+            <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm rounded-lg">
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nueva Contraseña (mín. 6 caracteres)</label>
+              <input
+                type="password"
+                minLength={6}
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all"
+            >
+              Guardar Nueva Contraseña
+            </button>
+          </form>
         </div>
       </div>
     );
@@ -98,7 +175,11 @@ export default function App() {
               <Dumbbell className="w-8 h-8" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight">CoachFit Manager</h1>
-            <p className="text-sm text-slate-400 mt-1">Gestión de entrenamientos y progreso</p>
+            <p className="text-sm text-slate-400 mt-1">
+              {authMode === 'login' && 'Gestión de entrenamientos y progreso'}
+              {authMode === 'signup' && 'Crea tu cuenta de alumno'}
+              {authMode === 'forgot' && 'Recuperar acceso a tu cuenta'}
+            </p>
           </div>
 
           {authError && (
@@ -107,20 +188,40 @@ export default function App() {
             </div>
           )}
 
+          {authMessage && (
+            <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm rounded-lg flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{authMessage}</span>
+            </div>
+          )}
+
           <form onSubmit={handleAuth} className="space-y-4">
-            {!isLogin && (
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre Completo</label>
-                <input
-                  type="text"
-                  required
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. Andrés Manzanilla"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
-                />
-              </div>
+            {authMode === 'signup' && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre Completo</label>
+                  <input
+                    type="text"
+                    required
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Ej. Andrés Manzanilla"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">WhatsApp / Teléfono (Opcional)</label>
+                  <input
+                    type="tel"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                    placeholder="+56 9 1234 5678"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </>
             )}
+
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Correo electrónico</label>
               <input
@@ -132,33 +233,59 @@ export default function App() {
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Contraseña</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
-              />
-            </div>
+
+            {authMode !== 'forgot' && (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Contraseña</label>
+                  {authMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('forgot'); setAuthError(null); setAuthMessage(null); }}
+                      className="text-xs text-emerald-400 hover:underline"
+                    >
+                      ¿Olvidaste tu clave?
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            )}
 
             <button
               type="submit"
               className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all shadow-lg shadow-emerald-500/20"
             >
-              {isLogin ? 'Iniciar Sesión' : 'Registrarse'}
+              {authMode === 'login' && 'Iniciar Sesión'}
+              {authMode === 'signup' && 'Registrarse'}
+              {authMode === 'forgot' && 'Enviar Enlace de Recuperación'}
             </button>
           </form>
 
-          <div className="text-center mt-6">
-            <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-sm text-slate-400 hover:text-emerald-400 transition-colors"
-            >
-              {isLogin ? '¿No tienes cuenta? Regístrate aquí' : '¿Ya tienes cuenta? Inicia sesión'}
-            </button>
+          <div className="text-center mt-6 space-y-2">
+            {authMode === 'login' ? (
+              <button
+                onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
+                className="text-sm text-slate-400 hover:text-emerald-400 transition-colors"
+              >
+                ¿No tienes cuenta? Regístrate aquí
+              </button>
+            ) : (
+              <button
+                onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
+                className="text-sm text-slate-400 hover:text-emerald-400 transition-colors"
+              >
+                ← Volver a Iniciar Sesión
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -211,13 +338,11 @@ function CoachDashboard() {
   const [historialAlumno, setHistorialAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
 
-  // Formulario nueva disponibilidad
   const [nuevaFecha, setNuevaFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('08:00');
   const [horaFin, setHoraFin] = useState('09:00');
   const [ubicacion, setUbicacion] = useState('Gimnasio Edificio');
 
-  // Formulario registro de cargas
   const [alumnoSeleccionado, setAlumnoSeleccionado] = useState('');
   const [ejercicio, setEjercicio] = useState('');
   const [series, setSeries] = useState(4);
@@ -226,7 +351,6 @@ function CoachDashboard() {
   const [rpe, setRpe] = useState(8);
   const [notasTecnicas, setNotasTecnicas] = useState('');
 
-  // Formulario comunicados
   const [destinatarioNota, setDestinatarioNota] = useState('global');
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
@@ -236,11 +360,8 @@ function CoachDashboard() {
   }, []);
 
   useEffect(() => {
-    if (alumnoSeleccionado) {
-      fetchHistorialAlumno(alumnoSeleccionado);
-    } else {
-      setHistorialAlumno([]);
-    }
+    if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
+    else setHistorialAlumno([]);
   }, [alumnoSeleccionado]);
 
   const fetchCoachData = async () => {
@@ -281,6 +402,13 @@ function CoachDashboard() {
 
   const eliminarDisponibilidad = async (id) => {
     const { error } = await supabase.from('disponibilidad').delete().eq('id', id);
+    if (error) alert(error.message);
+    else fetchCoachData();
+  };
+
+  const cancelarReservaCoach = async (reservaId) => {
+    if (!confirm('¿Cancelar esta reserva y volver a dejar libre el bloque?')) return;
+    const { error } = await supabase.from('reservas').delete().eq('id', reservaId);
     if (error) alert(error.message);
     else fetchCoachData();
   };
@@ -338,7 +466,7 @@ function CoachDashboard() {
           onClick={() => setActiveTab('agenda')}
           className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'agenda' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}
         >
-          📅 Agenda y Clases
+          📅 Agenda y Clases ({reservas.length})
         </button>
         <button
           onClick={() => setActiveTab('horarios')}
@@ -368,16 +496,25 @@ function CoachDashboard() {
           ) : (
             <div className="space-y-3">
               {reservas.map((r) => (
-                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold text-emerald-400">{r.profiles?.nombre || 'Alumno'}</p>
                     <p className="text-xs text-slate-400 mt-1">
                       📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}
                     </p>
                   </div>
-                  <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">
-                    {r.estado}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">
+                      {r.estado}
+                    </span>
+                    <button
+                      onClick={() => cancelarReservaCoach(r.id)}
+                      className="p-1.5 text-slate-500 hover:text-rose-400 transition-colors"
+                      title="Cancelar reserva y liberar horario"
+                    >
+                      <XCircle className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -585,11 +722,19 @@ function StudentDashboard({ session }) {
   }, []);
 
   const fetchStudentData = async () => {
-    // Traer bloques activos y filtrar los que ya tienen reserva confirmada
-    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
+    const hoy = new Date().toISOString().split('T')[0];
+
+    const { data: disp } = await supabase
+      .from('disponibilidad')
+      .select('*')
+      .eq('activo', true)
+      .gte('fecha', hoy)
+      .order('fecha', { ascending: true })
+      .order('hora_inicio', { ascending: true });
+
     const { data: todasReservas } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
-    
     const ocupadosIds = new Set((todasReservas || []).map(r => r.disponibilidad_id));
+
     if (disp) {
       setDisponibilidad(disp.filter(d => !ocupadosIds.has(d.id)));
     }
@@ -613,6 +758,13 @@ function StudentDashboard({ session }) {
       alert('¡Clase reservada con éxito!');
       fetchStudentData();
     }
+  };
+
+  const cancelarMiReserva = async (reservaId) => {
+    if (!confirm('¿Deseas cancelar esta clase? El cupo volverá a quedar disponible.')) return;
+    const { error } = await supabase.from('reservas').delete().eq('id', reservaId);
+    if (error) alert(error.message);
+    else fetchStudentData();
   };
 
   return (
@@ -679,14 +831,22 @@ function StudentDashboard({ session }) {
           ) : (
             <div className="space-y-3">
               {misReservas.map((r) => (
-                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-bold text-emerald-400">{r.disponibilidad?.fecha}</p>
                     <p className="text-xs text-slate-400 mt-1">🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}</p>
                   </div>
-                  <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">
-                    Confirmada
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">
+                      Confirmada
+                    </span>
+                    <button
+                      onClick={() => cancelarMiReserva(r.id)}
+                      className="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold rounded-lg border border-rose-500/20 transition-colors"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
