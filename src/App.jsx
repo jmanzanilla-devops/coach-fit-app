@@ -33,7 +33,8 @@ import {
   Calculator,
   MessageSquarePlus,
   BarChart3,
-  FileText
+  FileText,
+  Send
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
