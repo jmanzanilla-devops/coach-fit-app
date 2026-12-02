@@ -1,10 +1,62 @@
 import React, { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Dumbbell, LogOut, Trash2, Send, KeyRound, XCircle, CheckCircle2 } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import {
+  Dumbbell,
+  LogOut,
+  Trash2,
+  Send,
+  KeyRound,
+  XCircle,
+  CheckCircle2,
+  FileSpreadsheet,
+  Download,
+  Upload,
+  Zap
+} from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Utilidad para normalizar fechas de Excel (serial numérico o texto YYYY-MM-DD / DD/MM/YYYY)
+function parseExcelDate(val) {
+  if (!val) return null;
+  if (typeof val === 'number') {
+    const date = XLSX.SSF.parse_date_code(val);
+    if (!date) return null;
+    const y = String(date.y).padStart(4, '0');
+    const m = String(date.m).padStart(2, '0');
+    const d = String(date.d).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parts = str.split(/[\/\-]/);
+  if (parts.length === 3) {
+    if (parts[2].length === 4) {
+      return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+    }
+  }
+  return str;
+}
+
+// Utilidad para normalizar horas de Excel (fracción decimal del día o texto HH:MM)
+function parseExcelTime(val) {
+  if (val === undefined || val === null || val === '') return null;
+  if (typeof val === 'number') {
+    const totalMinutes = Math.round(val * 24 * 60);
+    const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
+    const mm = String(totalMinutes % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+  const str = String(val).trim();
+  const match = str.match(/^(\d{1,2}):(\d{2})/);
+  if (match) {
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
+  }
+  return str;
+}
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -20,6 +72,10 @@ export default function App() {
   const [telefono, setTelefono] = useState('');
   const [authError, setAuthError] = useState(null);
   const [authMessage, setAuthMessage] = useState(null);
+
+  // Modal cambio de clave estando logueado
+  const [showChangePass, setShowChangePass] = useState(false);
+  const [loggedNewPass, setLoggedNewPass] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -84,7 +140,7 @@ export default function App() {
           redirectTo: window.location.origin
         });
         if (error) throw error;
-        setAuthMessage('Te enviamos un enlace a tu correo para restablecer tu contraseña. Revisa también Spam.');
+        setAuthMessage('Te enviamos un enlace a tu correo para restablecer tu contraseña.');
       }
     } catch (err) {
       setAuthError(err.message);
@@ -106,6 +162,19 @@ export default function App() {
     }
   };
 
+  const handleLoggedPasswordChange = async (e) => {
+    e.preventDefault();
+    try {
+      const { error } = await supabase.auth.updateUser({ password: loggedNewPass });
+      if (error) throw error;
+      alert('¡Tu contraseña ha sido actualizada!');
+      setLoggedNewPass('');
+      setShowChangePass(false);
+    } catch (err) {
+      alert('Error al cambiar clave: ' + err.message);
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setAuthMode('login');
@@ -122,7 +191,6 @@ export default function App() {
     );
   }
 
-  // Pantalla especial cuando el usuario hace clic en el link de recuperación del correo
   if (authMode === 'recovery') {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-slate-100 font-sans">
@@ -306,10 +374,17 @@ export default function App() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
             <p className="text-sm font-medium">{profile?.nombre || session.user.email}</p>
           </div>
+          <button
+            onClick={() => setShowChangePass(!showChangePass)}
+            className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-400 hover:text-emerald-400 transition-colors"
+            title="Cambiar contraseña"
+          >
+            <KeyRound className="w-5 h-5" />
+          </button>
           <button
             onClick={handleLogout}
             className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
@@ -319,6 +394,31 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {showChangePass && (
+        <div className="bg-slate-900 border-b border-slate-800 px-6 py-4">
+          <form onSubmit={handleLoggedPasswordChange} className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-medium text-emerald-400">🔑 Actualizar mi contraseña:</span>
+            <div className="flex items-center gap-2 flex-1 max-w-md">
+              <input
+                type="password"
+                minLength={6}
+                required
+                placeholder="Nueva clave (mín. 6 caracteres)"
+                value={loggedNewPass}
+                onChange={(e) => setLoggedNewPass(e.target.value)}
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <button type="submit" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm">
+                Guardar
+              </button>
+              <button type="button" onClick={() => setShowChangePass(false)} className="text-slate-400 hover:text-white px-2 text-sm">
+                Cerrar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-6">
         {profile?.rol === 'coach' ? <CoachDashboard /> : <StudentDashboard session={session} />}
@@ -338,11 +438,25 @@ function CoachDashboard() {
   const [historialAlumno, setHistorialAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
 
+  // Modo de carga de horarios: 'manual' | 'recurrente' | 'excel'
+  const [modoHorario, setModoHorario] = useState('recurrente');
+
+  // Formulario horario individual
   const [nuevaFecha, setNuevaFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('08:00');
   const [horaFin, setHoraFin] = useState('09:00');
   const [ubicacion, setUbicacion] = useState('Gimnasio Edificio');
 
+  // Formulario generador recurrente
+  const [recInicioFecha, setRecInicioFecha] = useState('');
+  const [recFinFecha, setRecFinFecha] = useState('');
+  const [recDias, setRecDias] = useState([1, 3, 5]); // 1=Lun, 3=Mie, 5=Vie
+  const [recHoraDesde, setRecHoraDesde] = useState('08:00');
+  const [recHoraHasta, setRecHoraHasta] = useState('11:00');
+  const [recDuracionMin, setRecDuracionMin] = useState(60);
+  const [recUbicacion, setRecUbicacion] = useState('Gimnasio Edificio');
+
+  // Formulario registro de cargas
   const [alumnoSeleccionado, setAlumnoSeleccionado] = useState('');
   const [ejercicio, setEjercicio] = useState('');
   const [series, setSeries] = useState(4);
@@ -351,6 +465,7 @@ function CoachDashboard() {
   const [rpe, setRpe] = useState(8);
   const [notasTecnicas, setNotasTecnicas] = useState('');
 
+  // Formulario comunicados
   const [destinatarioNota, setDestinatarioNota] = useState('global');
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
@@ -388,6 +503,7 @@ function CoachDashboard() {
     if (data) setHistorialAlumno(data);
   };
 
+  // 1. Crear bloque individual
   const crearDisponibilidad = async (e) => {
     e.preventDefault();
     const { error } = await supabase.from('disponibilidad').insert([
@@ -397,6 +513,206 @@ function CoachDashboard() {
     else {
       setNuevaFecha('');
       fetchCoachData();
+    }
+  };
+
+  // 2. Generador automático de semana/mes recurrente
+  const toggleDiaRecurrente = (diaNum) => {
+    setRecDias((prev) =>
+      prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]
+    );
+  };
+
+  const generarBloquesRecurrentes = async (e) => {
+    e.preventDefault();
+    if (!recInicioFecha || !recFinFecha || recDias.length === 0) {
+      alert('Selecciona fecha inicial, fecha final y al menos un día de la semana.');
+      return;
+    }
+
+    const [hStart, mStart] = recHoraDesde.split(':').map(Number);
+    const [hEnd, mEnd] = recHoraHasta.split(':').map(Number);
+    const minDesde = hStart * 60 + mStart;
+    const minHasta = hEnd * 60 + mEnd;
+    const dur = parseInt(recDuracionMin, 10);
+
+    if (minHasta <= minDesde || dur <= 0) {
+      alert('La hora de término debe ser mayor a la hora de inicio.');
+      return;
+    }
+
+    const nuevosBloques = [];
+    let cursor = new Date(`${recInicioFecha}T00:00:00`);
+    const limite = new Date(`${recFinFecha}T00:00:00`);
+
+    while (cursor <= limite) {
+      const diaSemana = cursor.getDay(); // 0=Dom ... 6=Sab
+      if (recDias.includes(diaSemana)) {
+        const yyyy = cursor.getFullYear();
+        const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+        const dd = String(cursor.getDate()).padStart(2, '0');
+        const fechaStr = `${yyyy}-${mm}-${dd}`;
+
+        for (let t = minDesde; t + dur <= minHasta; t += dur) {
+          const iniH = String(Math.floor(t / 60)).padStart(2, '0');
+          const iniM = String(t % 60).padStart(2, '0');
+          const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
+          const finM = String((t + dur) % 60).padStart(2, '0');
+
+          nuevosBloques.push({
+            fecha: fechaStr,
+            hora_inicio: `${iniH}:${iniM}`,
+            hora_fin: `${finH}:${finM}`,
+            ubicacion: recUbicacion
+          });
+        }
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    if (nuevosBloques.length === 0) {
+      alert('No se generaron bloques con ese rango de fechas y días.');
+      return;
+    }
+
+    if (!confirm(`Se van a publicar ${nuevosBloques.length} bloques de entrenamiento. ¿Continuar?`)) return;
+
+    const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
+    if (error) alert('Error al generar bloques: ' + error.message);
+    else {
+      alert(`¡Listo! Se publicaron ${nuevosBloques.length} horarios automáticamente.`);
+      fetchCoachData();
+    }
+  };
+
+  // 3. Descargar y Subir Excel de Horarios
+  const descargarPlantillaHorarios = () => {
+    const ejemplos = [
+      { fecha: '2026-12-07', hora_inicio: '08:00', hora_fin: '09:00', ubicacion: 'Gimnasio Edificio' },
+      { fecha: '2026-12-07', hora_inicio: '09:00', hora_fin: '10:00', ubicacion: 'Gimnasio Edificio' },
+      { fecha: '2026-12-09', hora_inicio: '18:30', hora_fin: '19:30', ubicacion: 'Parque Ñuñoa' }
+    ];
+    const ws = XLSX.utils.json_to_sheet(ejemplos);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Horarios');
+    XLSX.writeFile(wb, 'Plantilla_Horarios_CoachFit.xlsx');
+  };
+
+  const subirExcelHorarios = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+
+      const bloques = rows
+        .map((row) => ({
+          fecha: parseExcelDate(row.fecha || row.Fecha || row.FECHA),
+          hora_inicio: parseExcelTime(row.hora_inicio || row['Hora Inicio'] || row.inicio),
+          hora_fin: parseExcelTime(row.hora_fin || row['Hora Fin'] || row.fin),
+          ubicacion: String(row.ubicacion || row.Ubicacion || 'Gimnasio Edificio').trim()
+        }))
+        .filter((b) => b.fecha && b.hora_inicio && b.hora_fin);
+
+      if (bloques.length === 0) {
+        alert('No se encontraron filas válidas. Usa la plantilla oficial con columnas: fecha, hora_inicio, hora_fin, ubicacion.');
+        return;
+      }
+
+      const { error } = await supabase.from('disponibilidad').insert(bloques);
+      if (error) throw error;
+
+      alert(`¡Excel cargado! Se publicaron ${bloques.length} horarios.`);
+      fetchCoachData();
+    } catch (err) {
+      alert('Error procesando el Excel: ' + err.message);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  // 4. Descargar y Subir Excel de Cargas Progresivas
+  const descargarPlantillaCargas = () => {
+    const ejemploAlumno = alumnos[0]?.nombre || 'Jesus Manzanilla';
+    const ejemplos = [
+      {
+        alumno: ejemploAlumno,
+        ejercicio: 'Prensa 45°',
+        series: 4,
+        repeticiones: 10,
+        peso_kg: 160,
+        rpe: 8,
+        notas_tecnicas: 'Buena profundidad, subir 5 kg próxima semana'
+      },
+      {
+        alumno: ejemploAlumno,
+        ejercicio: 'Remo Pendlay',
+        series: 4,
+        repeticiones: 8,
+        peso_kg: 60,
+        rpe: 8,
+        notas_tecnicas: 'Espalda neutra'
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(ejemplos);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Cargas');
+    XLSX.writeFile(wb, 'Plantilla_Cargas_CoachFit.xlsx');
+  };
+
+  const subirExcelCargas = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+
+      const registros = [];
+      const noEncontrados = [];
+
+      for (const row of rows) {
+        const nombreAlum = String(row.alumno || row.Alumno || '').trim().toLowerCase();
+        const match = alumnos.find((a) => a.nombre?.toLowerCase().includes(nombreAlum));
+        if (!match) {
+          if (nombreAlum) noEncontrados.push(row.alumno || row.Alumno);
+          continue;
+        }
+
+        registros.push({
+          alumno_id: match.id,
+          ejercicio: String(row.ejercicio || row.Ejercicio || '').trim(),
+          series: parseInt(row.series || row.Series || 4, 10),
+          repeticiones: parseInt(row.repeticiones || row.Repeticiones || 10, 10),
+          peso_kg: parseFloat(row.peso_kg || row.Peso || row.kg || 0),
+          rpe: parseInt(row.rpe || row.RPE || 8, 10),
+          notas_tecnicas: row.notas_tecnicas || row.Notas || null
+        });
+      }
+
+      if (registros.length === 0) {
+        alert('No se pudo asociar ningún alumno. Verifica que el nombre en la columna "alumno" coincida con los registrados.');
+        return;
+      }
+
+      const { error } = await supabase.from('historial_cargas').insert(registros);
+      if (error) throw error;
+
+      let msg = `¡Se cargaron ${registros.length} ejercicios al historial!`;
+      if (noEncontrados.length > 0) {
+        msg += `\nAlumnos no encontrados: ${[...new Set(noEncontrados)].join(', ')}`;
+      }
+      alert(msg);
+      if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
+    } catch (err) {
+      alert('Error cargando Excel de marcas: ' + err.message);
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -458,6 +774,16 @@ function CoachDashboard() {
     if (error) alert(error.message);
     else fetchCoachData();
   };
+
+  const diasSemanaLabels = [
+    { num: 1, label: 'Lun' },
+    { num: 2, label: 'Mar' },
+    { num: 3, label: 'Mié' },
+    { num: 4, label: 'Jue' },
+    { num: 5, label: 'Vie' },
+    { num: 6, label: 'Sáb' },
+    { num: 0, label: 'Dom' }
+  ];
 
   return (
     <div className="space-y-6">
@@ -524,37 +850,151 @@ function CoachDashboard() {
 
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit">
-            <h2 className="text-lg font-bold mb-4">Abrir Nuevo Bloque</h2>
-            <form onSubmit={crearDisponibilidad} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Fecha</label>
-                <input type="date" required value={nuevaFecha} onChange={(e) => setNuevaFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-5">
+            <div>
+              <h2 className="text-lg font-bold mb-3">Publicar Disponibilidad</h2>
+              <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setModoHorario('recurrente')}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${modoHorario === 'recurrente' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                >
+                  ⚡ Semana Tipo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoHorario('excel')}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${modoHorario === 'excel' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                >
+                  📊 Subir Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoHorario('manual')}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${modoHorario === 'manual' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                >
+                  ✍️ Manual (1)
+                </button>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+            </div>
+
+            {modoHorario === 'recurrente' && (
+              <form onSubmit={generarBloquesRecurrentes} className="space-y-4">
+                <p className="text-xs text-slate-400">Genera automáticamente todos los bloques de 1 hora para los días elegidos.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde Fecha</label>
+                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta Fecha</label>
+                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Inicio</label>
-                  <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Días de la Semana</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {diasSemanaLabels.map((d) => {
+                      const active = recDias.includes(d.num);
+                      return (
+                        <button
+                          key={d.num}
+                          type="button"
+                          onClick={() => toggleDiaRecurrente(d.num)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${active ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}
+                        >
+                          {d.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Inicio</label>
+                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Término</label>
+                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Bloque</label>
+                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+                      <option value={45}>45 min</option>
+                      <option value={60}>60 min</option>
+                      <option value={90}>90 min</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Ubicación</label>
+                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+
+                <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2">
+                  <Zap className="w-4 h-4" /> Generar Bloques Automáticos
+                </button>
+              </form>
+            )}
+
+            {modoHorario === 'excel' && (
+              <div className="space-y-4">
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Descarga la plantilla Excel, rellena tus bloques de entrenamiento (fecha, hora_inicio, hora_fin, ubicacion) y súbela aquí para cargarlos masivamente.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={descargarPlantillaHorarios}
+                  className="w-full bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Download className="w-4 h-4 text-emerald-400" /> Descargar Plantilla Excel (.xlsx)
+                </button>
+
+                <label className="block w-full cursor-pointer bg-emerald-500/10 hover:bg-emerald-500/20 border-2 border-dashed border-emerald-500/40 rounded-xl p-6 text-center transition-all">
+                  <Upload className="w-7 h-7 text-emerald-400 mx-auto mb-2" />
+                  <span className="block text-sm font-bold text-emerald-400">Seleccionar archivo Excel o CSV</span>
+                  <span className="block text-xs text-slate-400 mt-1">Se cargará directo a la agenda</span>
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={subirExcelHorarios} className="hidden" />
+                </label>
+              </div>
+            )}
+
+            {modoHorario === 'manual' && (
+              <form onSubmit={crearDisponibilidad} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Fecha</label>
+                  <input type="date" required value={nuevaFecha} onChange={(e) => setNuevaFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Inicio</label>
+                    <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Fin</label>
+                    <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Fin</label>
-                  <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Ubicación</label>
+                  <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Ubicación</label>
-                <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
-              </div>
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all">Publicar Horario</button>
-            </form>
+                <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all">Publicar Horario</button>
+              </form>
+            )}
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-            <h2 className="text-lg font-bold mb-4">Bloques Publicados</h2>
+            <h2 className="text-lg font-bold mb-4">Bloques Publicados ({disponibilidad.length})</h2>
             {disponibilidad.length === 0 ? (
               <p className="text-sm text-slate-400">No has publicado bloques aún.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
                 {disponibilidad.map((d) => {
                   const reservado = reservas.find((r) => r.disponibilidad_id === d.id && r.estado === 'confirmada');
                   return (
@@ -586,8 +1026,25 @@ function CoachDashboard() {
 
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit">
-            <h2 className="text-lg font-bold mb-4">Registrar Carga / PR</h2>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Registrar Carga / PR</h2>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={descargarPlantillaCargas}
+                  className="px-2.5 py-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-300 flex items-center gap-1"
+                  title="Descargar plantilla Excel de cargas"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> Plantilla
+                </button>
+                <label className="cursor-pointer px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-xs font-bold text-emerald-400 flex items-center gap-1">
+                  <Upload className="w-3.5 h-3.5" /> Subir Excel
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={subirExcelCargas} className="hidden" />
+                </label>
+              </div>
+            </div>
+
             <form onSubmit={registrarCarga} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Alumno</label>
