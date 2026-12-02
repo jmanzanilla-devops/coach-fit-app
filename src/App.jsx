@@ -40,7 +40,9 @@ import {
   EyeOff,
   Phone,
   Sparkles,
-  AlertTriangle
+  AlertTriangle,
+  HelpCircle,
+  X
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -85,6 +87,73 @@ function formatFechaBonita(fechaStr) {
   const [y, m, d] = fechaStr.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// ----------------------------------------------------
+// MODAL DE GUÍA INTERACTIVA DE USO (HELP TOUR)
+// ----------------------------------------------------
+function HelpModal({ isOpen, onClose, rol }) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div className="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400">
+              <HelpCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-white">Guía de Uso • CC Athletics</h3>
+              <p className="text-xs text-slate-400">Todo lo que necesitas saber de la plataforma</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {rol === 'coach' ? (
+          <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">📅 1. Agenda y Reportes Excel</h4>
+              <p>Revisa las reservas de tus atletas en tiempo real. Puedes filtrar por "Hoy", "Próximas" o hacer clic en <b>Exportar Reporte</b> para descargar un archivo Excel con la lista de asistentes y sus contactos.</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">⏰ 2. Publicar Horarios y Cancelación Masiva</h4>
+              <p>Usa el generador automático de "Semana Tipo" o sube una plantilla Excel. Si necesitas cancelar turnos por imprevistos, utiliza la sección de **Cancelación Masiva** por rango de fechas o días fijos.</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🏋️‍♂️ 3. Cargas, PRs y Guías Técnicas</h4>
+              <p>Selecciona un alumno para desplegar su gráfico de fuerza automáticamente. Crea guías técnicas organizadas por Tren Superior o Inferior para que consulten la ejecución correcta.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🗓️ 1. Reserva de Clases</h4>
+              <p>Entra a la pestaña <b>Reservar</b>, revisa los cupos libres publicados por Carlos y presiona "Reservar este Cupo" para asegurar tu lugar de forma instantánea.</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">📈 2. Progreso y Calculadora</h4>
+              <p>Visualiza tu evolución en la Curva de Fuerza y utiliza la **Calculadora de Discos** integrada para saber exactamente qué discos cargar en la barra olímpica según tu peso objetivo.</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">💬 3. Sensaciones Post-Entrenamiento</h4>
+              <p>En tu historial de levantes, puedes hacer clic en <b>Añadir nota</b> para dejarle un comentario a Carlos sobre cómo sentiste el peso (ej. "Salió cómodo, subimos 2.5kg").</p>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={onClose}
+          className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg shadow-emerald-500/20"
+        >
+          ¡Entendido, vamos a entrenar!
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // CALCULADORA DE DISCOS
@@ -295,6 +364,7 @@ export default function App() {
 
   const [currentView, setCurrentView] = useState('app');
   const [globalToast, setGlobalToast] = useState(null);
+  const [showHelpModal, setShowHelpModal] = useState(false);
 
   const [showInactivityWarning, setShowInactivityWarning] = useState(false);
   const inactivityTimerRef = useRef(null);
@@ -445,14 +515,12 @@ export default function App() {
   if (authMode === 'recovery') {
     return (
       <div className="min-h-screen bg-[#050811] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="max-w-md w-full bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl relative z-10">
           <div className="text-center mb-6">
             <div className="inline-flex p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-emerald-400 mb-3">
               <KeyRound className="w-8 h-8" />
             </div>
             <h1 className="text-2xl font-black tracking-tight">Nueva Contraseña</h1>
-            <p className="text-xs text-slate-400 mt-1">Configura tu nueva clave en CC Athletics</p>
           </div>
           {authError && <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs rounded-xl">{authError}</div>}
           <form onSubmit={handleUpdatePassword} className="space-y-4">
@@ -462,10 +530,10 @@ export default function App() {
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Nueva clave (mín. 6 caracteres)"
-              className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+              placeholder="Nueva clave"
+              className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-3.5 text-sm text-white"
             />
-            <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl shadow-lg shadow-emerald-500/25">
+            <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl">
               Guardar Nueva Clave
             </button>
           </form>
@@ -698,6 +766,9 @@ export default function App() {
         </div>
       )}
 
+      {/* Modal de Guía de Uso */}
+      <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} rol={profile?.rol} />
+
       <header className="border-b border-white/10 bg-[#050811]/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3 cursor-pointer group" title="Ir a mi perfil">
@@ -720,6 +791,13 @@ export default function App() {
 
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setShowHelpModal(true)}
+              className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-emerald-400 hover:bg-slate-800 transition-colors"
+              title="Guía de uso"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+            <button
               onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
               className={`px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border transition-all ${
                 currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-200 border-white/10 hover:border-emerald-500/40'
@@ -728,7 +806,7 @@ export default function App() {
               <Settings className="w-4 h-4" />
               <span>Mi Perfil</span>
             </button>
-            <button onClick={handleLogout} className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-colors" title="Cerrar sesión">
+            <button onClick={handleLogout} className="p-2.5 bg-slate-900 border border-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-colors" title="Salir">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
@@ -819,7 +897,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL COACH (CON ASISTENTE DE AGENDA VACÍA)
+// DASHBOARD DEL COACH
 // ----------------------------------------------------
 function CoachDashboard({ notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -1050,7 +1128,6 @@ function CoachDashboard({ notify }) {
 
   return (
     <div className="space-y-6">
-      {/* ASISTENTE INTELIGENTE: ALERTA DE AGENDA VACÍA PARA CARLOS */}
       {agendaVacia && (
         <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3.5">
@@ -1059,7 +1136,7 @@ function CoachDashboard({ notify }) {
             </div>
             <div>
               <h3 className="text-base font-black text-white">Asistente de Agenda: ¡No hay horarios publicados!</h3>
-              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar turnos hasta que cargues la disponibilidad de la semana.</p>
+              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar turnos hasta que cargues la disponibilidad.</p>
             </div>
           </div>
           <button
