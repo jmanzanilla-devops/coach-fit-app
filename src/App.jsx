@@ -18,7 +18,11 @@ import {
   Bell,
   ShieldCheck,
   ArrowLeft,
-  Check
+  Check,
+  Calendar,
+  Users,
+  TrendingUp,
+  Award
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -350,34 +354,41 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      <header className="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-center text-xl">
+      {/* Header Estilizado con Tarjeta de Perfil Profesional */}
+      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => setCurrentView('app')}>
+          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
             {profile?.avatar || '💪'}
           </div>
           <div>
-            <h1 className="font-bold text-lg leading-tight cursor-pointer" onClick={() => setCurrentView('app')}>CoachFit</h1>
-            <p className="text-xs text-slate-400">
-              Rol: <span className="text-emerald-400 font-semibold uppercase">{profile?.rol || 'Cargando...'}</span>
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-base tracking-tight text-white">CoachFit</h1>
+              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                {profile?.rol || 'USER'}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-slate-400 mt-0.5 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              {profile?.nombre || session.user.email}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all border ${currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold' : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'}`}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all border ${currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:bg-slate-800'}`}
           >
-            <Settings className="w-4 h-4" />
-            <span className="hidden sm:inline">Configuración</span>
+            <Settings className="w-4 h-4 text-emerald-400" />
+            <span className="hidden sm:inline">Mi Perfil</span>
           </button>
 
           <button
             onClick={handleLogout}
-            className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
+            className="p-2.5 bg-slate-900/80 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/30 rounded-xl text-slate-400 hover:text-rose-400 transition-colors"
             title="Cerrar sesión"
           >
-            <LogOut className="w-5 h-5" />
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
@@ -394,7 +405,7 @@ export default function App() {
 }
 
 // ----------------------------------------------------
-// VISTA DE CONFIGURACIÓN Y PERFIL DE USUARIO
+// VISTA DE CONFIGURACIÓN Y PERFIL DE USUARIO ESTILIZADA
 // ----------------------------------------------------
 function UserProfileSettings({ session, profile, onUpdate, onBack }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
@@ -404,11 +415,9 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
   const [notifRutinas, setNotifRutinas] = useState(profile?.notif_rutinas ?? true);
 
   const [nuevaClave, setNuevaClave] = useState('');
-  
-  // Estados para los popups visuales flotantes (Toasts)
   const [toastMessage, setToastMessage] = useState(null);
 
-  const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊'];
+  const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '⚡'];
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -432,7 +441,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
         .eq('id', session.user.id);
 
       if (error) throw error;
-      showToast('¡Cambios guardados con éxito!');
+      showToast('¡Perfil actualizado con éxito!');
       onUpdate();
     } catch (err) {
       alert('Error al actualizar perfil: ' + err.message);
@@ -444,7 +453,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
     try {
       const { error } = await supabase.auth.updateUser({ password: nuevaClave });
       if (error) throw error;
-      showToast('¡Contraseña actualizada correctamente!');
+      showToast('¡Contraseña modificada correctamente!');
       setNuevaClave('');
     } catch (err) {
       alert('Error al cambiar contraseña: ' + err.message);
@@ -452,39 +461,54 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 relative pb-12">
-      {/* Popup / Toast flotante de confirmación */}
+    <div className="max-w-2xl mx-auto space-y-6 relative pb-12 animate-fadeIn">
       {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-slate-950 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 font-bold text-sm animate-bounce">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-slate-950 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 font-bold text-sm">
           <Check className="w-5 h-5 bg-slate-950 text-emerald-400 rounded-full p-0.5" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Botón superior para regresar a la app */}
+      {/* Tarjeta de Presentación del Perfil Activo */}
+      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex items-center gap-5 shadow-xl">
+        <div className="w-16 h-16 bg-slate-950 border border-emerald-500/40 rounded-2xl flex items-center justify-center text-4xl shadow-inner shrink-0">
+          {avatar}
+        </div>
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-bold text-white">{nombre || 'Usuario CoachFit'}</h2>
+            <span className="text-[10px] font-black uppercase px-2.5 py-0.5 bg-emerald-500 text-slate-950 rounded-full">
+              {profile?.rol}
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">{session.user.email}</p>
+          <p className="text-xs text-emerald-400 font-medium mt-1">✨ Miembro activo • Panel personalizado</p>
+        </div>
+      </div>
+
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-sm font-semibold flex items-center gap-2 text-slate-300 transition-colors"
+          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-sm font-semibold flex items-center gap-2 text-slate-300 transition-colors shadow-md"
         >
-          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver a la App
+          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
         </button>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-        <div className="flex items-center gap-3 mb-6 border-b border-slate-800 pb-4">
-          <div className="p-3 bg-emerald-500/10 rounded-xl text-emerald-400">
-            <User className="w-6 h-6" />
+      <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+        <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
+          <div className="p-2.5 bg-emerald-500/10 rounded-xl text-emerald-400">
+            <User className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold">Configuración de Cuenta</h2>
-            <p className="text-xs text-slate-400">Personaliza tus datos, avatar y notificaciones</p>
+            <h3 className="font-bold text-base">Datos Personales y Avatar</h3>
+            <p className="text-xs text-slate-400">Personaliza tu identidad en la plataforma</p>
           </div>
         </div>
 
         <form onSubmit={guardarPerfil} className="space-y-5">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Elige tu Avatar / Emoji</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Selecciona tu Avatar</label>
             <div className="flex flex-wrap gap-2">
               {avataresDisponibles.map((em) => (
                 <button
@@ -507,7 +531,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
                 required
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white"
               />
             </div>
             <div>
@@ -517,30 +541,20 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
                 value={telefono}
                 onChange={(e) => setTelefono(e.target.value)}
                 placeholder="+56 9..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Correo electrónico (Solo lectura)</label>
-            <input
-              type="email"
-              disabled
-              value={session.user.email}
-              className="w-full bg-slate-950/50 border border-slate-800/60 rounded-xl px-4 py-3 text-sm text-slate-500 cursor-not-allowed"
-            />
-          </div>
-
           <div className="pt-2 border-t border-slate-800 space-y-3">
-            <h3 className="text-sm font-bold text-slate-300 flex items-center gap-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
               <Bell className="w-4 h-4 text-emerald-400" /> Preferencias de Notificaciones
-            </h3>
+            </h4>
             
-            <label className="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-slate-700 transition-colors">
+            <label className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-slate-700 transition-colors">
               <div>
-                <p className="text-sm font-medium">Avisos de Clases y Reservas</p>
-                <p className="text-xs text-slate-400">Recibir confirmaciones y cambios de horarios</p>
+                <p className="text-sm font-medium text-slate-200">Avisos de Clases y Reservas</p>
+                <p className="text-xs text-slate-400">Recibir confirmaciones de horarios</p>
               </div>
               <input
                 type="checkbox"
@@ -550,10 +564,10 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
               />
             </label>
 
-            <label className="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-slate-700 transition-colors">
+            <label className="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-slate-700 transition-colors">
               <div>
-                <p className="text-sm font-medium">Nuevas Rutinas y Marcas del Coach</p>
-                <p className="text-xs text-slate-400">Avisos cuando el coach registre nuevos PRs o avisos</p>
+                <p className="text-sm font-medium text-slate-200">Rutinas y Marcas del Coach</p>
+                <p className="text-xs text-slate-400">Avisos de PRs y notas técnicas</p>
               </div>
               <input
                 type="checkbox"
@@ -566,21 +580,21 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
 
           <button
             type="submit"
-            className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all shadow-lg shadow-emerald-500/20"
+            className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
           >
-            Guardar Cambios de Perfil
+            <Check className="w-4 h-4" /> Guardar Cambios de Perfil
           </button>
         </form>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-6 shadow-xl">
         <div className="flex items-center gap-3 mb-4 border-b border-slate-800 pb-3">
           <div className="p-2.5 bg-rose-500/10 rounded-xl text-rose-400">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold">Seguridad y Contraseña</h3>
-            <p className="text-xs text-slate-400">Actualiza tu clave de acceso a la plataforma</p>
+            <h3 className="font-bold text-base">Seguridad y Contraseña</h3>
+            <p className="text-xs text-slate-400">Actualiza tu clave de acceso</p>
           </div>
         </div>
 
@@ -594,32 +608,23 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
               value={nuevaClave}
               onChange={(e) => setNuevaClave(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white"
             />
           </div>
           <button
             type="submit"
-            className="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-xl text-sm transition-all border border-slate-700"
+            className="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm transition-all border border-slate-700"
           >
             Actualizar Contraseña
           </button>
         </form>
-      </div>
-
-      <div className="flex justify-center pt-2">
-        <button
-          onClick={onBack}
-          className="px-6 py-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-sm font-semibold flex items-center gap-2 text-slate-300 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver a la App
-        </button>
       </div>
     </div>
   );
 }
 
 // ----------------------------------------------------
-// VISTA DEL COACH (ADMIN)
+// VISTA DEL COACH (ADMIN) CON TARJETAS KPI
 // ----------------------------------------------------
 function CoachDashboard() {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -710,7 +715,7 @@ function CoachDashboard() {
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
     if (!recInicioFecha || !recFinFecha || recDias.length === 0) {
-      alert('Selecciona fecha inicial, fecha final y al menos un día de la semana.');
+      alert('Selecciona fecha inicial, fecha final y al menos un día.');
       return;
     }
 
@@ -755,24 +760,23 @@ function CoachDashboard() {
     }
 
     if (nuevosBloques.length === 0) {
-      alert('No se generaron bloques con ese rango de fechas y días.');
+      alert('No se generaron bloques con ese rango.');
       return;
     }
 
-    if (!confirm(`Se van a publicar ${nuevosBloques.length} bloques de entrenamiento. ¿Continuar?`)) return;
+    if (!confirm(`Se van a publicar ${nuevosBloques.length} bloques. ¿Continuar?`)) return;
 
     const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
-    if (error) alert('Error al generar bloques: ' + error.message);
+    if (error) alert('Error: ' + error.message);
     else {
-      alert(`¡Listo! Se publicaron ${nuevosBloques.length} horarios automáticamente.`);
+      alert(`¡Listo! Se publicaron ${nuevosBloques.length} horarios.`);
       fetchCoachData();
     }
   };
 
   const descargarPlantillaHorarios = () => {
     const ejemplos = [
-      { fecha: '2026-12-07', hora_inicio: '08:00', hora_fin: '09:00', ubicacion: 'Gimnasio Edificio' },
-      { fecha: '2026-12-07', hora_inicio: '09:00', hora_fin: '10:00', ubicacion: 'Gimnasio Edificio' }
+      { fecha: '2026-12-07', hora_inicio: '08:00', hora_fin: '09:00', ubicacion: 'Gimnasio Edificio' }
     ];
     const ws = XLSX.utils.json_to_sheet(ejemplos);
     const wb = XLSX.utils.book_new();
@@ -800,7 +804,7 @@ function CoachDashboard() {
         .filter((b) => b.fecha && b.hora_inicio && b.hora_fin);
 
       if (bloques.length === 0) {
-        alert('No se encontraron filas válidas en el Excel.');
+        alert('No se encontraron filas válidas.');
         return;
       }
 
@@ -810,7 +814,7 @@ function CoachDashboard() {
       alert(`¡Excel cargado! Se publicaron ${bloques.length} horarios.`);
       fetchCoachData();
     } catch (err) {
-      alert('Error procesando el Excel: ' + err.message);
+      alert('Error procesando Excel: ' + err.message);
     } finally {
       e.target.value = '';
     }
@@ -862,10 +866,10 @@ function CoachDashboard() {
       const { error } = await supabase.from('historial_cargas').insert(registros);
       if (error) throw error;
 
-      alert(`¡Se cargaron ${registros.length} ejercicios al historial!`);
+      alert(`¡Se cargaron ${registros.length} registros de cargas!`);
       if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
     } catch (err) {
-      alert('Error cargando Excel de marcas: ' + err.message);
+      alert('Error cargando Excel: ' + err.message);
     } finally {
       e.target.value = '';
     }
@@ -878,7 +882,7 @@ function CoachDashboard() {
   };
 
   const cancelarReservaCoach = async (reservaId) => {
-    if (!confirm('¿Cancelar esta reserva y liberar el bloque?')) return;
+    if (!confirm('¿Cancelar reserva y liberar bloque?')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', reservaId);
     if (error) alert(error.message);
     else fetchCoachData();
@@ -942,6 +946,37 @@ function CoachDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Tarjetas de Métricas KPI en la parte superior */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-4 shadow-md">
+          <div className="p-3 bg-emerald-500/10 rounded-xl text-emerald-400">
+            <Users className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Alumnos Registrados</p>
+            <p className="text-2xl font-black text-white">{alumnos.length}</p>
+          </div>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-4 shadow-md">
+          <div className="p-3 bg-indigo-500/10 rounded-xl text-indigo-400">
+            <Calendar className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Clases Agendadas</p>
+            <p className="text-2xl font-black text-white">{reservas.length}</p>
+          </div>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-4 shadow-md">
+          <div className="p-3 bg-amber-500/10 rounded-xl text-amber-400">
+            <Award className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Horarios Libres</p>
+            <p className="text-2xl font-black text-white">{disponibilidad.length}</p>
+          </div>
+        </div>
+      </div>
+
       <div className="flex gap-2 border-b border-slate-800 pb-4 overflow-x-auto">
         <button
           onClick={() => setActiveTab('agenda')}
@@ -1041,11 +1076,11 @@ function CoachDashboard() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde Fecha</label>
-                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta Fecha</label>
-                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                 </div>
 
@@ -1071,15 +1106,15 @@ function CoachDashboard() {
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Inicio</label>
-                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Término</label>
-                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Bloque</label>
-                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white">
                       <option value={45}>45 min</option>
                       <option value={60}>60 min</option>
                       <option value={90}>90 min</option>
@@ -1089,7 +1124,7 @@ function CoachDashboard() {
 
                 <div>
                   <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Ubicación</label>
-                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
 
                 <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2">
@@ -1124,21 +1159,21 @@ function CoachDashboard() {
               <form onSubmit={crearDisponibilidad} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Fecha</label>
-                  <input type="date" required value={nuevaFecha} onChange={(e) => setNuevaFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="date" required value={nuevaFecha} onChange={(e) => setNuevaFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Inicio</label>
-                    <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Hora Fin</label>
-                    <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                    <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Ubicación</label>
-                  <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
                 <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all">Publicar Horario</button>
               </form>
@@ -1203,36 +1238,36 @@ function CoachDashboard() {
             <form onSubmit={registrarCarga} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Alumno</label>
-                <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500">
+                <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white">
                   <option value="">-- Elige un alumno --</option>
                   {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Ejercicio</label>
-                <input type="text" required placeholder="Ej. Prensa 45°" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                <input type="text" required placeholder="Ej. Prensa 45°" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
               </div>
               <div className="grid grid-cols-4 gap-2">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Series</label>
-                  <input type="number" required value={series} onChange={(e) => setSeries(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="number" required value={series} onChange={(e) => setSeries(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Reps</label>
-                  <input type="number" required value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="number" required value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Kg</label>
-                  <input type="number" step="0.5" required placeholder="160" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="number" step="0.5" required placeholder="160" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">RPE</label>
-                  <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                  <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nota técnica (opcional)</label>
-                <input type="text" placeholder="Ej. Subir 5 kg la próxima semana" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                <input type="text" placeholder="Ej. Subir 5 kg la próxima semana" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
               </div>
               <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all">Guardar Marca</button>
             </form>
@@ -1269,18 +1304,18 @@ function CoachDashboard() {
             <form onSubmit={publicarComunicado} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Destinatario</label>
-                <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500">
+                <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white">
                   <option value="global">📢 Todos los alumnos (Aviso Global)</option>
                   {alumnos.map(a => <option key={a.id} value={a.id}>👤 Solo para: {a.nombre}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Título</label>
-                <input type="text" required placeholder="Ej. Rutina Cardio HIIT" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                <input type="text" required placeholder="Ej. Rutina Cardio HIIT" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Mensaje / Indicaciones</label>
-                <textarea rows="4" required placeholder="Escribe aquí la rutina..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500" />
+                <textarea rows="4" required placeholder="Escribe aquí la rutina..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 text-white" />
               </div>
               <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2">
                 <Send className="w-4 h-4" /> Publicar Nota
