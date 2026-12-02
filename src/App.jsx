@@ -32,7 +32,6 @@ import {
   AlertCircle,
   Calculator,
   MessageSquarePlus,
-  BarChart3,
   FileText,
   Send
 } from 'lucide-react';
@@ -659,7 +658,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL COACH
+// DASHBOARD DEL COACH (CON TREN SUPERIOR / INFERIOR)
 // ----------------------------------------------------
 function CoachDashboard({ notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -693,8 +692,10 @@ function CoachDashboard({ notify }) {
   const [rpe, setRpe] = useState(8);
   const [notasTecnicas, setNotasTecnicas] = useState('');
 
+  // Estados jerárquicos para Guías Técnicas
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
-  const [nuevaCatEj, setNuevaCatEj] = useState('Piernas');
+  const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior'); // 'Tren Superior' o 'Tren Inferior'
+  const [subGrupoMuscular, setSubGrupoMuscular] = useState('Pecho'); // Se actualiza dinámicamente
   const [nuevaDescEj, setNuevaDescEj] = useState('');
   const [nuevoVideoEj, setNuevoVideoEj] = useState('');
 
@@ -702,15 +703,15 @@ function CoachDashboard({ notify }) {
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
 
+  // Listas de subgrupos según el tren seleccionado
+  const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
+  const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
+
   useEffect(() => { fetchCoachData(); }, []);
 
-  // CARGA AUTOMÁTICA DEL HISTORIAL AL SELECCIONAR ALUMNO
   useEffect(() => {
-    if (alumnoSeleccionado) {
-      fetchHistorialAlumno(alumnoSeleccionado);
-    } else {
-      setHistorialAlumno([]);
-    }
+    if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
+    else setHistorialAlumno([]);
   }, [alumnoSeleccionado]);
 
   const fetchCoachData = async () => {
@@ -853,9 +854,11 @@ function CoachDashboard({ notify }) {
     }
   };
 
+  // Guardar guía usando la categoría compuesta (ej. "Tren Superior • Pecho")
   const crearEjercicioGuia = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('ejercicios').insert([{ nombre: nuevoNombreEj, categoria: nuevaCatEj, descripcion: nuevaDescEj, video_url: nuevoVideoEj }]);
+    const categoriaCompuesta = `${trenPrincipal} • ${subGrupoMuscular}`;
+    const { error } = await supabase.from('ejercicios').insert([{ nombre: nuevoNombreEj, categoria: categoriaCompuesta, descripcion: nuevaDescEj, video_url: nuevoVideoEj }]);
     if (error) alert(error.message);
     else { notify('¡Guía publicada!'); setNuevoNombreEj(''); setNuevaDescEj(''); setNuevoVideoEj(''); fetchCoachData(); }
   };
@@ -879,7 +882,6 @@ function CoachDashboard({ notify }) {
     fetchCoachData();
   };
 
-  // EXPORTAR REPORTE EXCEL PARA CARLOS
   const exportarReporteCoach = () => {
     const dataReporte = reservas.map((r) => ({
       Fecha_Clase: r.disponibilidad?.fecha,
@@ -893,7 +895,7 @@ function CoachDashboard({ notify }) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'ReporteAsistencias');
     XLSX.writeFile(wb, `Reporte_CC_Athletics_${new Date().toISOString().split('T')[0]}.xlsx`);
-    notify('📊 Reporte Excel generado con éxito');
+    notify('📊 Reporte Excel generado');
   };
 
   const reservasFiltradas = useMemo(() => {
@@ -988,7 +990,7 @@ function CoachDashboard({ notify }) {
             <div className="space-y-3">
               {reservasFiltradas.map((r) => (
                 <div key={r.id} className="bg-slate-950/85 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <span className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-2xl shrink-0">
                       {r.profiles?.avatar || '👤'}
                     </span>
@@ -1072,7 +1074,7 @@ function CoachDashboard({ notify }) {
         </div>
       )}
 
-      {/* CARGAS (CON SELECCIÓN AUTOMÁTICA DE HISTORIAL) */}
+      {/* CARGAS */}
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
@@ -1107,7 +1109,7 @@ function CoachDashboard({ notify }) {
               ) : historialAlumno.length === 0 ? (
                 <p className="text-xs text-slate-400">Este alumno aún no tiene levantamientos registrados.</p>
               ) : (
-                <div className="space-y-2.5 max-h-96 overflow-y-auto">
+                <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                   {historialAlumno.map((h) => (
                     <div key={h.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-3.5 space-y-1.5">
                       <div className="flex justify-between items-center">
@@ -1131,27 +1133,61 @@ function CoachDashboard({ notify }) {
         </div>
       )}
 
-      {/* GUÍAS */}
+      {/* GUÍAS (CON TREN SUPERIOR / INFERIOR Y DESGLOSE) */}
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
             <h2 className="text-lg font-black">Nueva Guía Técnica</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-3.5">
-              <input type="text" required placeholder="Nombre" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white">
-                <option value="Piernas">Piernas</option><option value="Espalda">Espalda</option><option value="Pecho">Pecho</option>
-              </select>
-              <textarea rows="3" required placeholder="Instrucciones..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <input type="text" required placeholder="Nombre del ejercicio (Ej. Press Banca)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              
+              {/* Selector Jerárquico: Tren Principal */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tren Muscular</label>
+                <select
+                  value={trenPrincipal}
+                  onChange={(e) => {
+                    const tren = e.target.value;
+                    setTrenPrincipal(tren);
+                    setSubGrupoMuscular(tren === 'Tren Superior' ? 'Pecho' : 'Cuádriceps');
+                  }}
+                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white"
+                >
+                  <option value="Tren Superior">Tren Superior</option>
+                  <option value="Tren Inferior">Tren Inferior</option>
+                </select>
+              </div>
+
+              {/* Selector Jerárquico: Subgrupo Específico */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Músculo / Zona</label>
+                <select
+                  value={subGrupoMuscular}
+                  onChange={(e) => setSubGrupoMuscular(e.target.value)}
+                  className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white"
+                >
+                  {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+              </div>
+
+              <textarea rows="3" required placeholder="Claves técnicas y ejecución..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+              <input type="url" placeholder="Link YouTube (opcional)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl">Publicar Guía</button>
             </form>
           </div>
+
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-3">
             <h2 className="text-lg font-black">Biblioteca ({ejercicios.length})</h2>
             {ejercicios.map((ex) => (
-              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 flex justify-between items-center">
-                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className="text-xs text-slate-400">{ex.categoria}</p></div>
-                <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+              <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">{ex.categoria}</span>
+                  <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+                </div>
+                <h3 className="font-bold text-white text-sm mt-1">{ex.nombre}</h3>
+                <p className="text-xs text-slate-400 whitespace-pre-line">{ex.descripcion}</p>
               </div>
             ))}
           </div>
@@ -1189,7 +1225,7 @@ function CoachDashboard({ notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ALUMNO (CON REPORTE DIFERENCIADO Y CALCULADORA)
+// DASHBOARD DEL ALUMNO
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -1251,7 +1287,7 @@ function StudentDashboard({ session, profile, notify }) {
   const maxPesoTotal = miHistorial.length > 0 ? Math.max(...miHistorial.map((h) => Number(h.peso_kg) || 0)) : 0;
 
   const guiasFiltradas = ejercicios.filter((ex) => {
-    const matchCat = catFiltro === 'Todas' || ex.categoria === catFiltro;
+    const matchCat = catFiltro === 'Todas' || ex.categoria?.includes(catFiltro);
     const matchText = ex.nombre.toLowerCase().includes(busquedaGuia.toLowerCase());
     return matchCat && matchText;
   });
@@ -1335,7 +1371,7 @@ function StudentDashboard({ session, profile, notify }) {
                   <div>
                     <p className="font-bold text-emerald-400 capitalize">{formatFechaBonita(d.fecha)}</p>
                     <p className="text-xl font-black text-white mt-0.5">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                    <p className="text-xs text-slate-400 mt-1">📍 {d.ubicacion}</p>
+                    <p className="text-xs text-slate-500 mt-1">📍 {d.ubicacion}</p>
                   </div>
                   <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl text-xs">
                     Reservar Cupo
@@ -1425,6 +1461,11 @@ function StudentDashboard({ session, profile, notify }) {
         <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
           <h3 className="text-lg font-black">Biblioteca de Guías Técnicas</h3>
           <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" />
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {['Todas', 'Pecho', 'Espalda', 'Cuádriceps', 'Glúteos'].map((c) => (
+              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3 py-1 rounded-xl text-xs font-bold ${catFiltro === c ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
+            ))}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {guiasFiltradas.map((ex) => (
               <div key={ex.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 space-y-2">
