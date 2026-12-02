@@ -44,14 +44,16 @@ import {
   HelpCircle,
   X,
   MessageCircle,
-  Power
+  Power,
+  Monitor,
+  UserCheck
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-// HELPER DE CORREO CON DISEÑO DE ALTA GAMA (MODERNO Y LLAMATIVO)
+// HELPER DE CORREO DE ALTA GAMA CON AVISO INFORMATIVO
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
   if (!to) return;
 
@@ -63,7 +65,6 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
     <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#030712;color:#f8fafc;padding:32px 16px;border-radius:24px;">
       <div style="max-width:520px;margin:0 auto;background:linear-gradient(145deg, #0f172a 0%, #090d16 100%);border:1px solid rgba(255,255,255,0.08);border-radius:24px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.6);">
         
-        <!-- Header con barra de acento -->
         <div style="background:#020617;padding:24px 28px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">
           <div>
             <h1 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-0.5px;color:#ffffff;">CC ATHLETICS</h1>
@@ -74,7 +75,6 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
           </div>
         </div>
 
-        <!-- Contenido Principal -->
         <div style="padding:28px;">
           <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:900;color:#ffffff;line-height:1.3;">${titulo}</h2>
           
@@ -89,9 +89,8 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
           </div>
         </div>
 
-        <!-- Footer -->
         <div style="background:#020617;padding:16px 28px;border-top:1px solid rgba(255,255,255,0.04);text-align:center;">
-          <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este es un mensaje automático de CC Athletics. Por favor no respondas a este correo.</p>
+          <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este correo es meramente informativo. Por favor no respondas a esta casilla ya que no se encuentra monitoreada.</p>
         </div>
 
       </div>
@@ -1168,6 +1167,8 @@ function CoachDashboard({ session, profile, notify }) {
   const [recHoraHasta, setRecHoraHasta] = useState('11:00');
   const [recDuracionMin, setRecDuracionMin] = useState(60);
   const [recUbicacion, setRecUbicacion] = useState('Gimnasio Edificio');
+  const [recModalidad, setRecModalidad] = useState('Presencial');
+  const [recCuposMax, setRecCuposMax] = useState(1);
 
   const [masivoTipo, setMasivoTipo] = useState('rango');
   const [masivoDesde, setMasivoDesde] = useState('');
@@ -1243,6 +1244,7 @@ function CoachDashboard({ session, profile, notify }) {
     const minDesde = hStart * 60 + mStart;
     const minHasta = hEnd * 60 + mEnd;
     const dur = parseInt(recDuracionMin, 10);
+    const cupos = parseInt(recCuposMax, 10) || 1;
 
     const nuevosBloques = [];
     let cursor = new Date(`${recInicioFecha}T00:00:00`);
@@ -1257,7 +1259,14 @@ function CoachDashboard({ session, profile, notify }) {
             const iniM = String(t % 60).padStart(2, '0');
             const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
             const finM = String((t + dur) % 60).padStart(2, '0');
-            nuevosBloques.push({ fecha: fechaStr, hora_inicio: `${iniH}:${iniM}`, hora_fin: `${finH}:${finM}`, ubicacion: recUbicacion });
+            nuevosBloques.push({ 
+              fecha: fechaStr, 
+              hora_inicio: `${iniH}:${iniM}`, 
+              hora_fin: `${finH}:${finM}`, 
+              ubicacion: recUbicacion,
+              modalidad: recModalidad,
+              cupos_max: cupos
+            });
           }
         }
       }
@@ -1396,6 +1405,7 @@ function CoachDashboard({ session, profile, notify }) {
       Fecha_Clase: r.disponibilidad?.fecha,
       Hora: r.disponibilidad?.hora_inicio?.slice(0, 5),
       Ubicacion: r.disponibilidad?.ubicacion,
+      Modalidad: r.disponibilidad?.modalidad || 'Presencial',
       Atleta: r.profiles?.nombre,
       WhatsApp: r.profiles?.telefono || 'No registrado',
       Estado: r.estado
@@ -1406,7 +1416,7 @@ function CoachDashboard({ session, profile, notify }) {
     XLSX.writeFile(wb, `Reporte_CC_Athletics_${new Date().toISOString().split('T')[0]}.xlsx`);
 
     const filasHtml = dataReporte.slice(0, 15).map(
-      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Atleta} [${item.Ubicacion}]</li>`
+      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Atleta} [${item.Modalidad}]</li>`
     ).join('');
 
     await enviarNotificacionCorreo({
@@ -1557,7 +1567,7 @@ function CoachDashboard({ session, profile, notify }) {
                     </span>
                     <div className="min-w-0">
                       <p className="font-bold text-white truncate">{r.profiles?.nombre}</p>
-                      <p className="text-xs text-emerald-400 font-medium">📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+                      <p className="text-xs text-emerald-400 font-medium">📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
                     </div>
                   </div>
                   <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
@@ -1574,7 +1584,7 @@ function CoachDashboard({ session, profile, notify }) {
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
             <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
-              <h2 className="text-lg font-black">Publicar Horarios</h2>
+              <h2 className="text-lg font-black">Publicar Horarios (Con Cupos y Modalidad)</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
@@ -1594,7 +1604,14 @@ function CoachDashboard({ session, profile, notify }) {
                     <option value={60}>60m</option><option value={45}>45m</option>
                   </select>
                 </div>
-                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                    <option value="Presencial">📍 Presencial</option>
+                    <option value="Online">💻 Online</option>
+                  </select>
+                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                </div>
+                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
                 <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">Publicar Semana</button>
               </form>
             </div>
@@ -1625,7 +1642,10 @@ function CoachDashboard({ session, profile, notify }) {
             <div className="space-y-2 max-h-[600px] overflow-y-auto">
               {disponibilidad.map((d) => (
                 <div key={d.id} className="bg-slate-950 border border-white/10 rounded-2xl p-3 flex items-center justify-between">
-                  <div><p className="text-xs font-bold text-white">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p></div>
+                  <div>
+                    <p className="text-xs font-bold text-white">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
+                    <p className="text-[10px] text-emerald-400">{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} alumnos</p>
+                  </div>
                   <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-lg active:scale-95 transition-all">Borrar</button>
                 </div>
               ))}
@@ -1741,7 +1761,7 @@ function CoachDashboard({ session, profile, notify }) {
             <h2 className="text-lg font-black">Enviados</h2>
             {comunicados.map((c) => (
               <div key={c.id} className="bg-slate-950 border border-white/10 rounded-2xl p-4 flex justify-between">
-                <div><h3 className="font-bold text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-400">{c.contenido}</p></div>
+                <div><h3 className="font-bold text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300">{c.contenido}</p></div>
                 <button onClick={() => eliminarComunicado(c.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
             ))}
@@ -1775,11 +1795,19 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
     const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
-    const ocupadosIds = new Set((todasRes || []).map((r) => r.disponibilidad_id));
+    
+    // Contar cuántas reservas tiene cada bloque para respetar cupos máximos
+    const conteoReservas = {};
+    (todasRes || []).forEach(r => {
+      conteoReservas[r.disponibilidad_id] = (conteoReservas[r.disponibilidad_id] || 0) + 1;
+    });
 
     if (disp) {
       const dispValida = disp.filter((d) => {
-        if (ocupadosIds.has(d.id)) return false;
+        const inscritos = conteoReservas[d.id] || 0;
+        const cuposMax = d.cupos_max || 1;
+        if (inscritos >= cuposMax) return false; // Lleno
+
         if (d.fecha > hoyStr) return true;
         if (d.fecha === hoyStr) {
           return d.hora_inicio?.slice(0, 5) > horaActualStr;
@@ -1804,7 +1832,7 @@ function StudentDashboard({ session, profile, notify }) {
 
   const reservarClase = async (id) => {
     const bloque = disponibilidad.find((d) => d.id === id);
-    if (!bloque) return alert('Este horario ya no está disponible.');
+    if (!bloque) return alert('Este horario ya no está disponible o se llenó.');
 
     const ahora = new Date();
     const hoyStr = ahora.toISOString().split('T')[0];
@@ -1816,14 +1844,14 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
     if (error) {
-      alert('Horario no disponible.');
+      alert('Error al reservar el cupo.');
       return;
     }
 
     const correoDestino = profile?.email || session.user.email;
     const nombreAtleta = profile?.nombre || 'Atleta';
 
-    // 1. Enviar confirmación al alumno (Diseño llamativo)
+    // 1. Enviar confirmación al alumno
     await enviarNotificacionCorreo({
       to: correoDestino,
       subject: '🔥 Cupo Confirmado • CC Athletics',
@@ -1832,12 +1860,13 @@ function StudentDashboard({ session, profile, notify }) {
         <p>Tu sesión de entrenamiento quedó agendada con éxito:</p>
         <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
         🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
+        💻 <b>Modalidad:</b> ${bloque?.modalidad || 'Presencial'}<br/>
         📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
       `,
       esAlerta: false
     });
 
-    // 2. Enviar aviso al correo oficial de Carlos (Coach)
+    // 2. Enviar aviso al correo de Carlos
     await enviarNotificacionCorreo({
       to: 'Carloscurinao@icloud.com',
       subject: `📌 Nueva Reserva • ${nombreAtleta}`,
@@ -1848,6 +1877,7 @@ function StudentDashboard({ session, profile, notify }) {
         📧 <b>Correo:</b> ${correoDestino}<br/>
         📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
         🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
+        💻 <b>Modalidad:</b> ${bloque?.modalidad || 'Presencial'}<br/>
         📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
       `,
       esAlerta: false
@@ -1885,7 +1915,7 @@ function StudentDashboard({ session, profile, notify }) {
       esAlerta: true
     });
 
-    // 2. Notificar al Coach (Carlos) en su correo oficial
+    // 2. Notificar al Coach Carlos
     await enviarNotificacionCorreo({
       to: 'Carloscurinao@icloud.com',
       subject: `⚠️ Cancelación de Reserva • ${nombreAlumno}`,
@@ -2000,8 +2030,13 @@ function StudentDashboard({ session, profile, notify }) {
               {disponibilidad.map((d) => (
                 <div key={d.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-4 flex flex-col justify-between">
                   <div>
-                    <p className="font-bold text-emerald-400 capitalize">{formatFechaBonita(d.fecha)}</p>
-                    <p className="text-xl font-black text-white mt-0.5">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="font-bold text-emerald-400 capitalize">{formatFechaBonita(d.fecha)}</p>
+                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}`}>
+                        {d.modalidad || 'Presencial'}
+                      </span>
+                    </div>
+                    <p className="text-xl font-black text-white">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
                     <p className="text-xs text-slate-500 mt-1">📍 {d.ubicacion}</p>
                   </div>
                   <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl text-xs active:scale-[0.98] transition-all">
@@ -2028,7 +2063,7 @@ function StudentDashboard({ session, profile, notify }) {
                 <div key={r.id} className="bg-slate-950/80 border border-white/10 rounded-2xl p-4 flex justify-between items-center">
                   <div>
                     <p className="font-black text-white capitalize">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                    <p className="text-xs text-slate-400">📍 {r.disponibilidad?.ubicacion}</p>
+                    <p className="text-xs text-slate-400">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
                   </div>
                   <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-xl border border-rose-500/20 active:scale-95 transition-all">
                     Cancelar
