@@ -51,13 +51,9 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-// NOTA: Si usas onboarding@resend.dev sin dominio verificado, pon aquí tu correo registrado en Resend.
-// Cuando verifiques tu dominio, cámbialo a null para que llegue al correo real del destinatario.
-const CORREO_PRUEBA_RESEND = 'jmanzanilla@madlex.cl';
-
+// HELPER DINÁMICO: Envía el correo directamente al destinatario especificado (to)
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml }) {
-  const destinatarioFinal = CORREO_PRUEBA_RESEND || to;
-  if (!destinatarioFinal) return;
+  if (!to) return;
 
   const html = `
     <div style="font-family:sans-serif;background:#050811;color:#f8fafc;padding:24px;border-radius:16px;">
@@ -72,9 +68,9 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml }) {
 
   try {
     const { error } = await supabase.functions.invoke('resend-email', {
-      body: { to: destinatarioFinal, subject, html }
+      body: { to, subject, html }
     });
-    if (error) console.error('Error enviando correo con Resend:', error.message);
+    if (error) console.error('Error enviando correo con Brevo:', error.message);
   } catch (err) {
     console.error('Excepción al invocar función de correo:', err);
   }
@@ -338,7 +334,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-bold truncate">{al.nombre}</p>
-                          <p className="text-[10px] text-slate-500 truncate">{al.telefono || 'Atleta CC Athletics'}</p>
+                          <p className="text-[10px] text-slate-500 truncate">{al.email || al.telefono || 'Atleta CC Athletics'}</p>
                         </div>
                       </button>
                     );
@@ -1055,6 +1051,7 @@ export default function App() {
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
   const [telefono, setTelefono] = useState(profile?.telefono || '');
+  const [emailInput, setEmailInput] = useState(profile?.email || session.user.email || '');
   const [avatar, setAvatar] = useState(profile?.avatar || '💪');
   const [notifClases, setNotifClases] = useState(profile?.notif_clases ?? true);
   const [notifRutinas, setNotifRutinas] = useState(profile?.notif_rutinas ?? true);
@@ -1064,7 +1061,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   const guardarPerfil = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('profiles').update({ nombre, telefono, avatar, notif_clases: notifClases, notif_rutinas: notifRutinas }).eq('id', session.user.id);
+    const { error } = await supabase.from('profiles').update({ nombre, telefono, email: emailInput, avatar, notif_clases: notifClases, notif_rutinas: notifRutinas }).eq('id', session.user.id);
     if (error) alert(error.message);
     else { notify('¡Perfil actualizado!'); onUpdate(); }
   };
@@ -1088,7 +1085,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         </div>
         <div className="min-w-0">
           <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
-          <p className="text-xs text-slate-400 mt-1">{session.user.email}</p>
+          <p className="text-xs text-slate-400 mt-1">{emailInput || session.user.email}</p>
         </div>
       </div>
 
@@ -1105,6 +1102,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
             <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="WhatsApp" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} placeholder="Correo electrónico" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white sm:col-span-2" />
           </div>
           <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">Guardar Cambios</button>
         </form>
@@ -1176,7 +1174,7 @@ function CoachDashboard({ session, profile, notify }) {
     const { data: disp } = await supabase.from('disponibilidad').select('*').order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
     if (disp) setDisponibilidad(disp);
 
-    const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*), profiles(nombre, telefono, avatar)').order('created_at', { ascending: false });
+    const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*), profiles(nombre, telefono, email, avatar)').order('created_at', { ascending: false });
     if (res) setReservas(res);
 
     const { data: alum } = await supabase.from('profiles').select('*').eq('rol', 'alumno').order('nombre', { ascending: true });
@@ -1201,6 +1199,13 @@ function CoachDashboard({ session, profile, notify }) {
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
     if (!recInicioFecha || !recFinFecha || recDias.length === 0) return;
+
+    const hoyStr = new Date().toISOString().split('T')[0];
+    if (recInicioFecha < hoyStr) {
+      alert('⚠️ No puedes publicar horarios en fechas pasadas.');
+      return;
+    }
+
     const [hStart, mStart] = recHoraDesde.split(':').map(Number);
     const [hEnd, mEnd] = recHoraHasta.split(':').map(Number);
     const minDesde = hStart * 60 + mStart;
@@ -1214,18 +1219,20 @@ function CoachDashboard({ session, profile, notify }) {
     while (cursor <= limite) {
       if (recDias.includes(cursor.getDay())) {
         const fechaStr = cursor.toISOString().split('T')[0];
-        for (let t = minDesde; t + dur <= minHasta; t += dur) {
-          const iniH = String(Math.floor(t / 60)).padStart(2, '0');
-          const iniM = String(t % 60).padStart(2, '0');
-          const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
-          const finM = String((t + dur) % 60).padStart(2, '0');
-          nuevosBloques.push({ fecha: fechaStr, hora_inicio: `${iniH}:${iniM}`, hora_fin: `${finH}:${finM}`, ubicacion: recUbicacion });
+        if (fechaStr >= hoyStr) {
+          for (let t = minDesde; t + dur <= minHasta; t += dur) {
+            const iniH = String(Math.floor(t / 60)).padStart(2, '0');
+            const iniM = String(t % 60).padStart(2, '0');
+            const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
+            const finM = String((t + dur) % 60).padStart(2, '0');
+            nuevosBloques.push({ fecha: fechaStr, hora_inicio: `${iniH}:${iniM}`, hora_fin: `${finH}:${finM}`, ubicacion: recUbicacion });
+          }
         }
       }
       cursor.setDate(cursor.getDate() + 1);
     }
 
-    if (nuevosBloques.length === 0) return;
+    if (nuevosBloques.length === 0) return alert('No hay bloques válidos en el rango seleccionado (evita fechas pasadas).');
     const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
     if (error) alert(error.message);
     else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
@@ -1303,12 +1310,12 @@ function CoachDashboard({ session, profile, notify }) {
       return;
     }
 
-    const nombreDestino = destinatarioNota === 'global'
-      ? 'Todos los atletas'
-      : (alumnos.find((a) => a.id === destinatarioNota)?.nombre || 'Atleta');
+    const destinatarioObj = destinatarioNota === 'global' ? null : alumnos.find((a) => a.id === destinatarioNota);
+    const correoDestino = destinatarioObj?.email || session.user.email;
+    const nombreDestino = destinatarioNota === 'global' ? 'Todos los atletas' : (destinatarioObj?.nombre || 'Atleta');
 
     await enviarNotificacionCorreo({
-      to: session.user.email,
+      to: correoDestino,
       subject: `📢 Nuevo Aviso CC Athletics: ${tituloNota}`,
       titulo: `${tituloNota} (Para: ${nombreDestino})`,
       cuerpoHtml: `<p>${contenidoNota.replace(/\n/g, '<br/>')}</p>`
@@ -1345,7 +1352,7 @@ function CoachDashboard({ session, profile, notify }) {
     ).join('');
 
     await enviarNotificacionCorreo({
-      to: session.user.email,
+      to: profile?.email || session.user.email,
       subject: `📊 Reporte de Asistencias • ${new Date().toLocaleDateString('es-CL')}`,
       titulo: `Resumen de Asistencias (${dataReporte.length} registros)`,
       cuerpoHtml: dataReporte.length > 0
@@ -1353,7 +1360,7 @@ function CoachDashboard({ session, profile, notify }) {
         : '<p>No hay reservas registradas en el período.</p>'
     });
 
-    notify('📊 Reporte Excel generado y enviado por correo');
+    notify('📊 Reporte Excel generado y enviado a tu correo');
   };
 
   const reservasFiltradas = useMemo(() => {
@@ -1692,12 +1699,25 @@ function StudentDashboard({ session, profile, notify }) {
   useEffect(() => { fetchStudentData(); }, []);
 
   const fetchStudentData = async () => {
-    const hoy = new Date().toISOString().split('T')[0];
-    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoy).order('fecha', { ascending: true });
+    const ahora = new Date();
+    const hoyStr = ahora.toISOString().split('T')[0];
+    const horaActualStr = ahora.toTimeString().slice(0, 5);
+
+    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
     const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
     const ocupadosIds = new Set((todasRes || []).map((r) => r.disponibilidad_id));
 
-    if (disp) setDisponibilidad(disp.filter((d) => !ocupadosIds.has(d.id)));
+    if (disp) {
+      const dispValida = disp.filter((d) => {
+        if (ocupadosIds.has(d.id)) return false;
+        if (d.fecha > hoyStr) return true;
+        if (d.fecha === hoyStr) {
+          return d.hora_inicio?.slice(0, 5) > horaActualStr;
+        }
+        return false;
+      });
+      setDisponibilidad(dispValida);
+    }
 
     const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false });
     if (res) setMisReservas(res);
@@ -1714,14 +1734,27 @@ function StudentDashboard({ session, profile, notify }) {
 
   const reservarClase = async (id) => {
     const bloque = disponibilidad.find((d) => d.id === id);
+    if (!bloque) return alert('Este horario ya no está disponible.');
+
+    const ahora = new Date();
+    const hoyStr = ahora.toISOString().split('T')[0];
+    const horaActualStr = ahora.toTimeString().slice(0, 5);
+    if (bloque.fecha === hoyStr && bloque.hora_inicio?.slice(0, 5) <= horaActualStr) {
+      alert('⚠️ No puedes reservar un bloque cuya hora ya comenzó o transcurrió.');
+      return;
+    }
+
     const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
     if (error) {
       alert('Horario no disponible.');
       return;
     }
 
+    // Usará el correo registrado en el perfil del alumno o su sesión
+    const correoDestino = profile?.email || session.user.email;
+
     await enviarNotificacionCorreo({
-      to: session.user.email,
+      to: correoDestino,
       subject: '🔥 Cupo Confirmado • CC Athletics',
       titulo: `¡Reserva confirmada, ${profile?.nombre?.split(' ')[0] || 'Atleta'}!`,
       cuerpoHtml: `
@@ -1732,7 +1765,7 @@ function StudentDashboard({ session, profile, notify }) {
       `
     });
 
-    notify('🔥 ¡Clase agendada y comprobante enviado al correo!');
+    notify('🔥 ¡Clase agendada y comprobante enviado a tu correo!');
     fetchStudentData();
   };
 
@@ -1833,7 +1866,7 @@ function StudentDashboard({ session, profile, notify }) {
           {disponibilidad.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-3xl border border-white/5">
               <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-400">No hay horarios publicados todavía</p>
+              <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
             </div>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
