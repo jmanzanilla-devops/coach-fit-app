@@ -51,18 +51,50 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-// HELPER DINÁMICO DE CORREO
-async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml }) {
+// HELPER DE CORREO CON DISEÑO DE ALTA GAMA (MODERNO Y LLAMATIVO)
+async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
   if (!to) return;
 
+  const colorBorde = esAlerta ? '#f43f5e' : '#10b981';
+  const colorBadge = esAlerta ? 'rgba(244,63,94,0.15)' : 'rgba(16,185,129,0.15)';
+  const colorTextoBadge = esAlerta ? '#fb7185' : '#34d399';
+
   const html = `
-    <div style="font-family:sans-serif;background:#050811;color:#f8fafc;padding:24px;border-radius:16px;">
-      <h2 style="color:#10b981;margin:0 0 8px 0;">CC Athletics • Performance</h2>
-      <p style="font-size:14px;font-weight:bold;color:#ffffff;margin:0 0 12px 0;">${titulo}</p>
-      <div style="background:#0f172a;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);font-size:13px;line-height:1.6;color:#cbd5e1;">
-        ${cuerpoHtml}
+    <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#030712;color:#f8fafc;padding:32px 16px;border-radius:24px;">
+      <div style="max-width:520px;margin:0 auto;background:linear-gradient(145deg, #0f172a 0%, #090d16 100%);border:1px solid rgba(255,255,255,0.08);border-radius:24px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.6);">
+        
+        <!-- Header con barra de acento -->
+        <div style="background:#020617;padding:24px 28px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <h1 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-0.5px;color:#ffffff;">CC ATHLETICS</h1>
+            <p style="margin:2px 0 0 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:${colorTextoBadge};">Carlos Curinao • Performance</p>
+          </div>
+          <div style="background:${colorBadge};border:1px solid ${colorBorde};padding:6px 12px;border-radius:12px;font-size:10px;font-weight:900;color:${colorTextoBadge};text-transform:uppercase;">
+            ${esAlerta ? '⚠️ Aviso' : '🔥 Confirmado'}
+          </div>
+        </div>
+
+        <!-- Contenido Principal -->
+        <div style="padding:28px;">
+          <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:900;color:#ffffff;line-height:1.3;">${titulo}</h2>
+          
+          <div style="background:#020617;border:1px solid rgba(255,255,255,0.06);padding:20px;border-radius:16px;font-size:14px;line-height:1.6;color:#cbd5e1;margin-top:16px;">
+            ${cuerpoHtml}
+          </div>
+
+          <div style="margin-top:24px;text-align:center;">
+            <a href="https://cc-athletics.vercel.app" style="display:inline-block;background:linear-gradient(135deg, #10b981 0%, #06b6d4 100%);color:#020617;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:1px;padding:12px 24px;border-radius:14px;text-decoration:none;box-shadow:0 8px 20px rgba(16,185,129,0.3);">
+              Ver en la Plataforma
+            </a>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="background:#020617;padding:16px 28px;border-top:1px solid rgba(255,255,255,0.04);text-align:center;">
+          <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este es un mensaje automático de CC Athletics. Por favor no respondas a este correo.</p>
+        </div>
+
       </div>
-      <p style="font-size:11px;color:#64748b;margin-top:20px;">Notificación automática • CC Athletics (Carlos Curinao)</p>
     </div>
   `;
 
@@ -1268,7 +1300,6 @@ function CoachDashboard({ session, profile, notify }) {
   const cancelarReservaCoach = async (id) => {
     if (!confirm('¿Liberar este horario?')) return;
     
-    // Obtener detalles de la reserva antes de borrarla para notificar al alumno
     const reservaObj = reservas.find((r) => r.id === id);
     const correoAlumno = reservaObj?.profiles?.email;
     const fechaClase = reservaObj?.disponibilidad?.fecha;
@@ -1280,7 +1311,6 @@ function CoachDashboard({ session, profile, notify }) {
       return;
     }
 
-    // Notificar al alumno que el coach canceló su clase
     if (correoAlumno) {
       await enviarNotificacionCorreo({
         to: correoAlumno,
@@ -1291,7 +1321,8 @@ function CoachDashboard({ session, profile, notify }) {
           <p>📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
           🕒 <b>Horario:</b> ${horaClase || ''}</p>
           <p>Te invitamos a ingresar a la plataforma para reagendar un nuevo horario.</p>
-        `
+        `,
+        esAlerta: true
       });
     }
 
@@ -1339,7 +1370,7 @@ function CoachDashboard({ session, profile, notify }) {
 
     const destinatarioObj = destinatarioNota === 'global' ? null : alumnos.find((a) => a.id === destinatarioNota);
     const correoDestino = destinatarioObj?.email || session.user.email;
-    const nombreDestino = destinatarioNota === 'global' ? 'Todos los atletas' : (destinatarioObj?.nombre || 'Atleta');
+    const nombreDestino = destinatarioNota === 'global' ? 'Todos los alumnos' : (destinatarioObj?.nombre || 'Atleta');
 
     await enviarNotificacionCorreo({
       to: correoDestino,
@@ -1438,17 +1469,29 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
+      {/* TARJETAS SUPERIORES INTERACTIVAS */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3">
-          <Users className="w-5 h-5 text-emerald-400" />
+        <div 
+          onClick={() => setActiveTab('chat')}
+          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-emerald-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+        >
+          <Users className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
           <div><p className="text-[10px] uppercase font-bold text-slate-400">Alumnos</p><p className="text-xl font-black text-white">{alumnos.length}</p></div>
         </div>
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3">
-          <Flame className="w-5 h-5 text-cyan-400" />
+
+        <div 
+          onClick={() => setActiveTab('agenda')}
+          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-cyan-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+        >
+          <Flame className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
           <div><p className="text-[10px] uppercase font-bold text-slate-400">Reservas</p><p className="text-xl font-black text-white">{reservas.length}</p></div>
         </div>
-        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3">
-          <BookOpen className="w-5 h-5 text-amber-400" />
+
+        <div 
+          onClick={() => setActiveTab('guias')}
+          className="bg-slate-900/70 border border-white/10 rounded-3xl p-4 flex items-center gap-3 cursor-pointer hover:border-amber-500/50 hover:bg-slate-900 transition-all active:scale-95 group"
+        >
+          <BookOpen className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
           <div><p className="text-[10px] uppercase font-bold text-slate-400">Guías</p><p className="text-xl font-black text-white">{ejercicios.length}</p></div>
         </div>
       </div>
@@ -1778,32 +1821,36 @@ function StudentDashboard({ session, profile, notify }) {
     }
 
     const correoDestino = profile?.email || session.user.email;
+    const nombreAtleta = profile?.nombre || 'Atleta';
 
-    // Enviar confirmación al alumno
+    // 1. Enviar confirmación al alumno (Diseño llamativo)
     await enviarNotificacionCorreo({
       to: correoDestino,
       subject: '🔥 Cupo Confirmado • CC Athletics',
-      titulo: `¡Reserva confirmada, ${profile?.nombre?.split(' ')[0] || 'Atleta'}!`,
+      titulo: `¡Reserva confirmada, ${nombreAtleta.split(' ')[0]}!`,
       cuerpoHtml: `
         <p>Tu sesión de entrenamiento quedó agendada con éxito:</p>
-        <p>📅 <b>Fecha:</b> ${bloque?.fecha || ''}<br/>
+        <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
         🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
         📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
-      `
+      `,
+      esAlerta: false
     });
 
-    // Enviar copia de aviso al Coach (Carlos)
+    // 2. Enviar aviso al correo oficial de Carlos (Coach)
     await enviarNotificacionCorreo({
-      to: 'jnexan20@gmail.com', // O el correo del coach si está registrado en otra variable
-      subject: `📌 Nueva Reserva • ${profile?.nombre || 'Atleta'}`,
-      titulo: `El atleta ${profile?.nombre || 'Atleta'} ha reservado un cupo`,
+      to: 'Carloscurinao@icloud.com',
+      subject: `📌 Nueva Reserva • ${nombreAtleta}`,
+      titulo: `El atleta ${nombreAtleta} ha reservado un cupo`,
       cuerpoHtml: `
         <p>Detalles de la nueva reserva:</p>
-        <p>👤 <b>Atleta:</b> ${profile?.nombre || 'Atleta'}<br/>
-        📅 <b>Fecha:</b> ${bloque?.fecha || ''}<br/>
+        <p>👤 <b>Atleta:</b> ${nombreAtleta}<br/>
+        📧 <b>Correo:</b> ${correoDestino}<br/>
+        📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
         🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
         📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
-      `
+      `,
+      esAlerta: false
     });
 
     notify('🔥 ¡Clase agendada y comprobante enviado a tu correo!');
@@ -1813,7 +1860,6 @@ function StudentDashboard({ session, profile, notify }) {
   const cancelarMiReserva = async (id) => {
     if (!confirm('¿Cancelar asistencia?')) return;
 
-    // Obtener detalles de la reserva antes de borrarla
     const reservaObj = misReservas.find((r) => r.id === id);
     const fechaClase = reservaObj?.disponibilidad?.fecha;
     const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
@@ -1833,22 +1879,24 @@ function StudentDashboard({ session, profile, notify }) {
       titulo: 'Has cancelado tu asistencia a la clase',
       cuerpoHtml: `
         <p>Tu reserva para la siguiente sesión ha sido cancelada:</p>
-        <p>📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+        <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
         🕒 <b>Horario:</b> ${horaClase || ''}</p>
-      `
+      `,
+      esAlerta: true
     });
 
-    // 2. Notificar al Coach (Carlos)
+    // 2. Notificar al Coach (Carlos) en su correo oficial
     await enviarNotificacionCorreo({
-      to: 'jnexan20@gmail.com',
+      to: 'Carloscurinao@icloud.com',
       subject: `⚠️ Cancelación de Reserva • ${nombreAlumno}`,
       titulo: `El atleta ${nombreAlumno} ha cancelado su clase`,
       cuerpoHtml: `
         <p>Detalles de la clase liberada:</p>
         <p>👤 <b>Atleta:</b> ${nombreAlumno}<br/>
-        📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+        📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
         🕒 <b>Horario:</b> ${horaClase || ''}</p>
-      `
+      `,
+      esAlerta: true
     });
 
     notify('Reserva cancelada y correos de aviso enviados');
