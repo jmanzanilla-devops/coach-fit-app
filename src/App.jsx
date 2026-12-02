@@ -51,6 +51,35 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+// NOTA: Si usas onboarding@resend.dev sin dominio verificado, pon aquí tu correo registrado en Resend.
+// Cuando verifiques tu dominio, cámbialo a null para que llegue al correo real del destinatario.
+const CORREO_PRUEBA_RESEND = 'jmanzanilla@madlex.cl';
+
+async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml }) {
+  const destinatarioFinal = CORREO_PRUEBA_RESEND || to;
+  if (!destinatarioFinal) return;
+
+  const html = `
+    <div style="font-family:sans-serif;background:#050811;color:#f8fafc;padding:24px;border-radius:16px;">
+      <h2 style="color:#10b981;margin:0 0 8px 0;">CC Athletics • Performance</h2>
+      <p style="font-size:14px;font-weight:bold;color:#ffffff;margin:0 0 12px 0;">${titulo}</p>
+      <div style="background:#0f172a;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);font-size:13px;line-height:1.6;color:#cbd5e1;">
+        ${cuerpoHtml}
+      </div>
+      <p style="font-size:11px;color:#64748b;margin-top:20px;">Notificación automática • CC Athletics (Carlos Curinao)</p>
+    </div>
+  `;
+
+  try {
+    const { error } = await supabase.functions.invoke('resend-email', {
+      body: { to: destinatarioFinal, subject, html }
+    });
+    if (error) console.error('Error enviando correo con Resend:', error.message);
+  } catch (err) {
+    console.error('Excepción al invocar función de correo:', err);
+  }
+}
+
 function parseExcelDate(val) {
   if (!val) return null;
   if (typeof val === 'number') {
@@ -241,7 +270,6 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
 
   return (
     <div className="space-y-4">
-      {/* Switch Maestro visible solo para el Coach */}
       {isCoach && (
         <div className="bg-slate-900/90 border border-white/10 rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3">
@@ -267,7 +295,6 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
         </div>
       )}
 
-      {/* Bloqueo si el chat está cerrado para el alumno */}
       {!chatActivo && !isCoach ? (
         <div className="bg-slate-900/75 border border-white/10 rounded-3xl p-12 text-center space-y-4 shadow-2xl">
           <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/30 rounded-3xl flex items-center justify-center text-amber-400 mx-auto">
@@ -1268,9 +1295,29 @@ function CoachDashboard({ session, profile, notify }) {
 
   const publicarComunicado = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('comunicados').insert([{ alumno_id: destinatarioNota === 'global' ? null : destinatarioNota, titulo: tituloNota, contenido: contenidoNota }]);
-    if (error) alert(error.message);
-    else { notify('¡Aviso enviado!'); setTituloNota(''); setContenidoNota(''); fetchCoachData(); }
+    const { error } = await supabase.from('comunicados').insert([
+      { alumno_id: destinatarioNota === 'global' ? null : destinatarioNota, titulo: tituloNota, contenido: contenidoNota }
+    ]);
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    const nombreDestino = destinatarioNota === 'global'
+      ? 'Todos los atletas'
+      : (alumnos.find((a) => a.id === destinatarioNota)?.nombre || 'Atleta');
+
+    await enviarNotificacionCorreo({
+      to: session.user.email,
+      subject: `📢 Nuevo Aviso CC Athletics: ${tituloNota}`,
+      titulo: `${tituloNota} (Para: ${nombreDestino})`,
+      cuerpoHtml: `<p>${contenidoNota.replace(/\n/g, '<br/>')}</p>`
+    });
+
+    notify('¡Aviso enviado en la app y por correo!');
+    setTituloNota('');
+    setContenidoNota('');
+    fetchCoachData();
   };
 
   const eliminarComunicado = async (id) => {
@@ -1279,7 +1326,7 @@ function CoachDashboard({ session, profile, notify }) {
     fetchCoachData();
   };
 
-  const exportarReporteCoach = () => {
+  const exportarReporteCoach = async () => {
     const dataReporte = reservas.map((r) => ({
       Fecha_Clase: r.disponibilidad?.fecha,
       Hora: r.disponibilidad?.hora_inicio?.slice(0, 5),
@@ -1292,7 +1339,21 @@ function CoachDashboard({ session, profile, notify }) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'ReporteAsistencias');
     XLSX.writeFile(wb, `Reporte_CC_Athletics_${new Date().toISOString().split('T')[0]}.xlsx`);
-    notify('📊 Reporte Excel generado');
+
+    const filasHtml = dataReporte.slice(0, 15).map(
+      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Atleta} [${item.Ubicacion}]</li>`
+    ).join('');
+
+    await enviarNotificacionCorreo({
+      to: session.user.email,
+      subject: `📊 Reporte de Asistencias • ${new Date().toLocaleDateString('es-CL')}`,
+      titulo: `Resumen de Asistencias (${dataReporte.length} registros)`,
+      cuerpoHtml: dataReporte.length > 0
+        ? `<ul style="padding-left:18px;margin:0;">${filasHtml}</ul>`
+        : '<p>No hay reservas registradas en el período.</p>'
+    });
+
+    notify('📊 Reporte Excel generado y enviado por correo');
   };
 
   const reservasFiltradas = useMemo(() => {
@@ -1652,9 +1713,27 @@ function StudentDashboard({ session, profile, notify }) {
   };
 
   const reservarClase = async (id) => {
+    const bloque = disponibilidad.find((d) => d.id === id);
     const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
-    if (error) alert('Horario no disponible.');
-    else { notify('🔥 ¡Clase agendada!'); fetchStudentData(); }
+    if (error) {
+      alert('Horario no disponible.');
+      return;
+    }
+
+    await enviarNotificacionCorreo({
+      to: session.user.email,
+      subject: '🔥 Cupo Confirmado • CC Athletics',
+      titulo: `¡Reserva confirmada, ${profile?.nombre?.split(' ')[0] || 'Atleta'}!`,
+      cuerpoHtml: `
+        <p>Tu sesión de entrenamiento quedó agendada con éxito:</p>
+        <p>📅 <b>Fecha:</b> ${bloque?.fecha || ''}<br/>
+        🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
+        📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
+      `
+    });
+
+    notify('🔥 ¡Clase agendada y comprobante enviado al correo!');
+    fetchStudentData();
   };
 
   const cancelarMiReserva = async (id) => {
