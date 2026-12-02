@@ -24,7 +24,11 @@ import {
   Award,
   BookOpen,
   Plus,
-  Video
+  Video,
+  Inbox,
+  Clock,
+  TrendingUp,
+  Sparkles
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -355,7 +359,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
       <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setCurrentView('app')}>
           <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
@@ -398,7 +402,7 @@ export default function App() {
         {currentView === 'perfil' ? (
           <UserProfileSettings session={session} profile={profile} onUpdate={() => fetchProfile(session.user.id)} onBack={() => setCurrentView('app')} />
         ) : (
-          profile?.rol === 'coach' ? <CoachDashboard /> : <StudentDashboard session={session} />
+          profile?.rol === 'coach' ? <CoachDashboard /> : <StudentDashboard session={session} profile={profile} />
         )}
       </main>
     </div>
@@ -415,7 +419,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
   const [nuevaClave, setNuevaClave] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
 
-  const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '⚡'];
+  const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾'];
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -557,7 +561,6 @@ function CoachDashboard() {
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
-  // Formulario nuevo ejercicio
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
   const [nuevaCatEj, setNuevaCatEj] = useState('Piernas');
   const [nuevaDescEj, setNuevaDescEj] = useState('');
@@ -758,7 +761,13 @@ function CoachDashboard() {
       {activeTab === 'agenda' && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
           <h2 className="text-lg font-bold mb-4">Clases Agendadas por Alumnos</h2>
-          {reservas.length === 0 ? <p className="text-sm text-slate-400">No hay reservas registradas.</p> : (
+          {reservas.length === 0 ? (
+            <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
+              <Inbox className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+              <p className="text-sm font-semibold text-slate-300">Aún no hay reservas de alumnos</p>
+              <p className="text-xs text-slate-500 mt-1">Comparte el enlace con tus alumnos para que comiencen a agendar.</p>
+            </div>
+          ) : (
             <div className="space-y-3">
               {reservas.map((r) => (
                 <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
@@ -804,14 +813,22 @@ function CoachDashboard() {
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
             <h2 className="text-lg font-bold mb-4">Bloques ({disponibilidad.length})</h2>
-            <div className="space-y-3 max-h-[450px] overflow-y-auto">
-              {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
-                  <div><p className="text-sm font-bold text-white">{d.fecha} • {d.hora_inicio?.slice(0, 5)}</p></div>
-                  <button onClick={() => eliminarDisponibilidad(d.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              ))}
-            </div>
+            {disponibilidad.length === 0 ? (
+              <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
+                <Clock className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                <p className="text-sm font-semibold text-slate-300">No hay horarios publicados</p>
+                <p className="text-xs text-slate-500 mt-1">Usa el generador automático o sube un Excel para crear bloques.</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[450px] overflow-y-auto">
+                {disponibilidad.map((d) => (
+                  <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
+                    <div><p className="text-sm font-bold text-white">{d.fecha} • {d.hora_inicio?.slice(0, 5)}</p></div>
+                    <button onClick={() => eliminarDisponibilidad(d.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -836,13 +853,21 @@ function CoachDashboard() {
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
             <h2 className="text-lg font-bold mb-4">Historial del Alumno</h2>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto">
-              {historialAlumno.map((h) => (
-                <div key={h.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between">
-                  <p className="text-sm font-bold text-emerald-400">{h.ejercicio} - {h.peso_kg}kg</p>
-                </div>
-              ))}
-            </div>
+            {historialAlumno.length === 0 ? (
+              <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
+                <TrendingUp className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                <p className="text-sm font-semibold text-slate-300">Sin marcas registradas</p>
+                <p className="text-xs text-slate-500 mt-1">Selecciona un alumno para ver o agregar sus cargas.</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {historialAlumno.map((h) => (
+                  <div key={h.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between">
+                    <p className="text-sm font-bold text-emerald-400">{h.ejercicio} - {h.peso_kg}kg</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -864,23 +889,31 @@ function CoachDashboard() {
 
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
             <h2 className="text-lg font-bold mb-4">Catálogo de Guías ({ejercicios.length})</h2>
-            <div className="space-y-3 max-h-[500px] overflow-y-auto">
-              {ejercicios.map((ex) => (
-                <div key={ex.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">{ex.categoria}</span>
-                    <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+            {ejercicios.length === 0 ? (
+              <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
+                <BookOpen className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                <p className="text-sm font-semibold text-slate-300">Catálogo vacío</p>
+                <p className="text-xs text-slate-500 mt-1">Crea guías técnicas para ayudar a tus alumnos con la postura.</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[500px] overflow-y-auto">
+                {ejercicios.map((ex) => (
+                  <div key={ex.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">{ex.categoria}</span>
+                      <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+                    </div>
+                    <h3 className="font-bold text-white text-base">{ex.nombre}</h3>
+                    <p className="text-xs text-slate-300 whitespace-pre-line">{ex.descripcion}</p>
+                    {ex.video_url && (
+                      <a href={ex.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1">
+                        <Video className="w-3.5 h-3.5" /> Ver video demostrativo
+                      </a>
+                    )}
                   </div>
-                  <h3 className="font-bold text-white text-base">{ex.nombre}</h3>
-                  <p className="text-xs text-slate-300 whitespace-pre-line">{ex.descripcion}</p>
-                  {ex.video_url && (
-                    <a href={ex.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1">
-                      <Video className="w-3.5 h-3.5" /> Ver video demostrativo
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -900,9 +933,9 @@ function CoachDashboard() {
 }
 
 // ----------------------------------------------------
-// VISTA DEL ALUMNO CON GUÍAS TÉCNICAS DISPONIBLES
+// VISTA DEL ALUMNO ESTILIZADA Y CON ESTADOS VACÍOS
 // ----------------------------------------------------
-function StudentDashboard({ session }) {
+function StudentDashboard({ session, profile }) {
   const [activeTab, setActiveTab] = useState('reservar');
   const [disponibilidad, setDisponibilidad] = useState([]);
   const [misReservas, setMisReservas] = useState([]);
@@ -936,11 +969,11 @@ function StudentDashboard({ session }) {
   const reservarClase = async (id) => {
     const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
     if (error) alert('No se pudo reservar.');
-    else { alert('¡Clase reservada!'); fetchStudentData(); }
+    else { alert('¡Clase reservada con éxito!'); fetchStudentData(); }
   };
 
   const cancelarMiReserva = async (id) => {
-    if (!confirm('¿Cancelar reserva?')) return;
+    if (!confirm('¿Deseas cancelar esta clase?')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) alert(error.message);
     else fetchStudentData();
@@ -948,56 +981,131 @@ function StudentDashboard({ session }) {
 
   return (
     <div className="space-y-6">
+      {/* Tarjeta de Bienvenida y Motivación para el Alumno */}
+      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex items-center justify-between shadow-xl">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">{profile?.avatar || '💪'}</span>
+            <h2 className="text-xl font-bold text-white">¡Hola, {profile?.nombre || 'Atleta'}!</h2>
+          </div>
+          <p className="text-xs text-slate-400">Listo para darlo todo en el entrenamiento de hoy. Revisa tus horarios o tu progreso.</p>
+        </div>
+        <div className="hidden sm:flex p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
+          <Sparkles className="w-6 h-6" />
+        </div>
+      </div>
+
       <div className="flex gap-2 border-b border-slate-800 pb-4 overflow-x-auto">
-        <button onClick={() => setActiveTab('reservar')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'reservar' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🗓️ Reservar</button>
-        <button onClick={() => setActiveTab('mis-reservas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'mis-reservas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>✅ Mis Clases</button>
-        <button onClick={() => setActiveTab('progreso')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'progreso' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📈 Progreso</button>
-        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Biblioteca y Guías</button>
-        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📩 Notas</button>
+        <button onClick={() => setActiveTab('reservar')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'reservar' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🗓️ Reservar Clase</button>
+        <button onClick={() => setActiveTab('mis-reservas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'mis-reservas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>✅ Mis Clases ({misReservas.length})</button>
+        <button onClick={() => setActiveTab('progreso')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'progreso' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📈 Mi Progreso</button>
+        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Biblioteca y Guías</button>
+        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📩 Notas ({misNotas.length})</button>
       </div>
 
       {activeTab === 'reservar' && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {disponibilidad.map((d) => (
-            <div key={d.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-              <div><p className="font-bold text-emerald-400">{d.fecha}</p><p className="text-sm text-white mt-1">🕒 {d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p></div>
-              <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-sm">Agendar Hora</button>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-lg font-bold mb-4">Horarios Disponibles para Entrenar</h3>
+          {disponibilidad.length === 0 ? (
+            <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
+              <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 mx-auto">
+                <Clock className="w-6 h-6 animate-pulse" />
+              </div>
+              <h4 className="text-base font-bold text-white">No hay horarios publicados todavía</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach aún no ha cargado los bloques de entrenamiento de esta semana. Vuelve a revisar más tarde.</p>
             </div>
-          ))}
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {disponibilidad.map((d) => (
+                <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-emerald-500/40 transition-all">
+                  <div>
+                    <p className="font-bold text-emerald-400">{d.fecha}</p>
+                    <p className="text-sm text-white mt-1">🕒 {d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                    <p className="text-xs text-slate-500 mt-1">📍 {d.ubicacion}</p>
+                  </div>
+                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition-all shadow-md shadow-emerald-500/10">
+                    Agendar Hora
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {activeTab === 'mis-reservas' && (
-        <div className="space-y-3">
-          {misReservas.map((r) => (
-            <div key={r.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
-              <div><p className="font-bold text-emerald-400">{r.disponibilidad?.fecha} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p></div>
-              <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1 bg-rose-500/10 text-rose-400 text-xs font-bold rounded-lg">Cancelar</button>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-lg font-bold mb-4">Mis Clases Confirmadas</h3>
+          {misReservas.length === 0 ? (
+            <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
+              <div className="w-12 h-12 bg-indigo-500/10 border border-indigo-500/20 rounded-full flex items-center justify-center text-indigo-400 mx-auto">
+                <Calendar className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-bold text-white">No tienes clases agendadas</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Ve a la pestaña "Reservar Clase" y asegura tu espacio para la próxima sesión.</p>
             </div>
-          ))}
+          ) : (
+            <div className="space-y-3">
+              {misReservas.map((r) => (
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
+                  <div>
+                    <p className="font-bold text-emerald-400">{r.disponibilidad?.fecha}</p>
+                    <p className="text-xs text-slate-300 mt-1">🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}</p>
+                  </div>
+                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
+                    Cancelar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {activeTab === 'progreso' && (
-        <div className="space-y-3">
-          {miHistorial.map((h) => (
-            <div key={h.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex justify-between">
-              <div><p className="font-bold text-emerald-400">{h.ejercicio}</p><p className="text-xs text-slate-400">{h.fecha} • {h.series}x{h.repeticiones}</p></div>
-              <span className="text-lg font-black text-white">{h.peso_kg} kg</span>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-lg font-bold mb-4">Historial de Cargas y Marcas</h3>
+          {miHistorial.length === 0 ? (
+            <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
+              <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center text-amber-400 mx-auto">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-bold text-white">Aún no hay registros en tu historial</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Tu coach irá registrando tus pesos y marcas personales conforme avancemos en los entrenamientos.</p>
             </div>
-          ))}
+          ) : (
+            <div className="space-y-3">
+              {miHistorial.map((h) => (
+                <div key={h.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
+                  <div>
+                    <p className="font-bold text-lg text-emerald-400">{h.ejercicio}</p>
+                    <p className="text-xs text-slate-400 mt-1">📅 {h.fecha} • {h.series}x{h.repeticiones} • RPE {h.rpe}</p>
+                  </div>
+                  <span className="text-xl font-black text-white">{h.peso_kg} kg</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {activeTab === 'guias' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 className="text-lg font-bold">Biblioteca de Guías Técnicas</h2>
-          {ejercicios.length === 0 ? <p className="text-sm text-slate-400">El coach aún no ha publicado guías.</p> : (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-lg font-bold mb-4">Biblioteca de Guías Técnicas</h3>
+          {ejercicios.length === 0 ? (
+            <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
+              <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 mx-auto">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-bold text-white">No hay guías disponibles</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Pronto tu coach subirá explicaciones y videos de los ejercicios.</p>
+            </div>
+          ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {ejercicios.map((ex) => (
                 <div key={ex.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
                   <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">{ex.categoria}</span>
-                  <h3 className="font-bold text-white text-base">{ex.nombre}</h3>
+                  <h4 className="font-bold text-white text-base">{ex.nombre}</h4>
                   <p className="text-xs text-slate-300 whitespace-pre-line">{ex.descripcion}</p>
                   {ex.video_url && (
                     <a href={ex.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1">
@@ -1012,13 +1120,26 @@ function StudentDashboard({ session }) {
       )}
 
       {activeTab === 'notas' && (
-        <div className="space-y-3">
-          {misNotas.map((n) => (
-            <div key={n.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <h3 className="font-bold text-white">{n.titulo}</h3>
-              <p className="text-sm text-slate-300 mt-2">{n.contenido}</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-lg font-bold mb-4">Notas y Comunicados del Coach</h3>
+          {misNotas.length === 0 ? (
+            <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
+              <div className="w-12 h-12 bg-indigo-500/10 border border-indigo-500/20 rounded-full flex items-center justify-center text-indigo-400 mx-auto">
+                <Inbox className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-bold text-white">No tienes mensajes nuevos</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">Aquí aparecerán las rutinas especiales y avisos que te envíe Carlos.</p>
             </div>
-          ))}
+          ) : (
+            <div className="space-y-3">
+              {misNotas.map((n) => (
+                <div key={n.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4">
+                  <h4 className="font-bold text-white text-base">{n.titulo}</h4>
+                  <p className="text-sm text-slate-300 mt-2 whitespace-pre-line">{n.contenido}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
