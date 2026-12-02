@@ -43,7 +43,8 @@ import {
   AlertTriangle,
   HelpCircle,
   X,
-  MessageCircle
+  MessageCircle,
+  Power
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -97,16 +98,54 @@ function formatHoraMensaje(isoStr) {
 }
 
 // ----------------------------------------------------
-// COMPONENTE DE CHAT EN TIEMPO REAL CON NOTIFICACIÓN
+// CHAT EN VIVO CON SWITCH MAESTRO DE ESTADO
 // ----------------------------------------------------
 function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
   const isCoach = profile?.rol === 'coach';
+  const [chatActivo, setChatActivo] = useState(false);
   const [coachId, setCoachId] = useState(isCoach ? session.user.id : null);
   const [selectedPeerId, setSelectedPeerId] = useState(isCoach ? (alumnos[0]?.id || '') : null);
   const [mensajes, setMensajes] = useState([]);
   const [nuevoTexto, setNuevoTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    supabase
+      .from('configuracion_app')
+      .select('valor')
+      .eq('clave', 'chat_activo')
+      .single()
+      .then(({ data }) => {
+        if (data) setChatActivo(data.valor);
+      });
+
+    const configChannel = supabase
+      .channel('config-chat-status')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'configuracion_app' }, (payload) => {
+        if (payload.new.clave === 'chat_activo') {
+          setChatActivo(payload.new.valor);
+        }
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(configChannel);
+    };
+  }, []);
+
+  const toggleSwitchChat = async () => {
+    const nuevoEstado = !chatActivo;
+    const { error } = await supabase
+      .from('configuracion_app')
+      .update({ valor: nuevoEstado })
+      .eq('clave', 'chat_activo');
+
+    if (!error) {
+      setChatActivo(nuevoEstado);
+      notify(nuevoEstado ? '🟢 Chat abierto para los atletas' : '🔴 Chat cerrado (Offline)');
+    }
+  };
 
   useEffect(() => {
     if (!isCoach) {
@@ -138,39 +177,30 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
       .or(`and(remitente_id.eq.${myId},destinatario_id.eq.${activePeerId}),and(remitente_id.eq.${activePeerId},destinatario_id.eq.${myId})`)
       .order('created_at', { ascending: true });
 
-    if (!error && data) {
-      setMensajes(data);
-    }
+    if (!error && data) setMensajes(data);
   };
 
   useEffect(() => {
     fetchMensajes();
   }, [activePeerId]);
 
-  // Suscripción en Tiempo Real y alerta de mensaje entrante
   useEffect(() => {
     const myId = session.user.id;
-
     const channel = supabase
       .channel(`chat-global-${myId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'mensajes' },
-        (payload) => {
-          const msg = payload.new;
-          const esParaMi = msg.destinatario_id === myId;
-          const esDelHiloActual =
-            (msg.remitente_id === myId && msg.destinatario_id === activePeerId) ||
-            (msg.remitente_id === activePeerId && msg.destinatario_id === myId);
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensajes' }, (payload) => {
+        const msg = payload.new;
+        const esParaMi = msg.destinatario_id === myId;
+        const esDelHiloActual =
+          (msg.remitente_id === myId && msg.destinatario_id === activePeerId) ||
+          (msg.remitente_id === activePeerId && msg.destinatario_id === myId);
 
-          if (esDelHiloActual) {
-            setMensajes((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-          } else if (esParaMi) {
-            // Notificación flotante si el mensaje es de otro chat/persona
-            onNewMessageNotify('💬 ¡Nuevo mensaje recibido en el chat!');
-          }
+        if (esDelHiloActual) {
+          setMensajes((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        } else if (esParaMi) {
+          onNewMessageNotify('💬 ¡Nuevo mensaje recibido en el chat!');
         }
-      )
+      })
       .subscribe();
 
     return () => {
@@ -184,6 +214,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
 
   const enviarMensaje = async (e) => {
     e.preventDefault();
+    if (!chatActivo && !isCoach) return;
     if (!nuevoTexto.trim() || !activePeerId || enviando) return;
     setEnviando(true);
     const contenidoLimpio = nuevoTexto.trim();
@@ -198,7 +229,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
     ]);
 
     if (error) {
-      notify('Error al enviar mensaje: ' + error.message, 'warning');
+      notify('Error al enviar: ' + error.message, 'warning');
       setNuevoTexto(contenidoLimpio);
     }
     setEnviando(false);
@@ -209,121 +240,153 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
     : { nombre: 'Carlos Curinao (Coach)', avatar: '🏋️‍♂️' };
 
   return (
-    <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[500px]">
-      <div className="border-b md:border-b-0 md:border-r border-white/10 bg-slate-950/60 p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-            <MessageCircle className="w-4 h-4" /> Chat Directo
-          </h3>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 animate-pulse">En Vivo</span>
-        </div>
-
-        {isCoach ? (
-          alumnos.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Aún no hay alumnos registrados.</p>
-          ) : (
-            <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-96 pb-1">
-              {alumnos.map((al) => {
-                const selected = al.id === selectedPeerId;
-                return (
-                  <button
-                    key={al.id}
-                    type="button"
-                    onClick={() => setSelectedPeerId(al.id)}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-2xl text-left transition-all shrink-0 md:shrink border ${
-                      selected
-                        ? 'bg-emerald-500/15 border-emerald-400/50 text-white'
-                        : 'bg-slate-900/80 border-white/5 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <span className="w-9 h-9 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center text-lg shrink-0">
-                      {al.avatar || '💪'}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{al.nombre}</p>
-                      <p className="text-[10px] text-slate-500 truncate">{al.telefono || 'Atleta CC Athletics'}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )
-        ) : (
-          <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">
-              🏋️‍♂️
+    <div className="space-y-4">
+      {/* Switch Maestro visible solo para el Coach */}
+      {isCoach && (
+        <div className="bg-slate-900/90 border border-white/10 rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-center gap-3">
+            <div className={`p-3 rounded-2xl border ${chatActivo ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-rose-500/20 border-rose-500/40 text-rose-400'}`}>
+              <Power className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-black text-white">Carlos Curinao</p>
-              <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Canal Directo Coach
-              </p>
+              <h4 className="text-sm font-black text-white">Estado del Chat General: {chatActivo ? 'ONLINE (Abierto)' : 'OFFLINE (Cerrado)'}</h4>
+              <p className="text-xs text-slate-400">Activa el switch para permitir que los atletas te escriban consultas.</p>
             </div>
           </div>
-        )}
-      </div>
-
-      <div className="md:col-span-2 flex flex-col justify-between h-[460px] md:h-[520px]">
-        <div className="px-5 py-3.5 border-b border-white/10 bg-slate-950/40 flex items-center gap-3">
-          <span className="text-xl">{peerActivoObj?.avatar || '💬'}</span>
-          <div>
-            <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
-            <p className="text-[11px] text-slate-400">Mensajería instantánea en CC Athletics</p>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#04070f]/60">
-          {!activePeerId ? (
-            <div className="h-full flex items-center justify-center text-xs text-slate-500">
-              Selecciona una conversación para comenzar
-            </div>
-          ) : mensajes.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2">
-              <MessageCircle className="w-9 h-9 text-slate-700" />
-              <p className="text-xs font-bold text-slate-400">No hay mensajes aún en este chat</p>
-              <p className="text-[11px] text-slate-500">Escribe abajo para coordinar horarios o dudas técnicas.</p>
-            </div>
-          ) : (
-            mensajes.map((m) => {
-              const esMio = m.remitente_id === session.user.id;
-              return (
-                <div key={m.id} className={`flex flex-col ${esMio ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-md ${
-                      esMio
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-semibold rounded-br-sm'
-                        : 'bg-slate-800/95 text-slate-100 border border-white/10 rounded-bl-sm'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap">{m.contenido}</p>
-                  </div>
-                  <span className="text-[9px] text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
-                </div>
-              );
-            })
-          )}
-          <div ref={chatEndRef} />
-        </div>
-
-        <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-slate-950/70 flex gap-2">
-          <input
-            type="text"
-            disabled={!activePeerId}
-            value={nuevoTexto}
-            onChange={(e) => setNuevoTexto(e.target.value)}
-            placeholder={activePeerId ? 'Escribe tu mensaje...' : 'Selecciona un destinatario...'}
-            className="flex-1 bg-slate-900 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-          />
           <button
-            type="submit"
-            disabled={!activePeerId || !nuevoTexto.trim() || enviando}
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95"
+            type="button"
+            onClick={toggleSwitchChat}
+            className={`px-5 py-2.5 rounded-2xl font-black text-xs transition-all shadow-lg active:scale-95 ${
+              chatActivo
+                ? 'bg-rose-500 hover:bg-rose-400 text-white shadow-rose-500/20'
+                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20'
+            }`}
           >
-            <Send className="w-4 h-4" />
-            <span className="hidden sm:inline">Enviar</span>
+            {chatActivo ? '🔴 Apagar Chat' : '🟢 Abrir Chat'}
           </button>
-        </form>
-      </div>
+        </div>
+      )}
+
+      {/* Bloqueo si el chat está cerrado para el alumno */}
+      {!chatActivo && !isCoach ? (
+        <div className="bg-slate-900/75 border border-white/10 rounded-3xl p-12 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/30 rounded-3xl flex items-center justify-center text-amber-400 mx-auto">
+            <AlertTriangle className="w-8 h-8 animate-pulse" />
+          </div>
+          <h3 className="text-xl font-black text-white">El Chat se encuentra Offline</h3>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
+            Carlos mantiene el canal de consultas cerrado temporalmente. Se habilitará cuando inicie el próximo ciclo de atención.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[500px]">
+          <div className="border-b md:border-b-0 md:border-r border-white/10 bg-slate-950/60 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <MessageCircle className="w-4 h-4" /> Chat Directo
+              </h3>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${chatActivo ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
+                {chatActivo ? 'Online' : 'Offline'}
+              </span>
+            </div>
+
+            {isCoach ? (
+              alumnos.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4">Aún no hay alumnos registrados.</p>
+              ) : (
+                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-96 pb-1">
+                  {alumnos.map((al) => {
+                    const selected = al.id === selectedPeerId;
+                    return (
+                      <button
+                        key={al.id}
+                        type="button"
+                        onClick={() => setSelectedPeerId(al.id)}
+                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl text-left transition-all shrink-0 md:shrink border ${
+                          selected ? 'bg-emerald-500/15 border-emerald-400/50 text-white' : 'bg-slate-900/80 border-white/5 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center text-lg shrink-0">
+                          {al.avatar || '💪'}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold truncate">{al.nombre}</p>
+                          <p className="text-[10px] text-slate-500 truncate">{al.telefono || 'Atleta CC Athletics'}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">
+                  🏋️‍♂️
+                </div>
+                <div>
+                  <p className="text-sm font-black text-white">Carlos Curinao</p>
+                  <p className="text-[11px] text-emerald-400 flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Canal Directo Coach
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="md:col-span-2 flex flex-col justify-between h-[460px] md:h-[520px]">
+            <div className="px-5 py-3.5 border-b border-white/10 bg-slate-950/40 flex items-center gap-3">
+              <span className="text-xl">{peerActivoObj?.avatar || '💬'}</span>
+              <div>
+                <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
+                <p className="text-[11px] text-slate-400">Mensajería instantánea en CC Athletics</p>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#04070f]/60">
+              {!activePeerId ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-500">Selecciona una conversación</div>
+              ) : mensajes.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2">
+                  <MessageCircle className="w-9 h-9 text-slate-700" />
+                  <p className="text-xs font-bold text-slate-400">No hay mensajes aún</p>
+                </div>
+              ) : (
+                mensajes.map((m) => {
+                  const esMio = m.remitente_id === session.user.id;
+                  return (
+                    <div key={m.id} className={`flex flex-col ${esMio ? 'items-end' : 'items-start'}`}>
+                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-md ${esMio ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-semibold rounded-br-sm' : 'bg-slate-800/95 text-slate-100 border border-white/10 rounded-bl-sm'}`}>
+                        <p className="whitespace-pre-wrap">{m.contenido}</p>
+                      </div>
+                      <span className="text-[9px] text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-slate-950/70 flex gap-2">
+              <input
+                type="text"
+                disabled={!activePeerId}
+                value={nuevoTexto}
+                onChange={(e) => setNuevoTexto(e.target.value)}
+                placeholder="Escribe tu mensaje..."
+                className="flex-1 bg-slate-900 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                disabled={!activePeerId || !nuevoTexto.trim() || enviando}
+                className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95"
+              >
+                <Send className="w-4 h-4" />
+                <span className="hidden sm:inline">Enviar</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -336,27 +399,21 @@ function HelpModal({ isOpen, onClose, rol }) {
       <div className="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400">
-              <HelpCircle className="w-5 h-5" />
-            </div>
+            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400"><HelpCircle className="w-5 h-5" /></div>
             <div>
               <h3 className="text-lg font-black text-white">Guía de Uso • CC Athletics</h3>
               <p className="text-xs text-slate-400">Todo lo que necesitas saber de la plataforma</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5">
-            <X className="w-4 h-4" />
-          </button>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">💬 Chat en Tiempo Real</h4>
-            <p>Usa la pestaña <b>Chat</b> para conversar en vivo al instante con tu coach o atletas sin salir de la plataforma.</p>
+            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Control de Chat (Switch)</h4>
+            <p>Carlos puede abrir o cerrar el chat general desde su panel para evitar saturación de mensajes fuera de horario.</p>
           </div>
         </div>
-        <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">
-          ¡Entendido!
-        </button>
+        <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">¡Entendido!</button>
       </div>
     </div>
   );
@@ -395,47 +452,26 @@ function PlateCalculator() {
     <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl p-5 space-y-4 shadow-xl">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
-            <Calculator className="w-3.5 h-3.5" /> Utilidad de Gimnasio
-          </span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400 flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> Utilidad de Gimnasio</span>
           <h4 className="text-base font-black text-white mt-0.5">Calculadora de Discos</h4>
         </div>
-        <select
-          value={pesoBarra}
-          onChange={(e) => setPesoBarra(Number(e.target.value))}
-          className="bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
-        >
-          <option value={20}>Barra 20 kg</option>
-          <option value={15}>Barra 15 kg</option>
-          <option value={10}>Barra 10 kg</option>
-          <option value={0}>Sin barra</option>
+        <select value={pesoBarra} onChange={(e) => setPesoBarra(Number(e.target.value))} className="bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer">
+          <option value={20}>Barra 20 kg</option><option value={15}>Barra 15 kg</option><option value={10}>Barra 10 kg</option><option value={0}>Sin barra</option>
         </select>
       </div>
-
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Peso Total (kg)</label>
-          <input
-            type="number"
-            step="2.5"
-            min="0"
-            value={pesoObjetivo}
-            onChange={(e) => setPesoObjetivo(e.target.value)}
-            className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-2.5 text-lg font-black text-emerald-400 focus:outline-none focus:border-emerald-500"
-          />
+          <input type="number" step="2.5" min="0" value={pesoObjetivo} onChange={(e) => setPesoObjetivo(e.target.value)} className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-2.5 text-lg font-black text-emerald-400 focus:outline-none focus:border-emerald-500" />
         </div>
       </div>
-
       <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-3.5">
         <p className="text-[11px] font-bold uppercase text-slate-400 mb-2.5">Cargar por cada lado:</p>
-        {discosPorLado.length === 0 ? (
-          <p className="text-xs text-slate-500">Solo barra vacía o peso menor al mínimo.</p>
-        ) : (
+        {discosPorLado.length === 0 ? <p className="text-xs text-slate-500">Solo barra vacía o peso menor.</p> : (
           <div className="flex flex-wrap gap-2">
             {discosPorLado.map((d) => (
               <div key={d.peso} className={`px-3 py-1.5 rounded-xl border text-xs font-black flex items-center gap-1.5 shadow-sm ${colorDisco(d.peso)}`}>
-                <span>{d.cantidad}x</span>
-                <span>{d.peso} kg</span>
+                <span>{d.cantidad}x</span><span>{d.peso} kg</span>
               </div>
             ))}
           </div>
@@ -455,19 +491,12 @@ function ProgressChart({ records }) {
     }
   }, [ejerciciosUnicos, selectedEx]);
 
-  const datosFiltrados = useMemo(() => {
-    return records.filter((r) => r.ejercicio === selectedEx).slice().reverse();
-  }, [records, selectedEx]);
-
+  const datosFiltrados = useMemo(() => records.filter((r) => r.ejercicio === selectedEx).slice().reverse(), [records, selectedEx]);
   if (records.length === 0) return null;
 
   const maxPeso = Math.max(...datosFiltrados.map((d) => Number(d.peso_kg) || 0), 1);
   const minPeso = Math.min(...datosFiltrados.map((d) => Number(d.peso_kg) || 0));
-
-  const width = 520;
-  const height = 160;
-  const padX = 28;
-  const padY = 26;
+  const width = 520, height = 160, padX = 28, padY = 26;
 
   const points = datosFiltrados.map((item, idx) => {
     const x = datosFiltrados.length === 1 ? width / 2 : padX + (idx / (datosFiltrados.length - 1)) * (width - padX * 2);
@@ -484,50 +513,31 @@ function ProgressChart({ records }) {
     <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-950/20 border border-white/10 rounded-3xl p-5 space-y-4 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5" /> Curva de Fuerza
-          </span>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5"><Activity className="w-3.5 h-3.5" /> Curva de Fuerza</span>
           <h4 className="text-base font-black text-white mt-0.5">Evolución de Cargas</h4>
         </div>
         <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-2xl">
-          <Trophy className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-bold text-amber-300">PR: {maxPeso} kg</span>
+          <Trophy className="w-4 h-4 text-amber-400" /><span className="text-xs font-bold text-amber-300">PR: {maxPeso} kg</span>
         </div>
       </div>
-
-      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
         {ejerciciosUnicos.map((ex) => (
-          <button
-            key={ex}
-            type="button"
-            onClick={() => setSelectedEx(ex)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              selectedEx === ex ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : 'bg-slate-950/80 text-slate-400 hover:text-white border border-white/5'
-            }`}
-          >
-            {ex}
-          </button>
+          <button key={ex} type="button" onClick={() => setSelectedEx(ex)} className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${selectedEx === ex ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{ex}</button>
         ))}
       </div>
-
       <div className="bg-slate-950/70 border border-white/5 rounded-2xl p-3 overflow-hidden">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
           <defs>
             <linearGradient id="emeraldGlow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
             </linearGradient>
           </defs>
-          <line x1={padX} y1={padY} x2={width - padX} y2={padY} stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
-          <line x1={padX} y1={height / 2} x2={width - padX} y2={height / 2} stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
-          <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
           {areaPoints && <polygon points={areaPoints} fill="url(#emeraldGlow)" />}
           {points.length > 1 && <polyline fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints} />}
           {points.map((p, i) => (
             <g key={i}>
               <circle cx={p.x} cy={p.y} r="6" fill="#020617" stroke="#10b981" strokeWidth="3" />
               <text x={p.x} y={p.y - 12} textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold">{p.peso}kg</text>
-              <text x={p.x} y={height - 2} textAnchor="middle" fill="#64748b" fontSize="9">{p.fecha?.slice(5)}</text>
             </g>
           ))}
         </svg>
