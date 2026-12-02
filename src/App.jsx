@@ -46,14 +46,15 @@ import {
   MessageCircle,
   Power,
   Monitor,
-  UserCheck
+  UserCheck,
+  Info
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v1.2.0 PRO';
+const APP_VERSION = 'v1.3.0 PRO';
 
 // HELPER DE CORREO DE ALTA GAMA CON AVISO INFORMATIVO
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
@@ -466,7 +467,7 @@ function HelpModal({ isOpen, onClose, rol }) {
         <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
             <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🟢 Gestión de Alumnos y Cargas Masivas</h4>
-            <p>Puedes ver los perfiles y progreso de tus atletas, además de importar planillas de entrenamiento vía Excel.</p>
+            <p>Puedes ver los perfiles y antecedentes detallados de tus atletas, además de importar planillas de entrenamiento vía Excel.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">¡Entendido!</button>
@@ -1086,18 +1087,30 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
   const [telefono, setTelefono] = useState(profile?.telefono || '');
   const [emailInput, setEmailInput] = useState(profile?.email || session.user.email || '');
+  const [bio, setBio] = useState(profile?.bio || '');
+  const [objetivo, setObjetivo] = useState(profile?.objetivo || '');
+  const [lesiones, setLesiones] = useState(profile?.lesiones || '');
+  const [edad, setEdad] = useState(profile?.edad || '');
   const [avatar, setAvatar] = useState(profile?.avatar || '💪');
-  const [notifClases, setNotifClases] = useState(profile?.notif_clases ?? true);
-  const [notifRutinas, setNotifRutinas] = useState(profile?.notif_rutinas ?? true);
   const [nuevaClave, setNuevaClave] = useState('');
 
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '🦁'];
 
   const guardarPerfil = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('profiles').update({ nombre, telefono, email: emailInput, avatar, notif_clases: notifClases, notif_rutinas: notifRutinas }).eq('id', session.user.id);
+    const { error } = await supabase.from('profiles').update({ 
+      nombre, 
+      telefono, 
+      email: emailInput, 
+      bio: bio.trim() || null,
+      objetivo: objetivo.trim() || null,
+      lesiones: lesiones.trim() || null,
+      edad: edad ? parseInt(edad, 10) : null,
+      avatar 
+    }).eq('id', session.user.id);
+
     if (error) alert(error.message);
-    else { notify('¡Perfil actualizado!'); onUpdate(); }
+    else { notify('¡Perfil y biografía actualizados!'); onUpdate(); }
   };
 
   const cambiarPassword = async (e) => {
@@ -1124,7 +1137,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       </div>
 
       <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-5">
-        <h3 className="font-bold text-base flex items-center gap-2"><User className="w-5 h-5 text-emerald-400" /> Datos Personales</h3>
+        <h3 className="font-bold text-base flex items-center gap-2"><User className="w-5 h-5 text-emerald-400" /> Datos Personales y Biografía</h3>
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
             {avataresDisponibles.map((em) => (
@@ -1133,12 +1146,42 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
               </button>
             ))}
           </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-            <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="WhatsApp" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-            <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} placeholder="Correo electrónico" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white sm:col-span-2" />
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nombre Completo</label>
+              <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Edad</label>
+              <input type="number" min="10" max="100" value={edad} onChange={(e) => setEdad(e.target.value)} placeholder="Ej. 32" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">WhatsApp</label>
+              <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="+56 9..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Correo Electrónico</label>
+              <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} placeholder="correo@..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+            </div>
           </div>
-          <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">Guardar Cambios</button>
+
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Objetivo Principal de Entrenamiento</label>
+            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima, Recomposición corporal" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Lesiones, Dolencias o Restricciones (Opcional)</label>
+            <input type="text" value={lesiones} onChange={(e) => setLesiones(e.target.value)} placeholder="Ej. Molestia leve en rodilla derecha, hernia lumbar cuidada" className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Biografía / Antecedentes Deportivos</label>
+            <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos un poco sobre tu experiencia previa, disponibilidad o estilo de vida..." className="w-full bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+          </div>
+
+          <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all">Guardar Perfil</button>
         </form>
       </div>
 
@@ -1154,10 +1197,11 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// VISTA DE GESTIÓN DE ALUMNOS (Para el Coach)
+// VISTA DE GESTIÓN DE ALUMNOS (Fichas detalladas para el Coach)
 // ----------------------------------------------------
 function CoachAlumnosView({ alumnos = [], onBack }) {
   const [busqueda, setBusqueda] = useState('');
+  const [alumnoSeleccionadoDetalle, setAlumnoSeleccionadoDetalle] = useState(null);
 
   const alumnosFiltrados = alumnos.filter(a => 
     a.nombre?.toLowerCase().includes(busqueda.toLowerCase()) || 
@@ -1176,39 +1220,91 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar alumno..."
+            placeholder="Buscar atleta..."
             className="w-full bg-slate-950 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
           />
         </div>
       </div>
 
-      <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
-        <h3 className="text-lg font-black text-white flex items-center gap-2">
-          <Users className="w-5 h-5 text-emerald-400" /> Directorio de Atletas ({alumnos.length})
-        </h3>
-
-        {alumnosFiltrados.length === 0 ? (
-          <div className="text-center py-14 bg-slate-950/50 rounded-2xl border border-white/5">
-            <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
-            <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron atletas</p>
-          </div>
-        ) : (
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            {alumnosFiltrados.map((al) => (
-              <div key={al.id} className="bg-slate-950/85 border border-white/10 rounded-2xl p-4 flex items-center gap-4">
-                <div className="w-12 h-12 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0">
-                  {al.avatar || '💪'}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-black text-white text-sm truncate">{al.nombre}</p>
-                  <p className="text-xs text-emerald-400 truncate">{al.email || 'Sin correo registrado'}</p>
-                  <p className="text-[11px] text-slate-400 truncate mt-0.5">📱 {al.telefono || 'Sin WhatsApp'}</p>
-                </div>
+      {alumnoSeleccionadoDetalle ? (
+        <div className="bg-slate-900/80 border border-emerald-500/35 rounded-3xl p-6 space-y-6 shadow-2xl">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center gap-4">
+              <span className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-3xl">
+                {alumnoSeleccionadoDetalle.avatar || '💪'}
+              </span>
+              <div>
+                <h2 className="text-xl font-black text-white">{alumnoSeleccionadoDetalle.nombre}</h2>
+                <p className="text-xs text-emerald-400 font-medium">{alumnoSeleccionadoDetalle.email}</p>
               </div>
-            ))}
+            </div>
+            <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-3 py-1.5 bg-slate-800 text-slate-300 font-bold rounded-xl text-xs">Cerrar Ficha</button>
           </div>
-        )}
-      </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold text-slate-400">Edad</p>
+              <p className="text-lg font-black text-white mt-1">{alumnoSeleccionadoDetalle.edad ? `${alumnoSeleccionadoDetalle.edad} años` : 'No especificada'}</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold text-slate-400">WhatsApp</p>
+              <p className="text-lg font-black text-cyan-400 mt-1">{alumnoSeleccionadoDetalle.telefono || 'Sin registro'}</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4">
+              <p className="text-[10px] uppercase font-bold text-slate-400">Objetivo Principal</p>
+              <p className="text-sm font-black text-amber-300 mt-1">{alumnoSeleccionadoDetalle.objetivo || 'Sin definir'}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4" /> Lesiones o Restricciones
+              </h4>
+              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.lesiones || 'Ninguna lesión reportada por el atleta.'}</p>
+            </div>
+            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <Info className="w-4 h-4" /> Biografía / Antecedentes
+              </h4>
+              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.bio || 'El atleta aún no ha redactado su biografía.'}</p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+          <h3 className="text-lg font-black text-white flex items-center gap-2">
+            <Users className="w-5 h-5 text-emerald-400" /> Directorio de Atletas ({alumnos.length})
+          </h3>
+
+          {alumnosFiltrados.length === 0 ? (
+            <div className="text-center py-14 bg-slate-950/50 rounded-2xl border border-white/5">
+              <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
+              <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron atletas</p>
+            </div>
+          ) : (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {alumnosFiltrados.map((al) => (
+                <div 
+                  key={al.id} 
+                  onClick={() => setAlumnoSeleccionadoDetalle(al)}
+                  className="bg-slate-950/85 border border-white/10 hover:border-emerald-500/50 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
+                >
+                  <div className="w-12 h-12 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
+                    {al.avatar || '💪'}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-black text-white text-sm truncate group-hover:text-emerald-400 transition-colors">{al.nombre}</p>
+                    <p className="text-xs text-emerald-400 truncate">{al.email || 'Sin correo'}</p>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">🎯 {al.objetivo || 'Sin objetivo definido'}</p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 transition-colors" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
