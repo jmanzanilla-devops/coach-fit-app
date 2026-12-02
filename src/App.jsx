@@ -51,7 +51,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-// HELPER DINÁMICO: Envía el correo directamente al destinatario especificado (to)
+// HELPER DINÁMICO DE CORREO
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml }) {
   if (!to) return;
 
@@ -1267,8 +1267,35 @@ function CoachDashboard({ session, profile, notify }) {
 
   const cancelarReservaCoach = async (id) => {
     if (!confirm('¿Liberar este horario?')) return;
-    await supabase.from('reservas').delete().eq('id', id);
-    notify('Reserva cancelada');
+    
+    // Obtener detalles de la reserva antes de borrarla para notificar al alumno
+    const reservaObj = reservas.find((r) => r.id === id);
+    const correoAlumno = reservaObj?.profiles?.email;
+    const fechaClase = reservaObj?.disponibilidad?.fecha;
+    const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
+
+    const { error } = await supabase.from('reservas').delete().eq('id', id);
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    // Notificar al alumno que el coach canceló su clase
+    if (correoAlumno) {
+      await enviarNotificacionCorreo({
+        to: correoAlumno,
+        subject: '⚠️ Clase Cancelada por el Coach • CC Athletics',
+        titulo: 'Tu reserva ha sido cancelada',
+        cuerpoHtml: `
+          <p>El coach Carlos Curinao ha cancelado la sesión agendada:</p>
+          <p>📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+          🕒 <b>Horario:</b> ${horaClase || ''}</p>
+          <p>Te invitamos a ingresar a la plataforma para reagendar un nuevo horario.</p>
+        `
+      });
+    }
+
+    notify('Reserva cancelada y alumno notificado por correo');
     fetchCoachData();
   };
 
@@ -1750,9 +1777,9 @@ function StudentDashboard({ session, profile, notify }) {
       return;
     }
 
-    // Usará el correo registrado en el perfil del alumno o su sesión
     const correoDestino = profile?.email || session.user.email;
 
+    // Enviar confirmación al alumno
     await enviarNotificacionCorreo({
       to: correoDestino,
       subject: '🔥 Cupo Confirmado • CC Athletics',
@@ -1765,15 +1792,67 @@ function StudentDashboard({ session, profile, notify }) {
       `
     });
 
+    // Enviar copia de aviso al Coach (Carlos)
+    await enviarNotificacionCorreo({
+      to: 'jnexan20@gmail.com', // O el correo del coach si está registrado en otra variable
+      subject: `📌 Nueva Reserva • ${profile?.nombre || 'Atleta'}`,
+      titulo: `El atleta ${profile?.nombre || 'Atleta'} ha reservado un cupo`,
+      cuerpoHtml: `
+        <p>Detalles de la nueva reserva:</p>
+        <p>👤 <b>Atleta:</b> ${profile?.nombre || 'Atleta'}<br/>
+        📅 <b>Fecha:</b> ${bloque?.fecha || ''}<br/>
+        🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
+        📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
+      `
+    });
+
     notify('🔥 ¡Clase agendada y comprobante enviado a tu correo!');
     fetchStudentData();
   };
 
   const cancelarMiReserva = async (id) => {
     if (!confirm('¿Cancelar asistencia?')) return;
+
+    // Obtener detalles de la reserva antes de borrarla
+    const reservaObj = misReservas.find((r) => r.id === id);
+    const fechaClase = reservaObj?.disponibilidad?.fecha;
+    const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
+    const correoAlumno = profile?.email || session.user.email;
+    const nombreAlumno = profile?.nombre || 'Atleta';
+
     const { error } = await supabase.from('reservas').delete().eq('id', id);
-    if (error) alert(error.message);
-    else { notify('Reserva cancelada'); fetchStudentData(); }
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    // 1. Notificar al alumno
+    await enviarNotificacionCorreo({
+      to: correoAlumno,
+      subject: '❌ Reserva Cancelada • CC Athletics',
+      titulo: 'Has cancelado tu asistencia a la clase',
+      cuerpoHtml: `
+        <p>Tu reserva para la siguiente sesión ha sido cancelada:</p>
+        <p>📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+        🕒 <b>Horario:</b> ${horaClase || ''}</p>
+      `
+    });
+
+    // 2. Notificar al Coach (Carlos)
+    await enviarNotificacionCorreo({
+      to: 'jnexan20@gmail.com',
+      subject: `⚠️ Cancelación de Reserva • ${nombreAlumno}`,
+      titulo: `El atleta ${nombreAlumno} ha cancelado su clase`,
+      cuerpoHtml: `
+        <p>Detalles de la clase liberada:</p>
+        <p>👤 <b>Atleta:</b> ${nombreAlumno}<br/>
+        📅 <b>Fecha:</b> ${fechaClase || ''}<br/>
+        🕒 <b>Horario:</b> ${horaClase || ''}</p>
+      `
+    });
+
+    notify('Reserva cancelada y correos de aviso enviados');
+    fetchStudentData();
   };
 
   const guardarFeedbackAlumno = async (cargaId) => {
