@@ -28,8 +28,7 @@ import {
   Inbox,
   Clock,
   TrendingUp,
-  Sparkles,
-  AlertTriangle
+  Sparkles
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -361,29 +360,29 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
-      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
+      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setCurrentView('app')}>
-          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-xl sm:text-2xl shadow-inner shrink-0">
             {profile?.avatar || '💪'}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-base tracking-tight text-white">CoachFit</h1>
-              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <h1 className="font-bold text-sm sm:text-base tracking-tight text-white truncate">CoachFit</h1>
+              <span className="text-[9px] sm:text-[10px] font-extrabold uppercase px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                 {profile?.rol || 'USER'}
               </span>
             </div>
-            <p className="text-xs font-medium text-slate-400 mt-0.5 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              {profile?.nombre || session.user.email}
+            <p className="text-xs font-medium text-slate-400 mt-0.5 flex items-center gap-1.5 truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+              <span className="truncate">{profile?.nombre || session.user.email}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all border ${currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:bg-slate-800'}`}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all border ${currentView === 'perfil' ? 'bg-emerald-500 text-slate-950 border-emerald-500 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:bg-slate-800'}`}
           >
             <Settings className="w-4 h-4 text-emerald-400" />
             <span className="hidden sm:inline">Mi Perfil</span>
@@ -399,7 +398,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6">
+      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6">
         {currentView === 'perfil' ? (
           <UserProfileSettings session={session} profile={profile} onUpdate={() => fetchProfile(session.user.id)} onBack={() => setCurrentView('app')} />
         ) : (
@@ -463,18 +462,18 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
         </div>
       )}
 
-      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex items-center gap-5 shadow-xl">
-        <div className="w-16 h-16 bg-slate-950 border border-emerald-500/40 rounded-2xl flex items-center justify-center text-4xl shadow-inner shrink-0">
+      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-5 sm:p-6 flex items-center gap-4 sm:gap-5 shadow-xl">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 bg-slate-950 border border-emerald-500/40 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl shadow-inner shrink-0">
           {avatar}
         </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold text-white">{nombre || 'Usuario CoachFit'}</h2>
-            <span className="text-[10px] font-black uppercase px-2.5 py-0.5 bg-emerald-500 text-slate-950 rounded-full">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-lg sm:text-xl font-bold text-white truncate">{nombre || 'Usuario CoachFit'}</h2>
+            <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-emerald-500 text-slate-950 rounded-full shrink-0">
               {profile?.rol}
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">{session.user.email}</p>
+          <p className="text-xs text-slate-400 mt-1 truncate">{session.user.email}</p>
         </div>
       </div>
 
@@ -487,7 +486,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
         </button>
       </div>
 
-      <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+      <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
         <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
           <div className="p-2.5 bg-emerald-500/10 rounded-xl text-emerald-400">
             <User className="w-5 h-5" />
@@ -507,7 +506,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
                   type="button"
                   key={em}
                   onClick={() => setAvatar(em)}
-                  className={`w-11 h-11 rounded-xl text-xl flex items-center justify-center border transition-all ${avatar === em ? 'bg-emerald-500/20 border-emerald-500 scale-105 shadow-md shadow-emerald-500/10' : 'bg-slate-950 border-slate-800 hover:bg-slate-800'}`}
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl text-lg sm:text-xl flex items-center justify-center border transition-all ${avatar === em ? 'bg-emerald-500/20 border-emerald-500 scale-105 shadow-md shadow-emerald-500/10' : 'bg-slate-950 border-slate-800 hover:bg-slate-800'}`}
                 >
                   {em}
                 </button>
@@ -551,7 +550,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
 }
 
 // ----------------------------------------------------
-// VISTA DEL COACH (ADMIN) CON ALERTAS DE CANCELACIONES
+// VISTA DEL COACH (ADMIN) OPTIMIZADA PARA MÓVIL
 // ----------------------------------------------------
 function CoachDashboard() {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -695,20 +694,12 @@ function CoachDashboard() {
     else { alert(`¡Publicados ${nuevosBloques.length} horarios!`); fetchCoachData(); }
   };
 
-  // Cancelar bloque o reserva con notificación integrada
   const cancelarBloqueCoach = async (disponibilidadId) => {
-    if (!confirm('⚠️ ¿Estás seguro de cancelar este bloque? Si hay un alumno inscrito, su reserva se eliminará y el bloque desaparecerá de la agenda.')) return;
-    
-    // Borramos primero la reserva asociada si existe
+    if (!confirm('⚠️ ¿Cancelar este bloque? Si hay un alumno inscrito, su reserva se eliminará y el bloque desaparecerá.')) return;
     await supabase.from('reservas').delete().eq('disponibilidad_id', disponibilidadId);
-    
-    // Borramos el bloque de disponibilidad
     const { error } = await supabase.from('disponibilidad').delete().eq('id', disponibilidadId);
     if (error) alert(error.message);
-    else {
-      alert('Bloque cancelado y retirado de la agenda.');
-      fetchCoachData();
-    }
+    else { alert('Bloque cancelado y retirado.'); fetchCoachData(); }
   };
 
   const cancelarReservaCoach = async (reservaId) => {
@@ -765,16 +756,17 @@ function CoachDashboard() {
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-800 pb-4 overflow-x-auto">
-        <button onClick={() => setActiveTab('agenda')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'agenda' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📅 Agenda</button>
-        <button onClick={() => setActiveTab('horarios')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'horarios' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>➕ Horarios</button>
-        <button onClick={() => setActiveTab('cargas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'cargas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🏋️‍♂️ Cargas</button>
-        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Guías Técnicas</button>
-        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📢 Notas</button>
+      {/* Menú de pestañas optimizado con scroll horizontal fluido en móviles */}
+      <div className="flex gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+        <button onClick={() => setActiveTab('agenda')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'agenda' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📅 Agenda</button>
+        <button onClick={() => setActiveTab('horarios')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'horarios' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>➕ Horarios</button>
+        <button onClick={() => setActiveTab('cargas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'cargas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🏋️‍♂️ Cargas</button>
+        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Guías Técnicas</button>
+        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📢 Notas</button>
       </div>
 
       {activeTab === 'agenda' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h2 className="text-lg font-bold mb-4">Clases Agendadas por Alumnos</h2>
           {reservas.length === 0 ? (
             <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
@@ -785,17 +777,17 @@ function CoachDashboard() {
           ) : (
             <div className="space-y-3">
               {reservas.map((r) => (
-                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{r.profiles?.avatar || '👤'}</span>
-                    <div>
-                      <p className="font-semibold text-emerald-400">{r.profiles?.nombre}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)}</p>
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-2xl shrink-0">{r.profiles?.avatar || '👤'}</span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-emerald-400 truncate">{r.profiles?.nombre}</p>
+                      <p className="text-xs text-slate-400 mt-0.5 truncate">📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
                     <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">Confirmada</span>
-                    <button onClick={() => cancelarReservaCoach(r.id)} className="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors" title="Cancelar reserva del alumno">
+                    <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
                       Cancelar
                     </button>
                   </div>
@@ -808,30 +800,69 @@ function CoachDashboard() {
 
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-5">
+          {/* Panel de Creación de Horarios Optimizado para Celular */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit space-y-5">
             <h2 className="text-lg font-bold">Publicar Disponibilidad</h2>
             <form onSubmit={generarBloquesRecurrentes} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde</label><input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white" /></div>
-                <div><label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta</label><input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white" /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde</label>
+                  <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta</label>
+                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                </div>
               </div>
+
               <div>
-                <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Días</label>
-                <div className="flex gap-1.5">
+                <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Días de la Semana</label>
+                <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}>{d.label}</button>
+                    <button
+                      key={d.num}
+                      type="button"
+                      onClick={() => toggleDiaRecurrente(d.num)}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all text-center ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-sm' : 'bg-slate-950 border-slate-800 text-slate-500'}`}
+                    >
+                      {d.label}
+                    </button>
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div><label className="block text-[11px] uppercase text-slate-400 mb-1">Inicio</label><input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2 text-sm text-white" /></div>
-                <div><label className="block text-[11px] uppercase text-slate-400 mb-1">Fin</label><input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2 text-sm text-white" /></div>
-                <div><label className="block text-[11px] uppercase text-slate-400 mb-1">Bloque</label><select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2 text-sm text-white"><option value={60}>60m</option><option value={45}>45m</option></select></div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Inicio</label>
+                  <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Fin</label>
+                  <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Bloque</label>
+                  <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    <option value={60}>60 min</option>
+                    <option value={45}>45 min</option>
+                    <option value={90}>90 min</option>
+                  </select>
+                </div>
               </div>
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2"><Zap className="w-4 h-4" /> Generar Semana</button>
+
+              <div>
+                <label className="block text-[11px] uppercase text-slate-400 mb-1">Ubicación</label>
+                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              </div>
+
+              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+                <Zap className="w-4 h-4" /> Generar Semana
+              </button>
             </form>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+
+          {/* Lista de bloques publicados */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
             <h2 className="text-lg font-bold mb-4">Bloques Publicados ({disponibilidad.length})</h2>
             {disponibilidad.length === 0 ? (
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
@@ -840,14 +871,14 @@ function CoachDashboard() {
                 <p className="text-xs text-slate-500 mt-1">Usa el generador para crear tus turnos de entrenamiento.</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
                 {disponibilidad.map((d) => (
-                  <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
-                    <div>
-                      <p className="text-sm font-bold text-white">{d.fecha} • {d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                      <p className="text-[11px] text-slate-400">📍 {d.ubicacion}</p>
+                  <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-white truncate">{d.fecha} • {d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                      <p className="text-[11px] text-slate-400 truncate">📍 {d.ubicacion}</p>
                     </div>
-                    <button onClick={() => cancelarBloqueCoach(d.id)} className="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors" title="Cancelar este bloque completo">
+                    <button onClick={() => cancelarBloqueCoach(d.id)} className="w-full sm:w-auto px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors shrink-0 text-center">
                       Cancelar Bloque
                     </button>
                   </div>
@@ -860,23 +891,23 @@ function CoachDashboard() {
 
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit">
             <h2 className="text-lg font-bold mb-4">Registrar Carga / PR</h2>
             <form onSubmit={registrarCarga} className="space-y-4">
-              <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white">
+              <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
                 <option value="">-- Elige alumno --</option>
                 {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
               </select>
-              <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
               <div className="grid grid-cols-3 gap-2">
-                <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
-                <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
-                <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
+                <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
               </div>
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Guardar</button>
+              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Guardar</button>
             </form>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
             <h2 className="text-lg font-bold mb-4">Historial del Alumno</h2>
             {historialAlumno.length === 0 ? (
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
@@ -884,7 +915,7 @@ function CoachDashboard() {
                 <p className="text-sm font-semibold text-slate-300">Sin marcas registradas</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+              <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
                 {historialAlumno.map((h) => (
                   <div key={h.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between">
                     <p className="text-sm font-bold text-emerald-400">{h.ejercicio} - {h.peso_kg}kg</p>
@@ -898,20 +929,20 @@ function CoachDashboard() {
 
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit space-y-4">
             <h2 className="text-lg font-bold flex items-center gap-2"><Plus className="w-5 h-5 text-emerald-400" /> Crear Guía</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-4">
-              <input type="text" required placeholder="Nombre (Ej. Sentadilla Hack)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-              <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white">
+              <input type="text" required placeholder="Nombre (Ej. Sentadilla Hack)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
                 <option value="Piernas">Piernas</option><option value="Espalda">Espalda</option><option value="Pecho">Pecho</option><option value="Hombros">Hombros</option><option value="Brazos">Brazos</option><option value="Core">Core</option>
               </select>
-              <textarea rows="3" required placeholder="Instrucciones técnicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link video YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Publicar Guía</button>
+              <textarea rows="3" required placeholder="Instrucciones técnicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              <input type="url" placeholder="Link video YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Publicar Guía</button>
             </form>
           </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
             <h2 className="text-lg font-bold mb-4">Catálogo de Guías ({ejercicios.length})</h2>
             {ejercicios.length === 0 ? (
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
@@ -919,7 +950,7 @@ function CoachDashboard() {
                 <p className="text-sm font-semibold text-slate-300">Catálogo vacío</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[500px] overflow-y-auto">
+              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                 {ejercicios.map((ex) => (
                   <div key={ex.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
                     <div className="flex justify-between items-center">
@@ -937,12 +968,12 @@ function CoachDashboard() {
       )}
 
       {activeTab === 'notas' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h2 className="text-lg font-bold mb-4">Enviar Comunicado</h2>
           <form onSubmit={publicarComunicado} className="space-y-4">
-            <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-            <textarea rows="3" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
-            <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl">Publicar</button>
+            <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <textarea rows="3" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Publicar</button>
           </form>
         </div>
       )}
@@ -951,7 +982,7 @@ function CoachDashboard() {
 }
 
 // ----------------------------------------------------
-// VISTA DEL ALUMNO CON SISTEMA DE RECORDATORIOS Y CANCELACIÓN
+// VISTA DEL ALUMNO OPTIMIZADA PARA MÓVIL
 // ----------------------------------------------------
 function StudentDashboard({ session, profile }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -994,22 +1025,18 @@ function StudentDashboard({ session, profile }) {
     if (!confirm('⚠️ ¿Deseas cancelar tu asistencia a esta clase? El cupo quedará libre para otro atleta.')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) alert(error.message);
-    else {
-      alert('Reserva cancelada correctamente.');
-      fetchStudentData();
-    }
+    else { alert('Reserva cancelada correctamente.'); fetchStudentData(); }
   };
 
-  // Alerta recordatorio: Próxima clase agendada
   const proximaClase = misReservas.length > 0 ? misReservas[0] : null;
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
-        <div className="space-y-1">
+      <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+        <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-2xl">{profile?.avatar || '💪'}</span>
-            <h2 className="text-xl font-bold text-white">¡Hola, {profile?.nombre || 'Atleta'}!</h2>
+            <span className="text-2xl shrink-0">{profile?.avatar || '💪'}</span>
+            <h2 className="text-lg sm:text-xl font-bold text-white truncate">¡Hola, {profile?.nombre || 'Atleta'}!</h2>
           </div>
           <p className="text-xs text-slate-400">
             {proximaClase ? (
@@ -1019,21 +1046,21 @@ function StudentDashboard({ session, profile }) {
             )}
           </p>
         </div>
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 hidden sm:block">
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 hidden sm:block shrink-0">
           <Sparkles className="w-6 h-6" />
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-800 pb-4 overflow-x-auto">
-        <button onClick={() => setActiveTab('reservar')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'reservar' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🗓️ Reservar Clase</button>
-        <button onClick={() => setActiveTab('mis-reservas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'mis-reservas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>✅ Mis Clases ({misReservas.length})</button>
-        <button onClick={() => setActiveTab('progreso')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'progreso' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📈 Mi Progreso</button>
-        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Biblioteca y Guías</button>
-        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📩 Notas ({misNotas.length})</button>
+      <div className="flex gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+        <button onClick={() => setActiveTab('reservar')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'reservar' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🗓️ Reservar</button>
+        <button onClick={() => setActiveTab('mis-reservas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'mis-reservas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>✅ Mis Clases ({misReservas.length})</button>
+        <button onClick={() => setActiveTab('progreso')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'progreso' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📈 Mi Progreso</button>
+        <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Biblioteca</button>
+        <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📩 Notas ({misNotas.length})</button>
       </div>
 
       {activeTab === 'reservar' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-lg font-bold mb-4">Horarios Disponibles para Entrenar</h3>
           {disponibilidad.length === 0 ? (
             <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
@@ -1063,7 +1090,7 @@ function StudentDashboard({ session, profile }) {
       )}
 
       {activeTab === 'mis-reservas' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-lg font-bold mb-4">Mis Clases Confirmadas</h3>
           {misReservas.length === 0 ? (
             <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
@@ -1076,12 +1103,12 @@ function StudentDashboard({ session, profile }) {
           ) : (
             <div className="space-y-3">
               {misReservas.map((r) => (
-                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
-                  <div>
+                <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                  <div className="min-w-0">
                     <p className="font-bold text-emerald-400">{r.disponibilidad?.fecha}</p>
-                    <p className="text-xs text-slate-300 mt-1">🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}</p>
+                    <p className="text-xs text-slate-300 mt-1 truncate">🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)} | 📍 {r.disponibilidad?.ubicacion}</p>
                   </div>
-                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
+                  <button onClick={() => cancelarMiReserva(r.id)} className="w-full sm:w-auto px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors text-center shrink-0">
                     Cancelar Asistencia
                   </button>
                 </div>
@@ -1092,7 +1119,7 @@ function StudentDashboard({ session, profile }) {
       )}
 
       {activeTab === 'progreso' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-lg font-bold mb-4">Historial de Cargas y Marcas</h3>
           {miHistorial.length === 0 ? (
             <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
@@ -1119,7 +1146,7 @@ function StudentDashboard({ session, profile }) {
       )}
 
       {activeTab === 'guias' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-lg font-bold mb-4">Biblioteca de Guías Técnicas</h3>
           {ejercicios.length === 0 ? (
             <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
@@ -1143,7 +1170,7 @@ function StudentDashboard({ session, profile }) {
       )}
 
       {activeTab === 'notas' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-lg font-bold mb-4">Notas y Comunicados del Coach</h3>
           {misNotas.length === 0 ? (
             <div className="text-center py-16 px-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl space-y-3">
@@ -1155,7 +1182,7 @@ function StudentDashboard({ session, profile }) {
           ) : (
             <div className="space-y-3">
               {misNotas.map((n) => (
-                <div key={n.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                <div key={n.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4">
                   <h4 className="font-bold text-white text-base">{n.titulo}</h4>
                   <p className="text-sm text-slate-300 mt-2 whitespace-pre-line">{n.contenido}</p>
                 </div>
