@@ -16,7 +16,9 @@ import {
   Settings,
   User,
   Bell,
-  ShieldCheck
+  ShieldCheck,
+  ArrowLeft,
+  Check
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -65,7 +67,7 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot' | 'recovery'
+  const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -74,7 +76,6 @@ export default function App() {
   const [authError, setAuthError] = useState(null);
   const [authMessage, setAuthMessage] = useState(null);
 
-  // Vista activa general ('app' o 'perfil')
   const [currentView, setCurrentView] = useState('app');
 
   useEffect(() => {
@@ -383,7 +384,7 @@ export default function App() {
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-6">
         {currentView === 'perfil' ? (
-          <UserProfileSettings session={session} profile={profile} onUpdate={() => fetchProfile(session.user.id)} />
+          <UserProfileSettings session={session} profile={profile} onUpdate={() => fetchProfile(session.user.id)} onBack={() => setCurrentView('app')} />
         ) : (
           profile?.rol === 'coach' ? <CoachDashboard /> : <StudentDashboard session={session} />
         )}
@@ -395,7 +396,7 @@ export default function App() {
 // ----------------------------------------------------
 // VISTA DE CONFIGURACIÓN Y PERFIL DE USUARIO
 // ----------------------------------------------------
-function UserProfileSettings({ session, profile, onUpdate }) {
+function UserProfileSettings({ session, profile, onUpdate, onBack }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
   const [telefono, setTelefono] = useState(profile?.telefono || '');
   const [avatar, setAvatar] = useState(profile?.avatar || '💪');
@@ -403,14 +404,21 @@ function UserProfileSettings({ session, profile, onUpdate }) {
   const [notifRutinas, setNotifRutinas] = useState(profile?.notif_rutinas ?? true);
 
   const [nuevaClave, setNuevaClave] = useState('');
-  const [mensajePass, setMensajePass] = useState(null);
-  const [mensajePerfil, setMensajePerfil] = useState(null);
+  
+  // Estados para los popups visuales flotantes (Toasts)
+  const [toastMessage, setToastMessage] = useState(null);
 
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊'];
 
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  };
+
   const guardarPerfil = async (e) => {
     e.preventDefault();
-    setMensajePerfil(null);
     try {
       const { error } = await supabase
         .from('profiles')
@@ -424,7 +432,7 @@ function UserProfileSettings({ session, profile, onUpdate }) {
         .eq('id', session.user.id);
 
       if (error) throw error;
-      setMensajePerfil('¡Perfil y preferencias actualizados con éxito!');
+      showToast('¡Cambios guardados con éxito!');
       onUpdate();
     } catch (err) {
       alert('Error al actualizar perfil: ' + err.message);
@@ -433,11 +441,10 @@ function UserProfileSettings({ session, profile, onUpdate }) {
 
   const cambiarPassword = async (e) => {
     e.preventDefault();
-    setMensajePass(null);
     try {
       const { error } = await supabase.auth.updateUser({ password: nuevaClave });
       if (error) throw error;
-      setMensajePass('¡Contraseña modificada correctamente!');
+      showToast('¡Contraseña actualizada correctamente!');
       setNuevaClave('');
     } catch (err) {
       alert('Error al cambiar contraseña: ' + err.message);
@@ -445,7 +452,25 @@ function UserProfileSettings({ session, profile, onUpdate }) {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-6 relative pb-12">
+      {/* Popup / Toast flotante de confirmación */}
+      {toastMessage && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-slate-950 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 font-bold text-sm animate-bounce">
+          <Check className="w-5 h-5 bg-slate-950 text-emerald-400 rounded-full p-0.5" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Botón superior para regresar a la app */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-sm font-semibold flex items-center gap-2 text-slate-300 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver a la App
+        </button>
+      </div>
+
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
         <div className="flex items-center gap-3 mb-6 border-b border-slate-800 pb-4">
           <div className="p-3 bg-emerald-500/10 rounded-xl text-emerald-400">
@@ -456,13 +481,6 @@ function UserProfileSettings({ session, profile, onUpdate }) {
             <p className="text-xs text-slate-400">Personaliza tus datos, avatar y notificaciones</p>
           </div>
         </div>
-
-        {mensajePerfil && (
-          <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm rounded-xl flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{mensajePerfil}</span>
-          </div>
-        )}
 
         <form onSubmit={guardarPerfil} className="space-y-5">
           <div>
@@ -566,13 +584,6 @@ function UserProfileSettings({ session, profile, onUpdate }) {
           </div>
         </div>
 
-        {mensajePass && (
-          <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm rounded-xl flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{mensajePass}</span>
-          </div>
-        )}
-
         <form onSubmit={cambiarPassword} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nueva Contraseña (mín. 6 caracteres)</label>
@@ -593,6 +604,15 @@ function UserProfileSettings({ session, profile, onUpdate }) {
             Actualizar Contraseña
           </button>
         </form>
+      </div>
+
+      <div className="flex justify-center pt-2">
+        <button
+          onClick={onBack}
+          className="px-6 py-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-sm font-semibold flex items-center gap-2 text-slate-300 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver a la App
+        </button>
       </div>
     </div>
   );
