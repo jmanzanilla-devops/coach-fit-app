@@ -97,9 +97,9 @@ function formatHoraMensaje(isoStr) {
 }
 
 // ----------------------------------------------------
-// COMPONENTE DE CHAT EN TIEMPO REAL (COACH <-> ATLETA)
+// COMPONENTE DE CHAT EN TIEMPO REAL CON NOTIFICACIÓN
 // ----------------------------------------------------
-function LiveChatPanel({ session, profile, alumnos = [], notify }) {
+function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
   const isCoach = profile?.rol === 'coach';
   const [coachId, setCoachId] = useState(isCoach ? session.user.id : null);
   const [selectedPeerId, setSelectedPeerId] = useState(isCoach ? (alumnos[0]?.id || '') : null);
@@ -108,7 +108,6 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
   const [enviando, setEnviando] = useState(false);
   const chatEndRef = useRef(null);
 
-  // Si es alumno, obtener automáticamente el ID del coach principal
   useEffect(() => {
     if (!isCoach) {
       supabase
@@ -148,24 +147,27 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
     fetchMensajes();
   }, [activePeerId]);
 
-  // Suscripción en Tiempo Real vía WebSockets de Supabase
+  // Suscripción en Tiempo Real y alerta de mensaje entrante
   useEffect(() => {
-    if (!activePeerId) return;
     const myId = session.user.id;
 
     const channel = supabase
-      .channel(`chat-${myId}-${activePeerId}`)
+      .channel(`chat-global-${myId}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'mensajes' },
         (payload) => {
           const msg = payload.new;
+          const esParaMi = msg.destinatario_id === myId;
           const esDelHiloActual =
             (msg.remitente_id === myId && msg.destinatario_id === activePeerId) ||
             (msg.remitente_id === activePeerId && msg.destinatario_id === myId);
 
           if (esDelHiloActual) {
             setMensajes((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+          } else if (esParaMi) {
+            // Notificación flotante si el mensaje es de otro chat/persona
+            onNewMessageNotify('💬 ¡Nuevo mensaje recibido en el chat!');
           }
         }
       )
@@ -208,13 +210,12 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
 
   return (
     <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[500px]">
-      {/* Lista de Contactos (Visible para Coach o info del Coach para Atleta) */}
       <div className="border-b md:border-b-0 md:border-r border-white/10 bg-slate-950/60 p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
             <MessageCircle className="w-4 h-4" /> Chat Directo
           </h3>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">En Vivo</span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 animate-pulse">En Vivo</span>
         </div>
 
         {isCoach ? (
@@ -262,18 +263,15 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
         )}
       </div>
 
-      {/* Área de Conversación */}
       <div className="md:col-span-2 flex flex-col justify-between h-[460px] md:h-[520px]">
-        {/* Cabecera del hilo */}
         <div className="px-5 py-3.5 border-b border-white/10 bg-slate-950/40 flex items-center gap-3">
           <span className="text-xl">{peerActivoObj?.avatar || '💬'}</span>
           <div>
             <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
-            <p className="text-[11px] text-slate-400">Mensajería instantánea cifrada en CC Athletics</p>
+            <p className="text-[11px] text-slate-400">Mensajería instantánea en CC Athletics</p>
           </div>
         </div>
 
-        {/* Burbujas de mensajes */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#04070f]/60">
           {!activePeerId ? (
             <div className="h-full flex items-center justify-center text-xs text-slate-500">
@@ -283,7 +281,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
             <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2">
               <MessageCircle className="w-9 h-9 text-slate-700" />
               <p className="text-xs font-bold text-slate-400">No hay mensajes aún en este chat</p>
-              <p className="text-[11px] text-slate-500">Escribe abajo para coordinar horarios, dudas técnicas o cargas.</p>
+              <p className="text-[11px] text-slate-500">Escribe abajo para coordinar horarios o dudas técnicas.</p>
             </div>
           ) : (
             mensajes.map((m) => {
@@ -307,14 +305,13 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
           <div ref={chatEndRef} />
         </div>
 
-        {/* Caja de envío */}
         <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-slate-950/70 flex gap-2">
           <input
             type="text"
             disabled={!activePeerId}
             value={nuevoTexto}
             onChange={(e) => setNuevoTexto(e.target.value)}
-            placeholder={activePeerId ? 'Escribe tu mensaje aquí...' : 'Selecciona un destinatario...'}
+            placeholder={activePeerId ? 'Escribe tu mensaje...' : 'Selecciona un destinatario...'}
             className="flex-1 bg-slate-900 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
           />
           <button
@@ -331,12 +328,9 @@ function LiveChatPanel({ session, profile, alumnos = [], notify }) {
   );
 }
 
-// ----------------------------------------------------
-// MODAL DE GUÍA INTERACTIVA DE USO (HELP TOUR)
-// ----------------------------------------------------
+// Modal de Guía
 function HelpModal({ isOpen, onClose, rol }) {
   if (!isOpen) return null;
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
       <div className="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
@@ -354,51 +348,20 @@ function HelpModal({ isOpen, onClose, rol }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-
-        {rol === 'coach' ? (
-          <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">📅 1. Agenda y Reportes Excel</h4>
-              <p>Revisa las reservas de tus atletas en tiempo real y exporta reportes Excel de asistencia en un clic.</p>
-            </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">💬 2. Chat Directo en Tiempo Real</h4>
-              <p>Desde la pestaña <b>Chat</b> puedes conversar en vivo con cada alumno sin mezclar mensajes con tu WhatsApp personal.</p>
-            </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🏋️‍♂️ 3. Cargas, PRs y Guías Técnicas</h4>
-              <p>Selecciona un alumno para desplegar su gráfico de fuerza automáticamente y crea guías organizadas por Tren Superior o Inferior.</p>
-            </div>
+        <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
+          <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
+            <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">💬 Chat en Tiempo Real</h4>
+            <p>Usa la pestaña <b>Chat</b> para conversar en vivo al instante con tu coach o atletas sin salir de la plataforma.</p>
           </div>
-        ) : (
-          <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">🗓️ 1. Reserva de Clases</h4>
-              <p>Entra a la pestaña <b>Reservar</b> y asegura tu bloque de entrenamiento con Carlos al instante.</p>
-            </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">💬 2. Chat Directo con Carlos</h4>
-              <p>Usa la pestaña <b>Chat</b> para resolver dudas técnicas o coordinar cambios directo con tu coach.</p>
-            </div>
-            <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-4 space-y-1.5">
-              <h4 className="font-bold text-emerald-400 text-sm flex items-center gap-2">📈 3. Progreso y Calculadora de Discos</h4>
-              <p>Revisa tu Curva de Fuerza, calcula cuántos discos poner por lado en la barra y deja notas de tus sensaciones.</p>
-            </div>
-          </div>
-        )}
-
-        <button
-          onClick={onClose}
-          className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg shadow-emerald-500/20"
-        >
-          ¡Entendido, vamos a entrenar!
+        </div>
+        <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs shadow-lg">
+          ¡Entendido!
         </button>
       </div>
     </div>
   );
 }
 
-// CALCULADORA DE DISCOS
 function PlateCalculator() {
   const [pesoObjetivo, setPesoObjetivo] = useState(100);
   const [pesoBarra, setPesoBarra] = useState(20);
@@ -407,11 +370,9 @@ function PlateCalculator() {
     const objetivo = parseFloat(pesoObjetivo) || 0;
     const barra = parseFloat(pesoBarra) || 0;
     if (objetivo <= barra) return [];
-
     let restantePorLado = (objetivo - barra) / 2;
     const disponibles = [25, 20, 15, 10, 5, 2.5, 1.25];
     const resultado = [];
-
     for (const disco of disponibles) {
       const cantidad = Math.floor(restantePorLado / disco + 0.0001);
       if (cantidad > 0) {
@@ -463,18 +424,6 @@ function PlateCalculator() {
             className="w-full bg-slate-950/90 border border-white/10 rounded-2xl px-4 py-2.5 text-lg font-black text-emerald-400 focus:outline-none focus:border-emerald-500"
           />
         </div>
-        <div className="flex gap-1.5 pt-5">
-          {[60, 100, 140, 160].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setPesoObjetivo(preset)}
-              className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 hover:border-emerald-500/40 text-xs font-bold text-slate-300 active:scale-95 transition-all"
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="bg-slate-950/80 border border-white/5 rounded-2xl p-3.5">
@@ -496,7 +445,6 @@ function PlateCalculator() {
   );
 }
 
-// GRÁFICO SVG DE FUERZA
 function ProgressChart({ records }) {
   const ejerciciosUnicos = useMemo(() => [...new Set(records.map((r) => r.ejercicio))], [records]);
   const [selectedEx, setSelectedEx] = useState('');
@@ -616,7 +564,7 @@ export default function App() {
 
   const notify = (msg, type = 'success') => {
     setGlobalToast({ msg, type });
-    setTimeout(() => setGlobalToast(null), 3200);
+    setTimeout(() => setGlobalToast(null), 3500);
   };
 
   useEffect(() => {
@@ -660,7 +608,7 @@ export default function App() {
       inactivityTimerRef.current = setTimeout(async () => {
         await supabase.auth.signOut();
         setShowInactivityWarning(false);
-        setLogoutFarewell('Tu sesión se cerró automáticamente por inactividad para proteger tu cuenta.');
+        setLogoutFarewell('Tu sesión se cerró automáticamente por inactividad.');
       }, IDLE_LIMIT_MS + WARNING_LIMIT_MS);
     };
 
@@ -828,7 +776,7 @@ export default function App() {
                   <TrendingUp className="w-3 h-3 text-cyan-400" /> Curva PRs
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
-                  <MessageCircle className="w-3 h-3 text-amber-400" /> Chat Directo
+                  <MessageCircle className="w-3 h-3 text-amber-400" /> Chat en Vivo
                 </span>
               </div>
             </div>
@@ -988,7 +936,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#050811] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 relative pb-28 sm:pb-8">
       {globalToast && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-xl border border-emerald-500/40 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold">
+        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-xl border border-emerald-500/40 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
           <div className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
             <Check className="w-4 h-4 stroke-[3]" />
           </div>
@@ -1067,7 +1015,6 @@ export default function App() {
   );
 }
 
-// PERFIL
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
   const [telefono, setTelefono] = useState(profile?.telefono || '');
@@ -1129,7 +1076,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 space-y-4">
         <h3 className="font-bold text-base flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Cambiar Contraseña</h3>
         <form onSubmit={cambiarPassword} className="flex flex-col sm:flex-row gap-3">
-          <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNuevaClave(e.target.value)} placeholder="Nueva clave" className="flex-1 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+          <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nueva clave" className="flex-1 bg-slate-950 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
           <button type="submit" className="px-6 py-3 bg-slate-800 text-white font-bold rounded-2xl text-xs active:scale-95 transition-all">Actualizar</button>
         </form>
       </div>
@@ -1137,9 +1084,6 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   );
 }
 
-// ----------------------------------------------------
-// DASHBOARD DEL COACH (CON PESTAÑA DE CHAT EN VIVO)
-// ----------------------------------------------------
 function CoachDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('agenda');
   const [disponibilidad, setDisponibilidad] = useState([]);
@@ -1404,7 +1348,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      {/* Navegación Desktop */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -1417,7 +1360,6 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      {/* Navegación Móvil */}
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070b16]/95 backdrop-blur-xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -1430,12 +1372,10 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </nav>
 
-      {/* PESTAÑA CHAT EN VIVO */}
       {activeTab === 'chat' && (
-        <LiveChatPanel session={session} profile={profile} alumnos={alumnos} notify={notify} />
+        <LiveChatPanel session={session} profile={profile} alumnos={alumnos} notify={notify} onNewMessageNotify={notify} />
       )}
 
-      {/* AGENDA */}
       {activeTab === 'agenda' && (
         <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1482,7 +1422,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* HORARIOS */}
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
@@ -1547,7 +1486,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* CARGAS */}
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
@@ -1606,7 +1544,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* GUÍAS */}
       {activeTab === 'guias' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
@@ -1638,7 +1575,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* NOTAS */}
       {activeTab === 'notas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
@@ -1668,9 +1604,6 @@ function CoachDashboard({ session, profile, notify }) {
   );
 }
 
-// ----------------------------------------------------
-// DASHBOARD DEL ALUMNO (CON PESTAÑA DE CHAT EN VIVO)
-// ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
   const [disponibilidad, setDisponibilidad] = useState([]);
@@ -1777,7 +1710,6 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      {/* Navegación Desktop */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -1790,7 +1722,6 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      {/* Navegación Móvil */}
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070b16]/95 backdrop-blur-xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -1803,9 +1734,8 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </nav>
 
-      {/* PESTAÑA CHAT EN VIVO */}
       {activeTab === 'chat' && (
-        <LiveChatPanel session={session} profile={profile} notify={notify} />
+        <LiveChatPanel session={session} profile={profile} notify={notify} onNewMessageNotify={notify} />
       )}
 
       {activeTab === 'reservar' && (
@@ -1896,7 +1826,7 @@ function StudentDashboard({ session, profile, notify }) {
                     ) : (
                       <div className="flex justify-between items-center pt-2 border-t border-white/5">
                         <p className="text-xs text-cyan-300">{h.feedback_alumno ? `💬 Mi nota: "${h.feedback_alumno}"` : 'Sin comentario'}</p>
-                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextoFeedback(h.feedback_alumno || ''); }} className="text-xs font-bold text-emerald-400 flex items-center gap-1 active:scale-95 transition-all">
+                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextFeedback(h.feedback_alumno || ''); }} className="text-xs font-bold text-emerald-400 flex items-center gap-1 active:scale-95 transition-all">
                           <MessageSquarePlus className="w-3.5 h-3.5" /> {h.feedback_alumno ? 'Editar' : 'Añadir nota'}
                         </button>
                       </div>
