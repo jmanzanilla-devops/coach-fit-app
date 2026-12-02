@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import {
@@ -89,6 +89,15 @@ export default function App() {
 
   const [currentView, setCurrentView] = useState('app');
 
+  // Estado para advertencia de inactividad
+  const [showInactivityWarning, setShowInactivityWarning] = useState(false);
+  const inactivityTimerRef = useRef(null);
+  const warningTimerRef = useRef(null);
+
+  // TIEMPOS DE INACTIVIDAD (Ej: 14 minutos de gracia + 1 minuto de advertencia = 15 mins totales)
+  const IDLE_LIMIT_MS = 14 * 60 * 1000; 
+  const WARNING_LIMIT_MS = 1 * 60 * 1000;
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -112,6 +121,58 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // ----------------------------------------------------
+  // LÓGICA DE DETECCIÓN DE INACTIVIDAD Y AUTOLOGOUT
+  // ----------------------------------------------------
+  useEffect(() => {
+    if (!session) return; // Si no hay sesión, no monitoreamos
+
+    const handleUserActivity = () => {
+      // Si estaba activa la advertencia y el usuario tocó la pantalla, la ocultamos
+      if (showInactivityWarning) {
+        setShowInactivityWarning(false);
+      }
+      resetInactivityTimers();
+    };
+
+    const resetInactivityTimers = () => {
+      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+
+      // Iniciar temporizador de advertencia (ej. a los 14 min)
+      warningTimerRef.current = setTimeout(() => {
+        setShowInactivityWarning(true);
+      }, IDLE_LIMIT_MS);
+
+      // Iniciar temporizador definitivo de cierre de sesión (a los 15 min)
+      inactivityTimerRef.current = setTimeout(async () => {
+        await supabase.auth.signOut();
+        setShowInactivityWarning(false);
+        alert('🔒 Sesión cerrada automáticamente por inactividad prolongada (Seguridad).');
+      }, IDLE_LIMIT_MS + WARNING_LIMIT_MS);
+    };
+
+    // Eventos que consideran que el usuario está activo
+    const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click'];
+    events.forEach((event) => {
+      window.addEventListener(event, handleUserActivity);
+    });
+
+    resetInactivityTimers();
+
+    return () => {
+      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+      events.forEach((event) => {
+        window.removeEventListener(event, handleUserActivity);
+      });
+    };
+  }, [session, showInactivityWarning]);
+
+  const stayLoggedIn = () => {
+    setShowInactivityWarning(false);
+  };
 
   const fetchProfile = async (userId) => {
     try {
@@ -361,7 +422,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
-      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
+      {/* Pop-up de Advertencia por Inactividad */}
+      {showInactivityWarning && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+          <div className="max-w-md w-full bg-slate-900 border border-amber-500/40 rounded-2xl p-6 shadow-2xl text-center space-y-4">
+            <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center text-amber-400 mx-auto">
+              <ShieldCheck className="w-6 h-6 animate-pulse" />
+            </div>
+            <h3 className="text-lg font-bold text-white">¿Sigues ahí, {profile?.nombre || 'Atleta'}?</h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Por motivos de seguridad, tu sesión se cerrará automáticamente en 1 minuto por inactividad.
+            </p>
+            <button
+              onClick={stayLoggedIn}
+              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition-all shadow-lg shadow-emerald-500/20"
+            >
+              Sí, seguir conectado
+            </button>
+          </div>
+        </div>
+      )}
+
+      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-lg shadow-slate-950/50">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setCurrentView('app')}>
           <div className="w-10 h-10 sm:w-11 sm:h-11 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-xl sm:text-2xl shadow-inner shrink-0">
             {profile?.avatar || '💪'}
@@ -562,11 +644,10 @@ function CoachDashboard() {
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
-  // Estados para cancelación masiva
-  const [masivoTipo, setMasivoTipo] = useState('rango'); // 'rango' o 'dia'
+  const [masivoTipo, setMasivoTipo] = useState('rango');
   const [masivoDesde, setMasivoDesde] = useState('');
   const [masivoHasta, setMasivoHasta] = useState('');
-  const [masivoDiaSemana, setMasivoDiaSemana] = useState(6); // 6 = Sábado por defecto
+  const [masivoDiaSemana, setMasivoDiaSemana] = useState(6);
 
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
   const [nuevaCatEj, setNuevaCatEj] = useState('Piernas');
@@ -701,9 +782,6 @@ function CoachDashboard() {
     else { alert(`¡Publicados ${nuevosBloques.length} horarios!`); fetchCoachData(); }
   };
 
-  // ----------------------------------------------------
-  // CANCELACIÓN MASIVA DE HORARIOS
-  // ----------------------------------------------------
   const cancelarHorariosMasivo = async (e) => {
     e.preventDefault();
     if (!masivoDesde || !masivoHasta) {
@@ -718,7 +796,6 @@ function CoachDashboard() {
         .filter((d) => d.fecha >= masivoDesde && d.fecha <= masivoHasta)
         .map((d) => d.id);
     } else {
-      // Filtrar por día específico de la semana dentro del rango
       idsABorrar = disponibilidad
         .filter((d) => {
           if (d.fecha < masivoDesde || d.fecha > masivoHasta) return false;
@@ -736,18 +813,14 @@ function CoachDashboard() {
 
     if (!confirm(`⚠️ Vas a eliminar ${idsABorrar.length} bloques de entrenamiento (incluyendo reservas asociadas). ¿Estás seguro?`)) return;
 
-    // Borrar reservas asociadas a estos bloques primero
     await supabase.from('reservas').delete().in('disponibilidad_id', idsABorrar);
-
-    // Borrar los bloques de disponibilidad
     const { error } = await supabase.from('disponibilidad').delete().in('id', idsABorrar);
 
     if (error) {
       alert('Error al cancelar masivamente: ' + error.message);
     } else {
       alert(`¡Listo! Se eliminaron ${idsABorrar.length} bloques correctamente.`);
-      setMasivoDesde('');
-      setMasivoHasta('');
+      setMasivoDesde(''); setMasivoHasta('');
       fetchCoachData();
     }
   };
@@ -853,7 +926,6 @@ function CoachDashboard() {
 
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Panel de Creación y Cancelación Masiva */}
           <div className="space-y-6">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-5">
               <h2 className="text-lg font-bold">Publicar Disponibilidad</h2>
@@ -861,11 +933,11 @@ function CoachDashboard() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde</label>
-                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta</label>
-                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
                   </div>
                 </div>
 
@@ -914,7 +986,6 @@ function CoachDashboard() {
               </form>
             </div>
 
-            {/* SECCIÓN NUEVA: Cancelación Masiva */}
             <div className="bg-slate-900 border border-rose-500/30 rounded-2xl p-4 sm:p-6 space-y-4">
               <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
                 <div className="p-2 bg-rose-500/10 rounded-xl text-rose-400">
@@ -933,14 +1004,14 @@ function CoachDashboard() {
                     onClick={() => setMasivoTipo('rango')}
                     className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${masivoTipo === 'rango' ? 'bg-rose-500 text-white' : 'text-slate-400 hover:text-white'}`}
                   >
-                    📅 Por Rango de Fechas
+                    📅 Por Rango
                   </button>
                   <button
                     type="button"
                     onClick={() => setMasivoTipo('dia')}
                     className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${masivoTipo === 'dia' ? 'bg-rose-500 text-white' : 'text-slate-400 hover:text-white'}`}
                   >
-                    📆 Por Día Específico
+                    📆 Por Día Fijo
                   </button>
                 </div>
 
@@ -977,7 +1048,6 @@ function CoachDashboard() {
             </div>
           </div>
 
-          {/* Lista de bloques publicados con opción de borrado individual */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
             <h2 className="text-lg font-bold mb-4">Bloques Publicados ({disponibilidad.length})</h2>
             {disponibilidad.length === 0 ? (
