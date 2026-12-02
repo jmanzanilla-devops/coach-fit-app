@@ -28,7 +28,8 @@ import {
   Inbox,
   Clock,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  Trash
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -550,7 +551,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack }) {
 }
 
 // ----------------------------------------------------
-// VISTA DEL COACH (ADMIN) OPTIMIZADA PARA MÓVIL
+// VISTA DEL COACH (ADMIN) CON CANCELACIÓN MASIVA
 // ----------------------------------------------------
 function CoachDashboard() {
   const [activeTab, setActiveTab] = useState('agenda');
@@ -560,6 +561,12 @@ function CoachDashboard() {
   const [historialAlumno, setHistorialAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
+
+  // Estados para cancelación masiva
+  const [masivoTipo, setMasivoTipo] = useState('rango'); // 'rango' o 'dia'
+  const [masivoDesde, setMasivoDesde] = useState('');
+  const [masivoHasta, setMasivoHasta] = useState('');
+  const [masivoDiaSemana, setMasivoDiaSemana] = useState(6); // 6 = Sábado por defecto
 
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
   const [nuevaCatEj, setNuevaCatEj] = useState('Piernas');
@@ -694,8 +701,59 @@ function CoachDashboard() {
     else { alert(`¡Publicados ${nuevosBloques.length} horarios!`); fetchCoachData(); }
   };
 
+  // ----------------------------------------------------
+  // CANCELACIÓN MASIVA DE HORARIOS
+  // ----------------------------------------------------
+  const cancelarHorariosMasivo = async (e) => {
+    e.preventDefault();
+    if (!masivoDesde || !masivoHasta) {
+      alert('Selecciona una fecha de inicio y de fin.');
+      return;
+    }
+
+    let idsABorrar = [];
+
+    if (masivoTipo === 'rango') {
+      idsABorrar = disponibilidad
+        .filter((d) => d.fecha >= masivoDesde && d.fecha <= masivoHasta)
+        .map((d) => d.id);
+    } else {
+      // Filtrar por día específico de la semana dentro del rango
+      idsABorrar = disponibilidad
+        .filter((d) => {
+          if (d.fecha < masivoDesde || d.fecha > masivoHasta) return false;
+          const [y, m, day] = d.fecha.split('-').map(Number);
+          const fechaObj = new Date(y, m - 1, day);
+          return fechaObj.getDay() === parseInt(masivoDiaSemana, 10);
+        })
+        .map((d) => d.id);
+    }
+
+    if (idsABorrar.length === 0) {
+      alert('No se encontraron horarios que coincidan con ese criterio en el rango indicado.');
+      return;
+    }
+
+    if (!confirm(`⚠️ Vas a eliminar ${idsABorrar.length} bloques de entrenamiento (incluyendo reservas asociadas). ¿Estás seguro?`)) return;
+
+    // Borrar reservas asociadas a estos bloques primero
+    await supabase.from('reservas').delete().in('disponibilidad_id', idsABorrar);
+
+    // Borrar los bloques de disponibilidad
+    const { error } = await supabase.from('disponibilidad').delete().in('id', idsABorrar);
+
+    if (error) {
+      alert('Error al cancelar masivamente: ' + error.message);
+    } else {
+      alert(`¡Listo! Se eliminaron ${idsABorrar.length} bloques correctamente.`);
+      setMasivoDesde('');
+      setMasivoHasta('');
+      fetchCoachData();
+    }
+  };
+
   const cancelarBloqueCoach = async (disponibilidadId) => {
-    if (!confirm('⚠️ ¿Cancelar este bloque? Si hay un alumno inscrito, su reserva se eliminará y el bloque desaparecerá.')) return;
+    if (!confirm('⚠️ ¿Cancelar este bloque? Si hay un alumno inscrito, su reserva se eliminará.')) return;
     await supabase.from('reservas').delete().eq('disponibilidad_id', disponibilidadId);
     const { error } = await supabase.from('disponibilidad').delete().eq('id', disponibilidadId);
     if (error) alert(error.message);
@@ -756,10 +814,9 @@ function CoachDashboard() {
         </div>
       </div>
 
-      {/* Menú de pestañas optimizado con scroll horizontal fluido en móviles */}
       <div className="flex gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
         <button onClick={() => setActiveTab('agenda')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'agenda' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📅 Agenda</button>
-        <button onClick={() => setActiveTab('horarios')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'horarios' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>➕ Horarios</button>
+        <button onClick={() => setActiveTab('horarios')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'horarios' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>➕ Horarios y Cancelación</button>
         <button onClick={() => setActiveTab('cargas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'cargas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>🏋️‍♂️ Cargas</button>
         <button onClick={() => setActiveTab('guias')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'guias' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📚 Guías Técnicas</button>
         <button onClick={() => setActiveTab('notas')} className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${activeTab === 'notas' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'}`}>📢 Notas</button>
@@ -772,7 +829,6 @@ function CoachDashboard() {
             <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto mb-3" />
               <p className="text-sm font-semibold text-slate-300">Aún no hay reservas de alumnos</p>
-              <p className="text-xs text-slate-500 mt-1">Cuando un alumno reserve una hora, aparecerá reflejado aquí.</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -782,15 +838,12 @@ function CoachDashboard() {
                     <span className="text-2xl shrink-0">{r.profiles?.avatar || '👤'}</span>
                     <div className="min-w-0">
                       <p className="font-semibold text-emerald-400 truncate">{r.profiles?.nombre}</p>
-                      <p className="text-xs text-slate-400 mt-0.5 truncate">📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)} - {r.disponibilidad?.hora_fin?.slice(0, 5)}</p>
+                      <p className="text-xs text-slate-400 mt-0.5 truncate">📅 {r.disponibilidad?.fecha} | 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
-                    <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-full border border-emerald-500/20">Confirmada</span>
-                    <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
-                      Cancelar
-                    </button>
-                  </div>
+                  <button onClick={() => cancelarReservaCoach(r.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-lg border border-rose-500/20 transition-colors">
+                    Cancelar Reserva
+                  </button>
                 </div>
               ))}
             </div>
@@ -800,78 +853,140 @@ function CoachDashboard() {
 
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Panel de Creación de Horarios Optimizado para Celular */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit space-y-5">
-            <h2 className="text-lg font-bold">Publicar Disponibilidad</h2>
-            <form onSubmit={generarBloquesRecurrentes} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Panel de Creación y Cancelación Masiva */}
+          <div className="space-y-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-5">
+              <h2 className="text-lg font-bold">Publicar Disponibilidad</h2>
+              <form onSubmit={generarBloquesRecurrentes} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde</label>
+                    <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta</label>
+                    <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde</label>
-                  <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Días de la Semana</label>
+                  <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
+                    {diasSemanaLabels.map((d) => (
+                      <button
+                        key={d.num}
+                        type="button"
+                        onClick={() => toggleDiaRecurrente(d.num)}
+                        className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all text-center ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] uppercase text-slate-400 mb-1">Inicio</label>
+                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase text-slate-400 mb-1">Fin</label>
+                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase text-slate-400 mb-1">Bloque</label>
+                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                      <option value={60}>60 min</option>
+                      <option value={45}>45 min</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Ubicación</label>
+                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                </div>
+
+                <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+                  <Zap className="w-4 h-4" /> Generar Semana
+                </button>
+              </form>
+            </div>
+
+            {/* SECCIÓN NUEVA: Cancelación Masiva */}
+            <div className="bg-slate-900 border border-rose-500/30 rounded-2xl p-4 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+                <div className="p-2 bg-rose-500/10 rounded-xl text-rose-400">
+                  <Trash className="w-5 h-5" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta</label>
-                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <h3 className="font-bold text-base text-rose-400">Cancelación Masiva</h3>
+                  <p className="text-xs text-slate-400">Borra múltiples turnos por rango o día</p>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Días de la Semana</label>
-                <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
-                  {diasSemanaLabels.map((d) => (
-                    <button
-                      key={d.num}
-                      type="button"
-                      onClick={() => toggleDiaRecurrente(d.num)}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all text-center ${recDias.includes(d.num) ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-sm' : 'bg-slate-950 border-slate-800 text-slate-500'}`}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
+              <form onSubmit={cancelarHorariosMasivo} className="space-y-4">
+                <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setMasivoTipo('rango')}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${masivoTipo === 'rango' ? 'bg-rose-500 text-white' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    📅 Por Rango de Fechas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMasivoTipo('dia')}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${masivoTipo === 'dia' ? 'bg-rose-500 text-white' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    📆 Por Día Específico
+                  </button>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Inicio</label>
-                  <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Desde Fecha</label>
+                    <input type="date" required value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Hasta Fecha</label>
+                    <input type="date" required value={masivoHasta} onChange={(e) => setMasivoHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Fin</label>
-                  <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-                </div>
-                <div>
-                  <label className="block text-[11px] uppercase text-slate-400 mb-1">Bloque</label>
-                  <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
-                    <option value={60}>60 min</option>
-                    <option value={45}>45 min</option>
-                    <option value={90}>90 min</option>
-                  </select>
-                </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] uppercase text-slate-400 mb-1">Ubicación</label>
-                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-              </div>
+                {masivoTipo === 'dia' && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Seleccionar Día a Cancelar</label>
+                    <select value={masivoDiaSemana} onChange={(e) => setMasivoDiaSemana(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                      <option value={1}>Lunes</option>
+                      <option value={2}>Martes</option>
+                      <option value={3}>Miércoles</option>
+                      <option value={4}>Jueves</option>
+                      <option value={5}>Viernes</option>
+                      <option value={6}>Sábado</option>
+                      <option value={0}>Domingo</option>
+                    </select>
+                  </div>
+                )}
 
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
-                <Zap className="w-4 h-4" /> Generar Semana
-              </button>
-            </form>
+                <button type="submit" className="w-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-bold py-3 rounded-xl transition-all text-sm flex items-center justify-center gap-2">
+                  <Trash2 className="w-4 h-4" /> Ejecutar Cancelación Masiva
+                </button>
+              </form>
+            </div>
           </div>
 
-          {/* Lista de bloques publicados */}
+          {/* Lista de bloques publicados con opción de borrado individual */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
             <h2 className="text-lg font-bold mb-4">Bloques Publicados ({disponibilidad.length})</h2>
             {disponibilidad.length === 0 ? (
               <div className="text-center py-12 px-4 bg-slate-950/50 border border-slate-800/80 rounded-xl">
                 <Clock className="w-10 h-10 text-slate-600 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-300">No hay horarios publicados</p>
-                <p className="text-xs text-slate-500 mt-1">Usa el generador para crear tus turnos de entrenamiento.</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
                 {disponibilidad.map((d) => (
                   <div key={d.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
                     <div className="min-w-0">
@@ -894,17 +1009,17 @@ function CoachDashboard() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit">
             <h2 className="text-lg font-bold mb-4">Registrar Carga / PR</h2>
             <form onSubmit={registrarCarga} className="space-y-4">
-              <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white">
                 <option value="">-- Elige alumno --</option>
                 {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
               </select>
-              <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
               <div className="grid grid-cols-3 gap-2">
-                <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-                <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-                <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
+                <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
+                <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-white" />
               </div>
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Guardar</button>
+              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Guardar</button>
             </form>
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
@@ -932,13 +1047,13 @@ function CoachDashboard() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 h-fit space-y-4">
             <h2 className="text-lg font-bold flex items-center gap-2"><Plus className="w-5 h-5 text-emerald-400" /> Crear Guía</h2>
             <form onSubmit={crearEjercicioGuia} className="space-y-4">
-              <input type="text" required placeholder="Nombre (Ej. Sentadilla Hack)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-              <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <input type="text" required placeholder="Nombre (Ej. Sentadilla Hack)" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <select value={nuevaCatEj} onChange={(e) => setNuevaCatEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white">
                 <option value="Piernas">Piernas</option><option value="Espalda">Espalda</option><option value="Pecho">Pecho</option><option value="Hombros">Hombros</option><option value="Brazos">Brazos</option><option value="Core">Core</option>
               </select>
-              <textarea rows="3" required placeholder="Instrucciones técnicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-              <input type="url" placeholder="Link video YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Publicar Guía</button>
+              <textarea rows="3" required placeholder="Instrucciones técnicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <input type="url" placeholder="Link video YouTube" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+              <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Publicar Guía</button>
             </form>
           </div>
 
@@ -971,9 +1086,9 @@ function CoachDashboard() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
           <h2 className="text-lg font-bold mb-4">Enviar Comunicado</h2>
           <form onSubmit={publicarComunicado} className="space-y-4">
-            <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <textarea rows="3" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20">Publicar</button>
+            <input type="text" required placeholder="Título" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+            <textarea rows="3" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+            <button type="submit" className="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-xl">Publicar</button>
           </form>
         </div>
       )}
@@ -982,7 +1097,7 @@ function CoachDashboard() {
 }
 
 // ----------------------------------------------------
-// VISTA DEL ALUMNO OPTIMIZADA PARA MÓVIL
+// VISTA DEL ALUMNO
 // ----------------------------------------------------
 function StudentDashboard({ session, profile }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -1022,7 +1137,7 @@ function StudentDashboard({ session, profile }) {
   };
 
   const cancelarMiReserva = async (id) => {
-    if (!confirm('⚠️ ¿Deseas cancelar tu asistencia a esta clase? El cupo quedará libre para otro atleta.')) return;
+    if (!confirm('⚠️ ¿Deseas cancelar tu asistencia a esta clase? El cupo quedará libre.')) return;
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) alert(error.message);
     else { alert('Reserva cancelada correctamente.'); fetchStudentData(); }
