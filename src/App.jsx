@@ -59,7 +59,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v2.0.0 PRO';
+const APP_VERSION = 'v2.1.0 PRO';
 
 // ----------------------------------------------------
 // HELPER DE CORREO DE ALTA GAMA
@@ -329,7 +329,6 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
         </div>
       ) : (
         <div className="bg-slate-900/60 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[520px]">
-          {/* Lista de contactos */}
           <div className="border-b md:border-b-0 md:border-r border-white/10 bg-[#050914]/80 p-4 space-y-3">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-xs font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
@@ -383,7 +382,6 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
             )}
           </div>
 
-          {/* Área de mensajes */}
           <div className="md:col-span-2 flex flex-col justify-between h-[480px] md:h-[540px]">
             <div className="px-5 py-3.5 border-b border-white/10 bg-[#050914]/50 flex items-center gap-3">
               <span className="w-9 h-9 rounded-xl bg-slate-900 ring-1 ring-white/10 flex items-center justify-center text-lg">
@@ -464,12 +462,12 @@ function HelpModal({ isOpen, onClose }) {
         </div>
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-emerald-400 text-sm">📅 Agenda y Cupos Inteligentes</h4>
-            <p>Las clases indican modalidad (Presencial u Online) y cupos disponibles. Si el coach cancela una sesión, recibirás el motivo y la fecha de reposición en tu correo.</p>
+            <h4 className="font-bold text-emerald-400 text-sm">📅 Asignación y Agenda Directa</h4>
+            <p>Como coach puedes agendarle una clase directamente a cualquier atleta especificando fecha y hora, sin necesidad de crear bloques masivos previos.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-cyan-400 text-sm">🧬 Ficha Deportiva y Biografía</h4>
-            <p>Completa tu objetivo, edad y posibles lesiones en "Mi Perfil" para que tu entrenamiento sea 100% personalizado.</p>
+            <p>Actualiza tus objetivos y lesiones en "Mi Perfil" para mantener una analítica de rendimiento precisa.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -518,10 +516,10 @@ function PlateCalculator() {
           <h4 className="text-base font-black text-white mt-0.5">Calculadora de Discos</h4>
         </div>
         <select value={pesoBarra} onChange={(e) => setPesoBarra(Number(e.target.value))} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-emerald-500 cursor-pointer">
-          <option value={20}>Barra Olímpica 20 kg</option>
-          <option value={15}>Barra 15 kg</option>
-          <option value={10}>Barra Z / 10 kg</option>
-          <option value={0}>Sin barra (Mancuernas/Prensa)</option>
+          <option value={20} className="bg-slate-950 text-white">Barra Olímpica 20 kg</option>
+          <option value={15} className="bg-slate-950 text-white">Barra 15 kg</option>
+          <option value={10} className="bg-slate-950 text-white">Barra Z / 10 kg</option>
+          <option value={0} className="bg-slate-950 text-white">Sin barra</option>
         </select>
       </div>
       <div>
@@ -1445,8 +1443,13 @@ function CoachDashboard({ session, profile, notify }) {
   const [recModalidad, setRecModalidad] = useState('Presencial');
   const [recCuposMax, setRecCuposMax] = useState(1);
 
-  const [asignarAlumnoId, setAsignarAlumnoId] = useState('');
-  const [asignarDispoId, setAsignarDispoId] = useState('');
+  // Estados para Asignación Directa 1 a 1 personalizada (Sin requerir bloques previos)
+  const [dirAlumnoId, setDirAlumnoId] = useState('');
+  const [dirFecha, setDirFecha] = useState('');
+  const [dirHoraInicio, setDirHoraInicio] = useState('09:00');
+  const [dirHoraFin, setDirHoraFin] = useState('10:00');
+  const [dirModalidad, setDirModalidad] = useState('Presencial');
+  const [dirUbicacion, setDirUbicacion] = useState('Gimnasio Edificio');
 
   const [masivoTipo, setMasivoTipo] = useState('rango');
   const [masivoDesde, setMasivoDesde] = useState('');
@@ -1562,42 +1565,66 @@ function CoachDashboard({ session, profile, notify }) {
     else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
   };
 
-  const asignarClaseCoach = async (e) => {
+  // ASIGNACIÓN DIRECTA PERSONALIZADA (Crea el bloque y lo asigna al alumno de inmediato)
+  const asignarClaseDirectaCoach = async (e) => {
     e.preventDefault();
-    if (!asignarAlumnoId || !asignarDispoId) return alert('Selecciona un atleta y un horario disponible.');
+    if (!dirAlumnoId || !dirFecha || !dirHoraInicio || !dirHoraFin) {
+      return alert('Por favor completa todos los campos para la asignación directa.');
+    }
 
-    const { error } = await supabase.from('reservas').insert([{
-      disponibilidad_id: asignarDispoId,
-      alumno_id: asignarAlumnoId
-    }]);
+    const hoyStr = new Date().toISOString().split('T')[0];
+    if (dirFecha < hoyStr) {
+      return alert('⚠️ No puedes agendar clases en fechas pasadas.');
+    }
 
-    if (error) {
-      alert('Error al asignar el cupo: ' + error.message);
+    // 1. Crear el bloque en disponibilidad con cupo 1
+    const { data: dispoCreada, error: errorDispo } = await supabase.from('disponibilidad').insert([{
+      fecha: dirFecha,
+      hora_inicio: dirHoraInicio,
+      hora_fin: dirHoraFin,
+      ubicacion: dirUbicacion,
+      modalidad: dirModalidad,
+      cupos_max: 1,
+      activo: true
+    }]).select().single();
+
+    if (errorDispo || !dispoCreada) {
+      alert('Error creando el horario: ' + (errorDispo?.message || 'Desconocido'));
       return;
     }
 
-    const atletaObj = alumnos.find(a => a.id === asignarAlumnoId);
-    const bloqueObj = disponibilidad.find(d => d.id === asignarDispoId);
+    // 2. Asignar la reserva al alumno seleccionado
+    const { error: errorReserva } = await supabase.from('reservas').insert([{
+      disponibilidad_id: dispoCreada.id,
+      alumno_id: dirAlumnoId
+    }]);
+
+    if (errorReserva) {
+      alert('Error asignando la reserva: ' + errorReserva.message);
+      return;
+    }
+
+    const atletaObj = alumnos.find(a => a.id === dirAlumnoId);
 
     if (atletaObj?.email) {
       await enviarNotificacionCorreo({
         to: atletaObj.email,
-        subject: '🔥 Clase Asignada por tu Coach • CC Athletics',
-        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes una sesión agendada!`,
+        subject: '🔥 Clase Programada por tu Coach • CC Athletics',
+        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes una nueva sesión asignada!`,
         cuerpoHtml: `
-          <p>El coach Carlos Curinao te ha agendado una clase personalizada:</p>
-          <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloqueObj?.fecha)}<br/>
-          🕒 <b>Horario:</b> ${bloqueObj?.hora_inicio?.slice(0, 5)} - ${bloqueObj?.hora_fin?.slice(0, 5)}<br/>
-          💻 <b>Modalidad:</b> ${bloqueObj?.modalidad || 'Presencial'}<br/>
-          📍 <b>Ubicación:</b> ${bloqueObj?.ubicacion || 'Gimnasio'}</p>
+          <p>El coach Carlos Curinao te ha programado una clase directa:</p>
+          <p>📅 <b>Fecha:</b> ${formatFechaBonita(dirFecha)}<br/>
+          🕒 <b>Horario:</b> ${dirHoraInicio} - ${dirHoraFin}<br/>
+          💻 <b>Modalidad:</b> ${dirModalidad}<br/>
+          📍 <b>Ubicación:</b> ${dirUbicacion}</p>
         `,
         esAlerta: false
       });
     }
 
-    notify(`✅ Clase asignada a ${atletaObj?.nombre}`);
-    setAsignarAlumnoId('');
-    setAsignarDispoId('');
+    notify(`✅ ¡Clase agendada exitosamente para ${atletaObj?.nombre}!`);
+    setDirAlumnoId('');
+    setDirFecha('');
     fetchCoachData();
   };
 
@@ -1799,7 +1826,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      {/* MODAL DE CANCELACIÓN CON MOTIVO */}
+      {/* MODAL DE CANCELACIÓN CON MOTIVO Y REPOSICIÓN */}
       {cancelModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
           <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
@@ -1990,7 +2017,7 @@ function CoachDashboard({ session, profile, notify }) {
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-2.5 text-xs text-white" />
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {diasSemanaLabels.map((d) => (
@@ -2003,42 +2030,52 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
                   <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
                   <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white">
-                    <option value={60}>60m</option><option value={45}>45m</option>
+                    <option value={60} className="bg-slate-950 text-white">60m</option>
+                    <option value={45} className="bg-slate-950 text-white">45m</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                    <option value="Presencial">📍 Presencial</option>
-                    <option value="Online">💻 Online</option>
+                    <option value="Presencial" className="bg-slate-950 text-white">📍 Presencial</option>
+                    <option value="Online" className="bg-slate-950 text-white">💻 Online</option>
                   </select>
                   <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
-                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-2.5 text-xs text-white" />
                 <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-emerald-500/20">Publicar Semana</button>
               </form>
             </div>
 
-            {/* ASIGNAR CLASE DIRECTA 1 A 1 */}
+            {/* ASIGNACIÓN DIRECTA 1 A 1 (Independiente y Optimizada) */}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-cyan-500/30 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4" /> Asignación Directa (1 a 1)
+                <UserCheck className="w-4 h-4" /> Asignación Directa 1 a 1 (Sin Bloques Previos)
               </h3>
-              <p className="text-xs text-slate-400">Asigna un turno disponible directamente a un atleta específico.</p>
-              <form onSubmit={asignarClaseCoach} className="space-y-3">
-                <select value={asignarAlumnoId} onChange={(e) => setAsignarAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                  <option value="">-- Seleccionar Atleta --</option>
-                  {alumnos.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+              <p className="text-xs text-slate-400">Selecciona al atleta, la fecha y hora exacta para asignarle su clase personalizada de inmediato.</p>
+              
+              <form onSubmit={asignarClaseDirectaCoach} className="space-y-3">
+                <select value={dirAlumnoId} onChange={(e) => setDirAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                  <option value="" className="bg-slate-950 text-white">-- Seleccionar Atleta --</option>
+                  {alumnos.map(a => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
                 </select>
-                <select value={asignarDispoId} onChange={(e) => setAsignarDispoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                  <option value="">-- Seleccionar Horario --</option>
-                  {disponibilidad.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)} ({d.modalidad || 'Presencial'})
-                    </option>
-                  ))}
-                </select>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" required value={dirFecha} onChange={(e) => setDirFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  <select value={dirModalidad} onChange={(e) => setDirModalidad(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                    <option value="Presencial" className="bg-slate-950 text-white">📍 Presencial</option>
+                    <option value="Online" className="bg-slate-950 text-white">💻 Online</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="time" required value={dirHoraInicio} onChange={(e) => setDirHoraInicio(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                  <input type="time" required value={dirHoraFin} onChange={(e) => setDirHoraFin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                </div>
+
+                <input type="text" required value={dirUbicacion} onChange={(e) => setDirUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+
                 <button type="submit" className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20">
-                  Asignar y Notificar
+                  Agendar y Notificar Alumno
                 </button>
               </form>
             </div>
@@ -2057,7 +2094,9 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
                 {masivoTipo === 'dia' && (
                   <select value={masivoDiaSemana} onChange={(e) => setMasivoDiaSemana(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs text-white">
-                    <option value={6}>Sábado</option><option value={0}>Domingo</option><option value={1}>Lunes</option>
+                    <option value={6} className="bg-slate-950 text-white">Sábado</option>
+                    <option value={0} className="bg-slate-950 text-white">Domingo</option>
+                    <option value={1} className="bg-slate-950 text-white">Lunes</option>
                   </select>
                 )}
                 <button type="submit" className="w-full bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30 font-bold py-2.5 rounded-2xl text-xs active:scale-95 transition-all">Ejecutar Cancelación</button>
@@ -2102,8 +2141,8 @@ function CoachDashboard({ session, profile, notify }) {
               <h2 className="text-lg font-black text-white">Registrar Marca / PR Manual</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
                 <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500">
-                  <option value="">-- Selecciona un alumno --</option>
-                  {alumnos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                  <option value="" className="bg-slate-950 text-white">-- Selecciona un alumno --</option>
+                  {alumnos.map((a) => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
                 </select>
                 <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-3 gap-2">
@@ -2160,11 +2199,12 @@ function CoachDashboard({ session, profile, notify }) {
             <form onSubmit={crearEjercicioGuia} className="space-y-3.5">
               <input type="text" required placeholder="Nombre del ejercicio" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <select value={trenPrincipal} onChange={(e) => { const t = e.target.value; setTrenPrincipal(t); setSubGrupoMuscular(t === 'Tren Superior' ? 'Pecho' : 'Cuádriceps'); }} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
-                <option value="Tren Superior">Tren Superior</option><option value="Tren Inferior">Tren Inferior</option>
+                <option value="Tren Superior" className="bg-slate-950 text-white">Tren Superior</option>
+                <option value="Tren Inferior" className="bg-slate-950 text-white">Tren Inferior</option>
               </select>
               <select value={subGrupoMuscular} onChange={(e) => setSubGrupoMuscular(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
                 {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
-                  <option key={sub} value={sub}>{sub}</option>
+                  <option key={sub} value={sub} className="bg-slate-950 text-white">{sub}</option>
                 ))}
               </select>
               <textarea rows="3" required placeholder="Indicaciones biomecánicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
@@ -2190,8 +2230,8 @@ function CoachDashboard({ session, profile, notify }) {
             <h2 className="text-lg font-black text-white">Enviar Comunicado</h2>
             <form onSubmit={publicarComunicado} className="space-y-3.5">
               <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
-                <option value="global">📢 Todos los alumnos</option>
-                {alumnos.map((a) => <option key={a.id} value={a.id}>👤 {a.nombre}</option>)}
+                <option value="global" className="bg-slate-950 text-white">📢 Todos los alumnos</option>
+                {alumnos.map((a) => <option key={a.id} value={a.id} className="bg-slate-950 text-white">👤 {a.nombre}</option>)}
               </select>
               <input type="text" required placeholder="Título del aviso" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <textarea rows="4" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
@@ -2202,7 +2242,7 @@ function CoachDashboard({ session, profile, notify }) {
             <h2 className="text-lg font-black text-white">Avisos Enviados</h2>
             {comunicados.map((c) => (
               <div key={c.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between">
-                <div><h3 className="font-bold text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300 mt-1">{c.contenido}</p></div>
+                <div><h3 className="font-black text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300 mt-1 leading-relaxed">{c.contenido}</p></div>
                 <button onClick={() => eliminarComunicado(c.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
             ))}
@@ -2398,7 +2438,6 @@ function StudentDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      {/* HERO CARD DE ATLETA */}
       <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/20 via-slate-900 to-cyan-500/15 ring-1 ring-emerald-500/35 rounded-3xl p-6 sm:p-7 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2429,7 +2468,6 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      {/* NAVEGACIÓN FLOTANTE */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/10 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
