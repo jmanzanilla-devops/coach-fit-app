@@ -3671,23 +3671,29 @@ function CoachDashboard({ session, profile, notify }) {
                 <p className="text-xs text-slate-400">Este alumno todavía no ha enviado valoraciones.</p>
               ) : (
                 <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                  {resenasAlumno.map((resena, index) => (
-                    <div key={`${resena.reserva_id || 'resena'}-${index}`} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-1" aria-label={`${resena.estrellas} de 5 estrellas`}>
-                          {[1, 2, 3, 4, 5].map((estrella) => (
-                            <Star key={estrella} className={`w-4 h-4 ${estrella <= resena.estrellas ? 'text-amber-400 fill-amber-400' : 'text-slate-700'}`} />
-                          ))}
+                  {resenasAlumno.map((resena, index) => {
+                    const autorResena = alumnos.find((alumno) => alumno.id === resena.alumno_id);
+                    return (
+                      <div key={`${resena.reserva_id || 'resena'}-${index}`} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-1" aria-label={`${resena.estrellas} de 5 estrellas`}>
+                            {[1, 2, 3, 4, 5].map((estrella) => (
+                              <Star key={estrella} className={`w-4 h-4 ${estrella <= resena.estrellas ? 'text-amber-400 fill-amber-400' : 'text-slate-700'}`} />
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-slate-400">
+                            {resena.reserva?.disponibilidad?.fecha
+                              ? `${formatFechaBonita(resena.reserva.disponibilidad.fecha)} • ${resena.reserva.disponibilidad.hora_inicio?.slice(0, 5) || ''}`
+                              : 'Clase finalizada'}
+                          </p>
                         </div>
-                        <p className="text-[11px] text-slate-400">
-                          {resena.reserva?.disponibilidad?.fecha
-                            ? `${formatFechaBonita(resena.reserva.disponibilidad.fecha)} • ${resena.reserva.disponibilidad.hora_inicio?.slice(0, 5) || ''}`
-                            : 'Clase finalizada'}
+                        <p className="mt-2 text-[11px] font-semibold text-cyan-200">
+                          Feedback de: {autorResena?.nombre || autorResena?.email || 'Alumno'}
                         </p>
+                        <p className="text-xs text-slate-300 mt-1">{resena.comentario || 'Sin comentario.'}</p>
                       </div>
-                      <p className="text-xs text-slate-300 mt-2">{resena.comentario || 'Sin comentario.'}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
