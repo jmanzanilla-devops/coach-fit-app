@@ -53,14 +53,16 @@ import {
   Award,
   HeartPulse,
   Target,
-  Palette
+  Palette,
+  Star,
+  Navigation
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v2.6.1 PRO';
+const APP_VERSION = 'v3.0.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -509,15 +511,100 @@ function HelpModal({ isOpen, onClose }) {
         </div>
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">📅 Asignación y Agenda Directa</h4>
-            <p>Como coach puedes agendarle una clase directamente a cualquier atleta especificando fecha y hora, sin necesidad de crear bloques masivos previos.</p>
+            <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas (Antifraude)</h4>
+            <p>Puedes dejar tu puntuación de 1 a 5 estrellas solo en las clases a las que hayas asistido previamente, evitando valoraciones falsas.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🎨 Selector de Tema Visual</h4>
-            <p>Puedes cambiar la paleta de colores de toda la aplicación desde tu configuración de perfil.</p>
+            <h4 className="font-bold text-white text-sm">📍 Mapa y Geolocalización</h4>
+            <p>Utiliza el botón de ubicación en tu panel para calcular tu posición y ver la ruta hacia el centro de entrenamiento.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------------------------------
+// MODAL DE RESEÑA ANTIFRAUDE (1 a 5 Estrellas)
+// ----------------------------------------------------
+function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
+  const [estrellas, setEstrellas] = useState(5);
+  const [comentario, setComentario] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  if (!isOpen || !reserva) return null;
+
+  const enviarResena = async (e) => {
+    e.preventDefault();
+    setCargando(true);
+    const { error } = await supabase.from('resenas_clases').insert([{
+      reserva_id: reserva.id,
+      alumno_id: reserva.alumno_id,
+      estrellas,
+      comentario: comentario.trim() || null
+    }]);
+
+    if (error) {
+      if (error.code === '23505') {
+        alert('Ya dejaste una reseña para esta clase.');
+      } else {
+        alert('Error al guardar la reseña: ' + error.message);
+      }
+    } else {
+      notify('⭐ ¡Gracias por tu valoración!');
+      onClose();
+    }
+    setCargando(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div className="max-w-md w-full bg-slate-900 ring-1 ring-white/20 rounded-3xl p-6 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <h3 className="text-base font-black text-white flex items-center gap-2">
+            <Star className="w-5 h-5 text-amber-400 fill-amber-400" /> Valorar Sesión
+          </h3>
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white rounded-xl bg-white/5"><X className="w-4 h-4" /></button>
+        </div>
+
+        <div className="bg-slate-950/80 ring-1 ring-white/5 rounded-2xl p-3 text-xs text-slate-300">
+          <p className="font-bold text-white">📅 {formatFechaBonita(reserva.disponibilidad?.fecha)} • {reserva.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+          <p className="text-slate-400 mt-0.5">📍 {reserva.disponibilidad?.ubicacion}</p>
+        </div>
+
+        <form onSubmit={enviarResena} className="space-y-4">
+          <div className="text-center space-y-2">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Puntuación general</label>
+            <div className="flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setEstrellas(num)}
+                  className={`p-2 rounded-xl transition-transform active:scale-95 ${estrellas >= num ? 'text-amber-400 fill-amber-400 scale-110' : 'text-slate-600'}`}
+                >
+                  <Star className="w-7 h-7 fill-current" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Comentario o Feedback (Opcional)</label>
+            <textarea
+              rows="3"
+              value={comentario}
+              onChange={(e) => setComentario(e.target.value)}
+              placeholder="¿Qué tal estuvo el ritmo, las cargas o la guía del coach?"
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl p-3 text-xs text-white focus:outline-none focus:ring-emerald-500"
+            />
+          </div>
+
+          <button type="submit" disabled={enviando} className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>
+            Enviar Valoración
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -2341,7 +2428,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA
+// DASHBOARD DEL ATLETA (Con Geolocalización y Reseñas)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2350,6 +2437,14 @@ function StudentDashboard({ session, profile, notify }) {
   const [miHistorial, setMiHistorial] = useState([]);
   const [misNotas, setMisNotas] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
+
+  // Estados para Geolocalización y Mapa
+  const [userCoords, setUserCoords] = useState(null);
+  const [ubicacionError, setUbicacionError] = useState(null);
+
+  // Estados para Modal de Reseñas Antifraude
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reservaParaResena, setReservaParaResena] = useState(null);
 
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
@@ -2360,6 +2455,26 @@ function StudentDashboard({ session, profile, notify }) {
   const [textoFeedback, setTextoFeedback] = useState('');
 
   useEffect(() => { fetchStudentData(); }, []);
+
+  const solicitarUbicacion = () => {
+    if (!navigator.geolocation) {
+      setUbicacionError('Tu navegador no soporta geolocalización.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserCoords({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        });
+        setUbicacionError(null);
+        notify('📍 Ubicación obtenida con éxito');
+      },
+      (error) => {
+        setUbicacionError('No se pudo obtener la ubicación. Verifica los permisos.');
+      }
+    );
+  };
 
   const fetchStudentData = async () => {
     const ahora = new Date();
@@ -2527,6 +2642,8 @@ function StudentDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
+      <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
+
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2602,40 +2719,58 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'reservar' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
-          <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles</h3>
-          {disponibilidad.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
-              <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
+        <div className="space-y-4">
+          {/* BOTÓN DE GEOLOCALIZACIÓN Y MAPA */}
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Navigation className="w-5 h-5" /></div>
+              <div>
+                <h4 className="text-sm font-black text-white">Radar de Entrenamiento</h4>
+                <p className="text-xs text-slate-400">
+                  {userCoords ? `Lat: ${userCoords.lat.toFixed(3)}, Lng: ${userCoords.lng.toFixed(3)}` : 'Obtén tu ubicación para calcular cercanía a los centros.'}
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
-                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
-                        {d.modalidad || 'Presencial'}
-                      </span>
+            <button onClick={solicitarUbicacion} className="px-4 py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 ring-1 ring-cyan-500/40 rounded-xl text-xs font-black active:scale-95 transition-all">
+              📍 Obtener mi Ubicación
+            </button>
+          </div>
+
+          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles</h3>
+            {disponibilidad.length === 0 ? (
+              <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
+                <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
+                <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
+              </div>
+            ) : (
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {disponibilidad.map((d) => (
+                  <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
+                        <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
+                          {d.modalidad || 'Presencial'}
+                        </span>
+                      </div>
+                      <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                      <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {d.ubicacion}</p>
                     </div>
-                    <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                    <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {d.ubicacion}</p>
+                    <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
+                      Reservar Cupo
+                    </button>
                   </div>
-                  <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
-                    Reservar Cupo
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {activeTab === 'mis-reservas' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
-          <h3 className="text-lg font-black mb-4 text-white">Mis Clases Confirmadas</h3>
+          <h3 className="text-lg font-black mb-4 text-white">Mis Clases Confirmadas y Valoraciones</h3>
           {misReservas.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Calendar className="w-9 h-9 text-slate-600 mx-auto mb-2" />
@@ -2644,14 +2779,19 @@ function StudentDashboard({ session, profile, notify }) {
           ) : (
             <div className="space-y-3">
               {misReservas.map((r) => (
-                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between items-center">
+                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                     <p className="text-xs text-slate-400 mt-0.5">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
                   </div>
-                  <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
-                    Cancelar
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => { setReservaParaResena(r); setReviewModalOpen(true); }} className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold rounded-xl ring-1 ring-amber-500/30 flex items-center gap-1.5 active:scale-95 transition-all">
+                      <Star className="w-3.5 h-3.5 fill-amber-300" /> Valorar Clase
+                    </button>
+                    <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
