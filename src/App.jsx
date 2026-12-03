@@ -4235,6 +4235,27 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'horarios' && (
         <div ref={horariosSectionRef} id="coach-horarios" className="scroll-mt-24 grid gap-6 md:grid-cols-2">
           <div className="min-w-0 space-y-6">
+            <details className="group overflow-hidden rounded-3xl bg-cyan-950/35 ring-1 ring-cyan-400/20">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 p-4">
+                <HelpCircle className="h-5 w-5 shrink-0 text-cyan-300" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-black text-cyan-100">Guía de agendamiento</span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400">Horarios disponibles o citas directas · toca para abrir</span>
+                </span>
+                <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-cyan-300 transition-transform group-open:rotate-90" />
+              </summary>
+              <div className="space-y-3 border-t border-cyan-400/15 px-4 pb-4 pt-3 text-xs leading-relaxed text-slate-300">
+                <p><b className="text-white">Publicar Horarios</b> crea espacios para que los alumnos puedan reservar. Define el período, los días disponibles, el horario, duración y cupos.</p>
+                <p><b className="text-white">Asignación Directa</b> reserva clases para alumnos específicos y les envía una notificación.</p>
+                <ol className="list-inside list-decimal space-y-2 pl-1">
+                  <li><b className="text-white">Elige alumno(s).</b> Puedes buscar y marcar varios. El orden de selección determina quién recibe el primer turno.</li>
+                  <li><b className="text-white">Elige el recorrido.</b> “Una clase” agenda una fecha; “Semanal” repite los días marcados entre dos fechas; “Varias fechas” permite añadir fechas exactas o combinar un período con semanas del mes y días. Puedes dejar semanas sin marcar para saltarlas.</li>
+                  <li><b className="text-white">Define la duración.</b> La diferencia entre hora de inicio y término es la duración por alumno. Si eliges varias personas, las citas se asignan una tras otra. Ejemplo: dos alumnos y una clase de 09:00 a 10:00 → 09:00–10:00 y 10:00–11:00.</li>
+                  <li><b className="text-white">Confirma.</b> En “Varias fechas”, primero pulsa “Agregar fecha” o “Agregar días seleccionados del período”; luego agenda. Se valida el recorrido completo: si hay una cita superpuesta, un conflicto o falta de cupo, no se guarda parcialmente.</li>
+                </ol>
+                <p className="border-t border-white/10 pt-3 text-[11px] text-slate-400">Para alguien sin cuenta, cambia “Tipo de cliente” a “Cliente sin cuenta” y completa sus datos. Si el alumno no aparece, usa el buscador antes de seleccionar.</p>
+              </div>
+            </details>
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
