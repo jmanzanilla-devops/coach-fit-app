@@ -64,6 +64,56 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const APP_VERSION = 'v3.13.0 PRO';
+const COACH_INSTAGRAM_URL = 'https://www.instagram.com/carloscurinao_/';
+
+function CoachProfileCard({ compact = false, className = '' }) {
+  const headingId = compact ? 'public-coach-profile-heading' : 'student-coach-profile-heading';
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={`${compact
+        ? 'rounded-2xl border border-lime-300/15 bg-black/25 p-4'
+        : 'rounded-3xl bg-slate-900/70 p-5 shadow-xl ring-1 ring-lime-300/15 sm:p-6'} ${className}`}
+    >
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lime-300/10 text-lime-200 ring-1 ring-lime-300/20">
+          <Dumbbell className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-lime-200">Tu coach</p>
+          <h2 id={headingId} className={`${compact ? 'text-base' : 'text-lg sm:text-xl'} font-black text-white`}>
+            Carlos Curinao
+          </h2>
+        </div>
+      </div>
+      <p className="mt-4 text-sm leading-relaxed text-slate-200">
+        Soy Carlos, entrenador y preparador físico. Te acompaño con planes personalizados para running, ciclismo y gimnasio.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" aria-label="Áreas de entrenamiento">
+        {['Running', 'Ciclismo', 'Gimnasio', 'Planes personalizados'].map((area) => (
+          <span key={area} className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-semibold text-slate-200">
+            {area}
+          </span>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+        <p className="text-xs text-slate-400">@carloscurinao_ · Instagram</p>
+        <a
+          href={COACH_INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-lime-200 hover:text-lime-100"
+        >
+          Ver perfil <ExternalLink className="h-4 w-4" />
+        </a>
+      </div>
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+        Entrenamiento con propósito, adaptado a ti.
+      </p>
+    </section>
+  );
+}
 
 function ProfileAvatar({ value, alt = 'Foto de perfil' }) {
   const isImage = typeof value === 'string' && /^https?:\/\//i.test(value);
@@ -1339,11 +1389,12 @@ export default function App() {
                   Organiza tus clases, sigue tus cargas y celebra cada avance desde un solo lugar.
                 </p>
               </div>
+              <CoachProfileCard compact className="auth-intro-item auth-intro-delay-5" />
               <div className="flex flex-wrap gap-2">
-                <span className="auth-intro-item auth-intro-delay-5 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                <span className="auth-intro-item auth-intro-delay-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
                   <Calendar className="w-4 h-4 text-lime-300" /> Agenda 24/7
                 </span>
-                <span className="auth-intro-item auth-intro-delay-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                <span className="auth-intro-item auth-intro-delay-7 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
                   <TrendingUp className="w-4 h-4 text-orange-300" /> Progreso y PRs
                 </span>
               </div>
@@ -4822,6 +4873,7 @@ function StudentDashboard({ session, profile, notify }) {
   const tabs = [
     { id: 'mis-reservas', label: 'Mis Clases', icon: CheckCircle2, badge: reservasProximas.length },
     { id: 'progreso', label: 'Progreso', icon: TrendingUp },
+    { id: 'coach', label: 'Tu coach', icon: UserCheck },
     { id: 'notas', label: 'Avisos', icon: Bell, badge: misNotas.length }
   ];
 
@@ -4898,7 +4950,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </section>
 
-      <div className="hidden sm:grid grid-cols-3 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
+      <div className="hidden sm:grid grid-cols-4 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4920,7 +4972,7 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav aria-label="Navegación principal del alumno" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-3 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
+      <nav aria-label="Navegación principal del alumno" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -5112,6 +5164,8 @@ function StudentDashboard({ session, profile, notify }) {
           </div>
         </div>
       )}
+
+      {activeTab === 'coach' && <CoachProfileCard />}
 
       {activeTab === 'notas' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
