@@ -64,7 +64,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.12.0 PRO';
+const APP_VERSION = 'v3.13.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -1774,7 +1774,6 @@ function CoachDashboard({ session, profile, notify }) {
     setRecDias((prev) => prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]);
   };
 
-  // PREVENCIÓN DE DUPLICIDAD AL PUBLICAR HORARIOS
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
     if (!recInicioFecha || !recFinFecha || recDias.length === 0) return;
