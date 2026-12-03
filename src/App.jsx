@@ -62,7 +62,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.1.0 PRO';
+const APP_VERSION = 'v3.2.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -512,11 +512,11 @@ function HelpModal({ isOpen, onClose }) {
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas (Antifraude)</h4>
-            <p>Puedes dejar tu puntuación de 1 a 5 estrellas solo en las clases a las que hayas asistido previamente, evitando valoraciones falsas.</p>
+            <p>Puedes dejar tu puntuación de 1 a 5 estrellas solo en las clases a las que hayas asistido previamente.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">📍 Mapa y Geolocalización en Dirección</h4>
-            <p>Utiliza el botón de ubicación en tu panel para convertir tus coordenadas GPS en una dirección exacta y abrir Google Maps.</p>
+            <h4 className="font-bold text-white text-sm">🏆 Contador de Clases del Mes</h4>
+            <p>En tu pantalla principal verás las clases acumuladas este mes para medir tu constancia rumbo a futuros rankings y competencias.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -1233,7 +1233,7 @@ export default function App() {
 }
 
 // ----------------------------------------------------
-// PERFIL Y SELECTOR DE TEMAS
+// PERFIL Y SELECTOR DE TEMAS (Incluye el Tope KG)
 // ----------------------------------------------------
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
@@ -1246,9 +1246,19 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [avatar, setAvatar] = useState(profile?.avatar || '💪');
   const [temaColor, setTemaColor] = useState(profile?.tema_color || 'emerald');
   const [nuevaClave, setNuevaClave] = useState('');
+  const [topeKgPerfil, setTopeKgPerfil] = useState(0);
 
   const temaActual = TEMAS[temaColor] || TEMAS.emerald;
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '🦁'];
+
+  useEffect(() => {
+    supabase.from('historial_cargas').select('peso_kg').eq('alumno_id', session.user.id).then(({ data }) => {
+      if (data && data.length > 0) {
+        const max = Math.max(...data.map(d => Number(d.peso_kg) || 0));
+        setTopeKgPerfil(max);
+      }
+    });
+  }, [session.user.id]);
 
   const guardarPerfil = async (e) => {
     e.preventDefault();
@@ -1281,16 +1291,25 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         <ArrowLeft className={`w-4 h-4 ${temaActual.textPrimary}`} /> Volver al Panel
       </button>
 
-      <div className={`bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 flex items-center gap-5 shadow-2xl`}>
-        <div className="w-20 h-20 bg-slate-950 ring-2 ring-white/20 rounded-3xl flex items-center justify-center text-4xl shrink-0">
-          {avatar}
+      <div className={`bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-2xl`}>
+        <div className="flex items-center gap-4">
+          <div className="w-20 h-20 bg-slate-950 ring-2 ring-white/20 rounded-3xl flex items-center justify-center text-4xl shrink-0">
+            {avatar}
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
+            <p className={`text-xs ${temaActual.textPrimary} font-semibold mt-1`}>{emailInput || session.user.email}</p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
-          <p className={`text-xs ${temaActual.textPrimary} font-semibold mt-1`}>{emailInput || session.user.email}</p>
+
+        {/* Tarjeta de Tope KG reubicada aquí en el perfil */}
+        <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-5 py-3 text-center shrink-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Trophy className="w-3.5 h-3.5 text-amber-400" /> Tope de Fuerza</p>
+          <p className={`text-2xl font-black ${temaActual.textPrimary} mt-0.5`}>{topeKgPerfil} kg</p>
         </div>
       </div>
 
+      {/* SELECTOR DE TEMA VISUAL */}
       <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4 shadow-xl">
         <h3 className="font-black text-base flex items-center gap-2 text-white"><Palette className="w-5 h-5 text-cyan-400" /> Personalización Visual de la App</h3>
         <p className="text-xs text-slate-400">Elige la paleta de colores para darle identidad propia a tu portal.</p>
@@ -2426,7 +2445,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Geolocalización Geocodificada y Reseñas)
+// DASHBOARD DEL ATLETA (Con Contador de Clases del Mes y Geolocalización)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2454,7 +2473,6 @@ function StudentDashboard({ session, profile, notify }) {
 
   useEffect(() => { fetchStudentData(); }, []);
 
-  // Función para obtener lat/lng y traducirlas a Dirección Real mediante Nominatim
   const solicitarYTraducirUbicacion = () => {
     if (!navigator.geolocation) {
       alert('Tu navegador no soporta geolocalización.');
@@ -2467,7 +2485,6 @@ function StudentDashboard({ session, profile, notify }) {
         const lng = position.coords.longitude;
 
         try {
-          // Llamada a API pública de OpenStreetMap (Geocodificación inversa)
           const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
           const data = await res.json();
           if (data && data.display_name) {
@@ -2484,7 +2501,7 @@ function StudentDashboard({ session, profile, notify }) {
       },
       (error) => {
         setCargandoUbicacion(false);
-        alert('No se pudo obtener la ubicación. Verifica los permisos de tu dispositivo.');
+        alert('No se pudo obtener la ubicación. Verifica los permisos.');
       },
       { enableHighAccuracy: true }
     );
@@ -2636,8 +2653,19 @@ function StudentDashboard({ session, profile, notify }) {
     else { notify('💬 Sensación enviada'); setEditandoFeedbackId(null); setTextoFeedback(''); fetchStudentData(); }
   };
 
+  // CÁLCULO DEL CONTADOR DE CLASES REALIZADAS EN EL MES ACTUAL
+  const clasesDelMes = useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    return misReservas.filter(r => {
+      if (!r.disponibilidad?.fecha) return false;
+      const [y, m] = r.disponibilidad.fecha.split('-').map(Number);
+      return y === currentYear && (m - 1) === currentMonth;
+    }).length;
+  }, [misReservas]);
+
   const proximaClase = misReservas.length > 0 ? misReservas[0] : null;
-  const maxPesoTotal = miHistorial.length > 0 ? Math.max(...miHistorial.map((h) => Number(h.peso_kg) || 0)) : 0;
 
   const guiasFiltradas = ejercicios.filter((ex) => {
     const matchCat = catFiltro === 'Todas' || ex.categoria?.includes(catFiltro);
@@ -2658,6 +2686,7 @@ function StudentDashboard({ session, profile, notify }) {
     <div className="space-y-6">
       <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
 
+      {/* HERO CARD CON EL CONTADOR DE CLASES DEL MES */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2677,18 +2706,18 @@ function StudentDashboard({ session, profile, notify }) {
 
           <div className="grid grid-cols-2 gap-3 shrink-0">
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sesiones</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Clases</p>
               <p className="text-xl font-black text-white mt-0.5">{misReservas.length}</p>
             </div>
+            {/* NUEVO CONTADOR DE CLASES DEL MES (Ideal para futuros rankings) */}
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tope Kg</p>
-              <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{maxPesoTotal} kg</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Award className="w-3 h-3 text-amber-400" /> Clases del Mes</p>
+              <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* MENÚ DE PESTAÑAS (CORREGIDO CON CONTRASTE Y VISIBILIDAD TOTAL) */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -2735,7 +2764,6 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'reservar' && (
         <div className="space-y-4">
-          {/* RADAR DE ENTRENAMIENTO (CON GEOCODIFICACIÓN INVERSA A DIRECCIÓN REAL) */}
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Navigation className="w-5 h-5" /></div>
