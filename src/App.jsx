@@ -31,7 +31,6 @@ import {
   ChevronRight,
   Activity,
   AlertCircle,
-  Calculator,
   MessageSquarePlus,
   FileText,
   Send,
@@ -904,72 +903,6 @@ function CoachAvailabilityEditModal({ block, tema, onClose, onSave }) {
             <button type="submit" className={`flex-1 rounded-xl bg-gradient-to-r ${tema.gradient} py-3 text-xs font-black text-slate-950`}>Guardar cambios</button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-}
-
-// ----------------------------------------------------
-// CALCULADORA DE DISCOS OLÍMPICOS
-// ----------------------------------------------------
-function PlateCalculator() {
-  const [pesoObjetivo, setPesoObjetivo] = useState(100);
-  const [pesoBarra, setPesoBarra] = useState(20);
-
-  const discosPorLado = useMemo(() => {
-    const objetivo = parseFloat(pesoObjetivo) || 0;
-    const barra = parseFloat(pesoBarra) || 0;
-    if (objetivo <= barra) return [];
-    let restantePorLado = (objetivo - barra) / 2;
-    const disponibles = [25, 20, 15, 10, 5, 2.5, 1.25];
-    const resultado = [];
-    for (const disco of disponibles) {
-      const cantidad = Math.floor(restantePorLado / disco + 0.0001);
-      if (cantidad > 0) {
-        resultado.push({ peso: disco, cantidad });
-        restantePorLado = +(restantePorLado - cantidad * disco).toFixed(2);
-      }
-    }
-    return resultado;
-  }, [pesoObjetivo, pesoBarra]);
-
-  const colorDisco = (kg) => {
-    if (kg === 25) return 'bg-rose-600 text-white ring-rose-400';
-    if (kg === 20) return 'bg-blue-600 text-white ring-blue-400';
-    if (kg === 15) return 'bg-amber-400 text-slate-950 ring-amber-300';
-    if (kg === 10) return 'bg-emerald-500 text-slate-950 ring-emerald-300';
-    return 'bg-slate-700 text-white ring-slate-500';
-  };
-
-  return (
-    <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-cyan-400 flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> Herramienta de Sala</span>
-          <h4 className="text-base font-black text-white mt-0.5">Calculadora de Discos</h4>
-        </div>
-        <select value={pesoBarra} onChange={(e) => setPesoBarra(Number(e.target.value))} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-emerald-500 cursor-pointer">
-          <option value={20} className="bg-slate-950 text-white">Barra Olímpica 20 kg</option>
-          <option value={15} className="bg-slate-950 text-white">Barra 15 kg</option>
-          <option value={10} className="bg-slate-950 text-white">Barra Z / 10 kg</option>
-          <option value={0} className="bg-slate-950 text-white">Sin barra</option>
-        </select>
-      </div>
-      <div>
-        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Peso Objetivo Total (kg)</label>
-        <input type="number" step="2.5" min="0" value={pesoObjetivo} onChange={(e) => setPesoObjetivo(e.target.value)} className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xl font-black text-emerald-400 focus:outline-none focus:ring-emerald-500" />
-      </div>
-      <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
-        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">Discos a cargar POR LADO:</p>
-        {discosPorLado.length === 0 ? <p className="text-xs text-slate-500">Solo barra vacía o peso inferior.</p> : (
-          <div className="flex flex-wrap gap-2">
-            {discosPorLado.map((d) => (
-              <div key={d.peso} className={`px-3.5 py-2 rounded-xl ring-1 text-xs font-black flex items-center gap-1.5 shadow-md ${colorDisco(d.peso)}`}>
-                <span>{d.cantidad}x</span><span>{d.peso} kg</span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -2127,6 +2060,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [fechaEntrenamiento, setFechaEntrenamiento] = useState(fechaLocalString());
   const [notasTecnicas, setNotasTecnicas] = useState('');
   const [planEditandoId, setPlanEditandoId] = useState(null);
+  const [modoRutinaMultiple, setModoRutinaMultiple] = useState(false);
   const [ejerciciosPendientes, setEjerciciosPendientes] = useState([]);
   const [guardandoRutina, setGuardandoRutina] = useState(false);
 
@@ -2259,6 +2193,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const limpiarFormularioEntrenamiento = () => {
     setPlanEditandoId(null);
+    setModoRutinaMultiple(false);
     setEjerciciosPendientes([]);
     setEjercicio('');
     setSeries(4);
@@ -2274,6 +2209,7 @@ function CoachDashboard({ session, profile, notify }) {
     if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
       return alert('No se puede editar un entrenamiento que ya tiene un resultado registrado.');
     }
+    setModoRutinaMultiple(false);
     setEjerciciosPendientes([]);
     setPlanEditandoId(plan.id);
     setEjercicio(plan.ejercicio);
@@ -2857,6 +2793,7 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const agregarEjercicioPendiente = () => {
+    if (!modoRutinaMultiple) return;
     if (!alumnoSeleccionado) return alert('Selecciona un alumno antes de agregar ejercicios.');
     const nuevoEjercicio = crearEjercicioDesdeFormulario();
     if (!nuevoEjercicio) return;
@@ -2903,10 +2840,9 @@ function CoachDashboard({ session, profile, notify }) {
       return;
     }
 
-    const rutina = [
-      ...ejerciciosPendientes,
-      ...(ejercicioActual ? [ejercicioActual] : [])
-    ];
+    const rutina = modoRutinaMultiple
+      ? [...ejerciciosPendientes, ...(ejercicioActual ? [ejercicioActual] : [])]
+      : (ejercicioActual ? [ejercicioActual] : []);
     if (rutina.length === 0) return alert('Agrega al menos un ejercicio a la rutina.');
 
     const alumnoAsignado = alumnos.find((alumno) => alumno.id === alumnoSeleccionado);
@@ -2916,11 +2852,15 @@ function CoachDashboard({ session, profile, notify }) {
 
     try {
       const { error } = await supabase.from('entrenamientos_asignados').insert(
-        rutina.map((item) => ({
-          ...item,
-          alumno_id: alumnoSeleccionado,
-          coach_id: session.user.id
-        }))
+        rutina.map((item) => {
+          const datosEjercicio = { ...item };
+          delete datosEjercicio.borradorId;
+          return {
+            ...datosEjercicio,
+            alumno_id: alumnoSeleccionado,
+            coach_id: session.user.id
+          };
+        })
       );
       if (error) {
         alert('No se pudo asignar la rutina: ' + error.message);
@@ -3565,11 +3505,30 @@ function CoachDashboard({ session, profile, notify }) {
                 </select>
                 {ejerciciosPendientes.length > 0 && (
                   <p className="text-xs text-slate-300">
-                    Alumno fijado para esta rutina.
+                    Hay ejercicios en borrador.
                     <button type="button" onClick={limpiarFormularioEntrenamiento} className="ml-1 font-bold text-cyan-300 hover:text-cyan-200">
-                      Descartar rutina y cambiar
+                      Descartarlos para salir del modo múltiple o cambiar de alumno
                     </button>
                   </p>
+                )}
+                {!planEditandoId && (
+                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-cyan-500/10 p-3 ring-1 ring-cyan-500/30">
+                    <input
+                      type="checkbox"
+                      checked={modoRutinaMultiple}
+                      disabled={modoRutinaMultiple && ejerciciosPendientes.length > 0}
+                      onChange={(e) => setModoRutinaMultiple(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-cyan-400 disabled:cursor-not-allowed"
+                    />
+                    <span>
+                      <span className="block text-sm font-bold text-cyan-100">¿Son varios ejercicios? Activa aquí</span>
+                      <span className="mt-1 block text-xs text-slate-300">
+                        {modoRutinaMultiple
+                          ? 'Agrega cada ejercicio a la lista y asigna toda la rutina al final.'
+                          : 'Activa esta opción para preparar y asignar varios ejercicios juntos.'}
+                      </span>
+                    </span>
+                  </label>
                 )}
                 <input type="text" required={Boolean(planEditandoId)} placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-2 gap-2">
@@ -3595,7 +3554,7 @@ function CoachDashboard({ session, profile, notify }) {
                   </label>
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" aria-label="Nota técnica, opcional" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder:text-slate-400" />
-                {!planEditandoId && (
+                {!planEditandoId && modoRutinaMultiple && (
                   <>
                     <button
                       type="button"
@@ -3603,7 +3562,7 @@ function CoachDashboard({ session, profile, notify }) {
                       disabled={!alumnoSeleccionado || guardandoRutina}
                       className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-500/10 px-4 py-3 text-sm font-bold text-cyan-300 ring-1 ring-cyan-500/30 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <Plus className="h-4 w-4" /> Agregar ejercicio a la rutina
+                      <Plus className="h-4 w-4" /> Agregar ejercicio sin asignarlo todavía
                     </button>
                     {ejerciciosPendientes.length > 0 && (
                       <div className="space-y-2 rounded-2xl bg-slate-950/70 p-3 ring-1 ring-white/10">
@@ -3637,7 +3596,13 @@ function CoachDashboard({ session, profile, notify }) {
                 )}
                 <div className="flex gap-2">
                   <button type="submit" disabled={guardandoRutina} className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl text-sm active:scale-[0.98] transition-all shadow-lg disabled:cursor-wait disabled:opacity-60`}>
-                    {planEditandoId ? 'Guardar cambios' : guardandoRutina ? 'Asignando rutina...' : 'Asignar rutina'}
+                    {planEditandoId
+                      ? 'Guardar cambios'
+                      : guardandoRutina
+                        ? 'Asignando rutina...'
+                        : modoRutinaMultiple
+                          ? `Asignar rutina (${ejerciciosPendientes.length + (ejercicio.trim() ? 1 : 0)} ejercicios)`
+                          : 'Asignar entrenamiento'}
                   </button>
                   {planEditandoId && (
                     <button type="button" onClick={limpiarFormularioEntrenamiento} className="px-4 bg-slate-800 text-white font-bold rounded-2xl text-xs">
@@ -3647,7 +3612,6 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
               </form>
             </div>
-            <PlateCalculator />
           </div>
 
           <div className="space-y-4">
@@ -4256,7 +4220,6 @@ function StudentDashboard({ session, profile, notify }) {
             )}
           </section>
           {miHistorial.length > 0 && <ProgressChart records={miHistorial} tema={temaActual} />}
-          <PlateCalculator />
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
             <h3 className="text-lg font-black mb-4 text-white">Mi Historial de Levantamientos</h3>
             {miHistorial.length === 0 ? (
