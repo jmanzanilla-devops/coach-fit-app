@@ -657,6 +657,63 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify, onSubmitted }) {
   );
 }
 
+function WorkoutResultModal({ plan, onClose, onSubmit, tema, guardando }) {
+  const [series, setSeries] = useState(String(plan?.series || 1));
+  const [repeticiones, setRepeticiones] = useState(String(plan?.repeticiones || 1));
+  const [pesoKg, setPesoKg] = useState(
+    plan?.peso_objetivo_kg == null ? '' : String(plan.peso_objetivo_kg)
+  );
+  const [rpe, setRpe] = useState(String(plan?.rpe_objetivo || 8));
+  const [sensacion, setSensacion] = useState('');
+
+  if (!plan) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-slate-900 ring-1 ring-white/20 rounded-3xl p-6 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h3 className="text-base font-black text-white">Registrar entrenamiento realizado</h3>
+            <p className={`text-xs font-bold mt-1 ${tema.textPrimary}`}>{plan.ejercicio}</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white rounded-xl bg-white/5"><X className="w-4 h-4" /></button>
+        </div>
+
+        <p className="text-xs text-slate-400">
+          Tu coach indicó {plan.series} × {plan.repeticiones}
+          {plan.peso_objetivo_kg != null ? ` con ${plan.peso_objetivo_kg} kg` : ''}. Registra lo que realmente hiciste.
+        </p>
+
+        <form onSubmit={(e) => onSubmit(e, { series, repeticiones, pesoKg, rpe, sensacion })} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[10px] font-bold uppercase text-slate-400">Series realizadas
+              <input type="number" min="1" step="1" required value={series} onChange={(e) => setSeries(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </label>
+            <label className="text-[10px] font-bold uppercase text-slate-400">Reps realizadas
+              <input type="number" min="1" step="1" required value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[10px] font-bold uppercase text-slate-400">Peso real (kg)
+              <input type="number" min="0" step="0.5" required value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </label>
+            <label className="text-[10px] font-bold uppercase text-slate-400">Esfuerzo (RPE)
+              <input type="number" min="1" max="10" step="1" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </label>
+          </div>
+          <textarea rows="2" value={sensacion} onChange={(e) => setSensacion(e.target.value)} placeholder="Sensación o comentario (opcional)" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="flex-1 bg-slate-800 text-white font-bold py-3 rounded-xl text-xs">Volver</button>
+            <button type="submit" disabled={guardando} className={`flex-1 bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3 rounded-xl text-xs disabled:opacity-50`}>
+              {guardando ? 'Guardando...' : 'Guardar resultado'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ----------------------------------------------------
 // MODAL DE CANCELACIÓN CON MOTIVO Y REPOSICIÓN (Para el Coach)
 // ----------------------------------------------------
@@ -1359,7 +1416,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '🦁'];
 
   useEffect(() => {
-    supabase.from('historial_cargas').select('peso_kg').eq('alumno_id', session.user.id).then(({ data }) => {
+    supabase.from('historial_cargas').select('peso_kg').eq('alumno_id', session.user.id).eq('origen', 'alumno').then(({ data }) => {
       if (data && data.length > 0) {
         const max = Math.max(...data.map(d => Number(d.peso_kg) || 0));
         setTopeKgPerfil(max);
@@ -1615,7 +1672,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack }) {
 // ----------------------------------------------------
 // CARGA EXCEL
 // ----------------------------------------------------
-function CoachCargaExcelView({ alumnos = [], tema, notify, onBack }) {
+function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onImported }) {
   const [archivo, setArchivo] = useState(null);
   const [cargando, setCargando] = useState(false);
 
@@ -1638,22 +1695,25 @@ function CoachCargaExcelView({ alumnos = [], tema, notify, onBack }) {
           const emailAlumno = row.Email || row.Correo;
           const alumnoEncontrado = alumnos.find(a => a.email?.toLowerCase() === emailAlumno?.toLowerCase());
 
-          if (alumnoEncontrado && row.Ejercicio && row.Peso) {
-            await supabase.from('historial_cargas').insert([{
+          if (alumnoEncontrado && row.Ejercicio) {
+            const { error } = await supabase.from('entrenamientos_asignados').insert([{
+              coach_id: session.user.id,
               alumno_id: alumnoEncontrado.id,
               ejercicio: row.Ejercicio,
               series: parseInt(row.Series) || 4,
               repeticiones: parseInt(row.Reps) || 10,
-              peso_kg: parseFloat(row.Peso) || 0,
-              rpe: parseInt(row.RPE) || 8,
+              peso_objetivo_kg: row.Peso === undefined || row.Peso === '' ? null : parseFloat(row.Peso),
+              rpe_objetivo: parseInt(row.RPE) || 8,
               notas_tecnicas: row.Notas || null,
-              fecha: parseExcelDate(row.Fecha) || new Date().toISOString().split('T')[0]
+              fecha: parseExcelDate(row.Fecha) || fechaLocalString()
             }]);
+            if (error) throw new Error(`Error asignando ${row.Ejercicio} a ${alumnoEncontrado.nombre}: ${error.message}`);
             count++;
           }
         }
 
         notify(`📊 ¡Importación completada! ${count} registros cargados.`);
+        onImported?.();
         setArchivo(null);
       } catch (err) {
         alert('Error procesando el archivo: ' + err.message);
@@ -1675,7 +1735,7 @@ function CoachCargaExcelView({ alumnos = [], tema, notify, onBack }) {
           <div className="p-3 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Upload className="w-6 h-6" /></div>
           <div>
             <h3 className="text-lg font-black text-white">Carga Masiva por Excel</h3>
-            <p className="text-xs text-slate-400">Columnas requeridas: Email, Ejercicio, Series, Reps, Peso, RPE, Fecha</p>
+            <p className="text-xs text-slate-400">Columnas: Email, Ejercicio, Series, Reps, Peso objetivo, RPE objetivo, Fecha, Notas</p>
           </div>
         </div>
 
@@ -1695,7 +1755,7 @@ function CoachCargaExcelView({ alumnos = [], tema, notify, onBack }) {
             disabled={cargando || !archivo}
             className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-lg`}
           >
-            {cargando ? 'Procesando Planilla...' : 'Sincronizar Registros'}
+            {cargando ? 'Procesando Planilla...' : 'Asignar Entrenamientos'}
           </button>
         </form>
       </div>
@@ -1713,6 +1773,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [reservas, setReservas] = useState([]);
   const [alumnos, setAlumnos] = useState([]);
   const [historialAlumno, setHistorialAlumno] = useState([]);
+  const [entrenamientosAlumno, setEntrenamientosAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
@@ -1752,6 +1813,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [repeticiones, setRepeticiones] = useState(10);
   const [pesoKg, setPesoKg] = useState('');
   const [rpe, setRpe] = useState(8);
+  const [fechaEntrenamiento, setFechaEntrenamiento] = useState(fechaLocalString());
   const [notasTecnicas, setNotasTecnicas] = useState('');
 
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
@@ -1772,11 +1834,6 @@ function CoachDashboard({ session, profile, notify }) {
 
   useEffect(() => { fetchCoachData(); }, []);
 
-  useEffect(() => {
-    if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
-    else setHistorialAlumno([]);
-  }, [alumnoSeleccionado]);
-
   const fetchCoachData = async () => {
     const { data: disp } = await supabase.from('disponibilidad').select('*').order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
     if (disp) setDisponibilidad(disp);
@@ -1795,8 +1852,14 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const fetchHistorialAlumno = async (alumnoId) => {
-    const { data } = await supabase.from('historial_cargas').select('*').eq('alumno_id', alumnoId).order('fecha', { ascending: false });
-    if (data) setHistorialAlumno(data);
+    const [resultadosResponse, entrenamientosResponse] = await Promise.all([
+      supabase.from('historial_cargas').select('*').eq('alumno_id', alumnoId).eq('origen', 'alumno').order('fecha', { ascending: false }),
+      supabase.from('entrenamientos_asignados').select('*').eq('alumno_id', alumnoId).eq('coach_id', session.user.id).order('fecha', { ascending: false })
+    ]);
+    if (resultadosResponse.error) alert('No se pudieron cargar los resultados del atleta: ' + resultadosResponse.error.message);
+    else setHistorialAlumno(resultadosResponse.data || []);
+    if (entrenamientosResponse.error) alert('No se pudieron cargar los entrenamientos asignados. Revisa que la migración de base de datos esté aplicada: ' + entrenamientosResponse.error.message);
+    else setEntrenamientosAlumno(entrenamientosResponse.data || []);
   };
 
   const toggleDiaRecurrente = (diaNum) => {
@@ -2123,12 +2186,33 @@ function CoachDashboard({ session, profile, notify }) {
   const registrarCarga = async (e) => {
     e.preventDefault();
     if (!alumnoSeleccionado) return;
-    const { error } = await supabase.from('historial_cargas').insert([
-      { alumno_id: alumnoSeleccionado, ejercicio, series: parseInt(series), repeticiones: parseInt(repeticiones), peso_kg: parseFloat(pesoKg), rpe: parseInt(rpe), notas_tecnicas: notasTecnicas || null }
-    ]);
+    const seriesObjetivo = parseInt(series, 10);
+    const repeticionesObjetivo = parseInt(repeticiones, 10);
+    const pesoObjetivo = pesoKg === '' ? null : parseFloat(pesoKg);
+    const rpeObjetivo = parseInt(rpe, 10);
+    if (!ejercicio.trim() || !fechaEntrenamiento || fechaEntrenamiento < fechaLocalString() ||
+      !Number.isInteger(seriesObjetivo) || seriesObjetivo < 1 ||
+      !Number.isInteger(repeticionesObjetivo) || repeticionesObjetivo < 1) {
+      return alert('Completa el ejercicio, la fecha, las series y las repeticiones.');
+    }
+    if ((pesoObjetivo !== null && (!Number.isFinite(pesoObjetivo) || pesoObjetivo < 0)) ||
+      !Number.isInteger(rpeObjetivo) || rpeObjetivo < 1 || rpeObjetivo > 10) {
+      return alert('Revisa el peso objetivo y el RPE (de 1 a 10).');
+    }
+    const { error } = await supabase.from('entrenamientos_asignados').insert([{
+      coach_id: session.user.id,
+      alumno_id: alumnoSeleccionado,
+      ejercicio: ejercicio.trim(),
+      series: seriesObjetivo,
+      repeticiones: repeticionesObjetivo,
+      peso_objetivo_kg: pesoObjetivo,
+      rpe_objetivo: rpeObjetivo,
+      fecha: fechaEntrenamiento,
+      notas_tecnicas: notasTecnicas.trim() || null
+    }]);
     if (error) alert(error.message);
     else {
-      notify('¡Marca registrada!');
+      notify('¡Entrenamiento asignado al alumno!');
       setEjercicio(''); setPesoKg(''); setNotasTecnicas('');
       fetchHistorialAlumno(alumnoSeleccionado);
     }
@@ -2243,7 +2327,16 @@ function CoachDashboard({ session, profile, notify }) {
   }
 
   if (subView === 'excel') {
-    return <CoachCargaExcelView alumnos={alumnos} tema={temaActual} notify={notify} onBack={() => setSubView(null)} />;
+    return (
+      <CoachCargaExcelView
+        session={session}
+        alumnos={alumnos}
+        tema={temaActual}
+        notify={notify}
+        onBack={() => setSubView(null)}
+        onImported={() => alumnoSeleccionado && fetchHistorialAlumno(alumnoSeleccionado)}
+      />
+    );
   }
 
   return (
@@ -2619,7 +2712,7 @@ function CoachDashboard({ session, profile, notify }) {
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
                 <h2 className="text-base font-black text-white">Importar Planilla Excel</h2>
-                <p className="text-xs text-slate-400">Carga masiva de levantamientos</p>
+                <p className="text-xs text-slate-400">Asignación masiva de entrenamientos</p>
               </div>
               <button
                 onClick={() => setSubView('excel')}
@@ -2630,21 +2723,42 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
 
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-              <h2 className="text-lg font-black text-white">Registrar Marca / PR Manual</h2>
+              <h2 className="text-lg font-black text-white">Asignar entrenamiento al alumno</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
-                <select value={alumnoSeleccionado} onChange={(e) => setAlumnoSeleccionado(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500">
+                <select
+                  value={alumnoSeleccionado}
+                  onChange={(e) => {
+                    const alumnoId = e.target.value;
+                    setAlumnoSeleccionado(alumnoId);
+                    if (alumnoId) fetchHistorialAlumno(alumnoId);
+                    else {
+                      setHistorialAlumno([]);
+                      setEntrenamientosAlumno([]);
+                    }
+                  }}
+                  required
+                  className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
+                >
                   <option value="" className="bg-slate-950 text-white">-- Selecciona un alumno --</option>
                   {alumnos.map((a) => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
                 </select>
                 <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Fecha indicada
+                    <input type="date" required min={fechaLocalString()} value={fechaEntrenamiento} onChange={(e) => setFechaEntrenamiento(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  </label>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">RPE objetivo
+                    <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  </label>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" min="1" step="1" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" min="1" step="1" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" min="0" step="0.5" placeholder="Kg objetivo (opcional)" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
-                  Guardar Levantamiento
+                  Asignar Entrenamiento
                 </button>
               </form>
             </div>
@@ -2654,11 +2768,40 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="space-y-4">
             {historialAlumno.length > 0 && <ProgressChart records={historialAlumno} tema={temaActual} />}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
-              <h2 className="text-base font-black mb-3 text-white">Historial y Sensaciones del Atleta</h2>
+              <h2 className="text-base font-black mb-3 text-white">Entrenamientos asignados</h2>
+              {!alumnoSeleccionado ? (
+                <p className="text-xs text-slate-400">Selecciona un alumno para revisar sus entrenamientos.</p>
+              ) : entrenamientosAlumno.length === 0 ? (
+                <p className="text-xs text-slate-400">Aún no hay entrenamientos asignados a este alumno.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {entrenamientosAlumno.map((plan) => {
+                    const realizado = historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id);
+                    return (
+                      <div key={plan.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className={`text-sm font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
+                            <p className="text-[11px] text-slate-400">{plan.fecha} • {plan.series} × {plan.repeticiones} reps</p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-xs font-bold text-white">{plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg`}</p>
+                            <p className={`text-[10px] font-bold mt-1 ${realizado ? 'text-emerald-300' : 'text-amber-300'}`}>{realizado ? 'Resultado recibido' : 'Pendiente'}</p>
+                          </div>
+                        </div>
+                        {plan.notas_tecnicas && <p className="text-[11px] text-slate-300 mt-2">{plan.notas_tecnicas}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+              <h2 className="text-base font-black mb-3 text-white">Resultados reales del atleta</h2>
               {!alumnoSeleccionado ? (
                 <p className="text-xs text-slate-400">Selecciona un alumno arriba para ver su gráfico y registros automáticamente.</p>
               ) : historialAlumno.length === 0 ? (
-                <p className="text-xs text-slate-400">Este alumno aún no tiene levantamientos registrados.</p>
+                <p className="text-xs text-slate-400">Este alumno aún no ha registrado resultados.</p>
               ) : (
                 <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                   {historialAlumno.map((h) => (
@@ -2753,6 +2896,7 @@ function StudentDashboard({ session, profile, notify }) {
   const [disponibilidad, setDisponibilidad] = useState([]);
   const [misReservas, setMisReservas] = useState([]);
   const [miHistorial, setMiHistorial] = useState([]);
+  const [misEntrenamientos, setMisEntrenamientos] = useState([]);
   const [misNotas, setMisNotas] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
@@ -2772,6 +2916,8 @@ function StudentDashboard({ session, profile, notify }) {
 
   const [editandoFeedbackId, setEditandoFeedbackId] = useState(null);
   const [textoFeedback, setTextoFeedback] = useState('');
+  const [planACompletar, setPlanACompletar] = useState(null);
+  const [guardandoResultado, setGuardandoResultado] = useState(false);
 
   useEffect(() => { fetchStudentData(); }, []);
 
@@ -2883,8 +3029,17 @@ function StudentDashboard({ session, profile, notify }) {
     const { data: resenas } = await supabase.from('resenas_clases').select('reserva_id').eq('alumno_id', session.user.id);
     if (resenas) setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
 
-    const { data: hist } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).order('fecha', { ascending: false });
-    if (hist) setMiHistorial(hist);
+    const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
+    if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
+    else setMiHistorial(hist || []);
+
+    const { data: entrenamientos, error: errorEntrenamientos } = await supabase
+      .from('entrenamientos_asignados')
+      .select('*')
+      .eq('alumno_id', session.user.id)
+      .order('fecha', { ascending: true });
+    if (errorEntrenamientos) alert('No se pudieron cargar tus entrenamientos. Revisa que la migración de base de datos esté aplicada: ' + errorEntrenamientos.message);
+    else setMisEntrenamientos(entrenamientos || []);
 
     const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
     if (notas) setMisNotas(notas);
@@ -3009,6 +3164,36 @@ function StudentDashboard({ session, profile, notify }) {
     else { notify('💬 Sensación enviada'); setEditandoFeedbackId(null); setTextoFeedback(''); fetchStudentData(); }
   };
 
+  const guardarResultadoEntrenamiento = async (e, resultado) => {
+    e.preventDefault();
+    if (!planACompletar || guardandoResultado) return;
+    setGuardandoResultado(true);
+    const { error } = await supabase.from('historial_cargas').insert([{
+      alumno_id: session.user.id,
+      entrenamiento_asignado_id: planACompletar.id,
+      origen: 'alumno',
+      ejercicio: planACompletar.ejercicio,
+      fecha: fechaLocalString(),
+      series: parseInt(resultado.series, 10),
+      repeticiones: parseInt(resultado.repeticiones, 10),
+      peso_kg: parseFloat(resultado.pesoKg),
+      rpe: parseInt(resultado.rpe, 10),
+      notas_tecnicas: planACompletar.notas_tecnicas,
+      feedback_alumno: resultado.sensacion.trim() || null
+    }]);
+
+    if (error) {
+      alert(error.code === '23505'
+        ? 'Este entrenamiento ya tiene un resultado registrado.'
+        : 'No se pudo guardar el resultado: ' + error.message);
+    } else {
+      notify('💪 Resultado real guardado en tu progreso');
+      setPlanACompletar(null);
+      await fetchStudentData();
+    }
+    setGuardandoResultado(false);
+  };
+
   // CÁLCULO ESTRICTO DE CLASES REALIZADAS DEL MES (Solo cuenta si la fecha/hora de fin ya pasó)
   const clasesDelMes = useMemo(() => {
     const ahora = fechaActual;
@@ -3090,6 +3275,16 @@ function StudentDashboard({ session, profile, notify }) {
         notify={notify}
         onSubmitted={(reservaId) => setResenasEnviadas((prev) => [...new Set([...prev, reservaId])])}
       />
+      {planACompletar && (
+        <WorkoutResultModal
+          key={planACompletar.id}
+          plan={planACompletar}
+          onClose={() => setPlanACompletar(null)}
+          onSubmit={guardarResultadoEntrenamiento}
+          tema={temaActual}
+          guardando={guardandoResultado}
+        />
+      )}
 
       {/* HERO CARD DE ATLETA - TEMPORIZADOR Y RECORDATORIOS */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
@@ -3270,6 +3465,37 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'progreso' && (
         <div className="space-y-5">
+          <section className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-3">
+            <div>
+              <h3 className="text-lg font-black text-white">Entrenamientos indicados por tu coach</h3>
+              <p className="text-xs text-slate-400 mt-1">Las cargas planificadas no cuentan como récord. Registra el resultado real al completar cada ejercicio.</p>
+            </div>
+            {misEntrenamientos.length === 0 ? (
+              <p className="text-xs text-slate-400 bg-slate-950/60 rounded-2xl p-4">Tu coach todavía no te ha asignado entrenamientos.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {misEntrenamientos.map((plan) => {
+                  const completado = miHistorial.some((registro) => registro.entrenamiento_asignado_id === plan.id);
+                  return (
+                    <div key={plan.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p className={`font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
+                        <p className="text-xs text-slate-300 mt-0.5">{plan.fecha} • {plan.series} × {plan.repeticiones} reps • {plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg objetivo`}</p>
+                        {plan.notas_tecnicas && <p className="text-xs text-slate-400 mt-1">{plan.notas_tecnicas}</p>}
+                      </div>
+                      {completado ? (
+                        <span className="px-3 py-2 text-emerald-300 text-xs font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Resultado registrado</span>
+                      ) : (
+                        <button onClick={() => setPlanACompletar(plan)} className={`px-3.5 py-2 bg-gradient-to-r ${temaActual.gradient} text-slate-950 text-xs font-black rounded-xl active:scale-95 transition-all`}>
+                          Registrar resultado real
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
           {miHistorial.length > 0 && <ProgressChart records={miHistorial} tema={temaActual} />}
           <PlateCalculator />
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
