@@ -60,7 +60,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v2.6.0 PRO';
+const APP_VERSION = 'v2.6.1 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -70,6 +70,7 @@ const TEMAS = {
     hoverRing: 'hover:ring-emerald-500/60',
     bgBtn: 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-emerald-500/20',
     textPrimary: 'text-emerald-400',
+    gradient: 'from-emerald-500 to-teal-400',
     badge: 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
   },
   cyber: {
@@ -78,6 +79,7 @@ const TEMAS = {
     hoverRing: 'hover:ring-cyan-500/60',
     bgBtn: 'bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 shadow-cyan-500/20',
     textPrimary: 'text-cyan-400',
+    gradient: 'from-cyan-500 to-blue-500',
     badge: 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30'
   },
   crimson: {
@@ -86,6 +88,7 @@ const TEMAS = {
     hoverRing: 'hover:ring-rose-500/60',
     bgBtn: 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-rose-500/20',
     textPrimary: 'text-rose-400',
+    gradient: 'from-rose-500 to-orange-500',
     badge: 'bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30'
   },
   gold: {
@@ -94,6 +97,7 @@ const TEMAS = {
     hoverRing: 'hover:ring-amber-500/60',
     bgBtn: 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-amber-500/20',
     textPrimary: 'text-amber-400',
+    gradient: 'from-amber-400 to-yellow-500',
     badge: 'bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30'
   }
 };
@@ -186,7 +190,7 @@ function formatHoraMensaje(isoStr) {
 }
 
 // ----------------------------------------------------
-// CHAT EN VIVO CON SOPORTE DE TEMA
+// CHAT EN VIVO REDISEÑADO
 // ----------------------------------------------------
 function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
   const isCoach = profile?.rol === 'coach';
@@ -1995,14 +1999,23 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      {/* BARRA DE NAVEGACIÓN FLOTANTE */}
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/10 shadow-xl">
+      {/* BARRA DE NAVEGACIÓN FLOTANTE (CORREGIDA CON TEXTO BLANCO/CLARO Y VISIBILIDAD TOTAL) */}
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-400 hover:text-white'}`}>
-              <Icon className="w-4 h-4" /><span>{t.label}</span>
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                active
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
+                  : 'text-slate-200 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
             </button>
           );
         })}
@@ -2013,8 +2026,15 @@ function CoachDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? `${temaActual.textPrimary} bg-white/5` : 'text-slate-500'}`}>
-              <Icon className="w-4 h-4 mb-0.5" /><span className="text-[9px] font-bold">{t.label}</span>
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${
+                active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span className="text-[9px] font-bold">{t.label}</span>
             </button>
           );
         })}
@@ -2034,7 +2054,7 @@ function CoachDashboard({ session, profile, notify }) {
               </button>
               <div className="flex gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                 {[{ id: 'hoy', label: 'Hoy' }, { id: 'proximas', label: 'Próximas' }, { id: 'todas', label: 'Todas' }].map((f) => (
-                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'text-slate-400'}`}>
+                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'text-slate-300 hover:text-white'}`}>
                     {f.label}
                   </button>
                 ))}
@@ -2088,7 +2108,7 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-white/15 ring-white/40 text-white' : 'bg-slate-950 ring-white/5 text-slate-500'}`}>
+                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-white/15 ring-white/40 text-white' : 'bg-slate-950 ring-white/5 text-slate-400'}`}>
                       {d.label}
                     </button>
                   ))}
@@ -2113,7 +2133,7 @@ function CoachDashboard({ session, profile, notify }) {
               </form>
             </div>
 
-            {/* ASIGNACIÓN DIRECTA 1 A 1 (Independiente y Optimizada) */}
+            {/* ASIGNACIÓN DIRECTA 1 A 1 */}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa 1 a 1 (Sin Bloques Previos)
@@ -2537,13 +2557,22 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/80 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/10 shadow-xl">
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-400 hover:text-white'}`}>
-              <Icon className="w-4 h-4" /><span>{t.label}</span>
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                active
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
+                  : 'text-slate-200 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
             </button>
           );
         })}
@@ -2554,8 +2583,15 @@ function StudentDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? `${temaActual.textPrimary} bg-white/5` : 'text-slate-500'}`}>
-              <Icon className="w-4 h-4 mb-0.5" /><span className="text-[9px] font-bold">{t.label}</span>
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${
+                active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span className="text-[9px] font-bold">{t.label}</span>
             </button>
           );
         })}
