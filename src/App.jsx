@@ -2964,6 +2964,11 @@ function CoachDashboard({ session, profile, notify }) {
     return fin !== null && fin <= fechaActual;
   }), [reservas, fechaActual]);
 
+  const reservasActivas = useMemo(() => reservas.filter((r) => {
+    const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
+    return fin !== null && fin > fechaActual;
+  }), [reservas, fechaActual]);
+
   const esClaseFinalizada = (reserva) => {
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
     return fin !== null && fin <= fechaActual;
@@ -3071,7 +3076,7 @@ function CoachDashboard({ session, profile, notify }) {
         >
           <div className="flex items-center gap-4">
             <div className={`p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform`}><Flame className="w-7 h-7" /></div>
-            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-2xl font-black text-white">{reservas.length}</p></div>
+            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Reservas activas</p><p className="text-2xl font-black text-white">{reservasActivas.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
