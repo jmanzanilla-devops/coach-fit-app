@@ -23,6 +23,7 @@ import {
   Clock,
   TrendingUp,
   Trash,
+  Pencil,
   Search,
   MapPin,
   Flame,
@@ -1152,9 +1153,6 @@ export default function App() {
                 <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
                   <TrendingUp className="w-3 h-3 text-cyan-400" /> Curva PRs
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
-                  <MessageCircle className="w-3 h-3 text-amber-400" /> Chat Directo
-                </span>
               </div>
             </div>
 
@@ -1815,6 +1813,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [rpe, setRpe] = useState(8);
   const [fechaEntrenamiento, setFechaEntrenamiento] = useState(fechaLocalString());
   const [notasTecnicas, setNotasTecnicas] = useState('');
+  const [planEditandoId, setPlanEditandoId] = useState(null);
 
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
   const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior');
@@ -1860,6 +1859,60 @@ function CoachDashboard({ session, profile, notify }) {
     else setHistorialAlumno(resultadosResponse.data || []);
     if (entrenamientosResponse.error) alert('No se pudieron cargar los entrenamientos asignados. Revisa que la migración de base de datos esté aplicada: ' + entrenamientosResponse.error.message);
     else setEntrenamientosAlumno(entrenamientosResponse.data || []);
+  };
+
+  const limpiarFormularioEntrenamiento = () => {
+    setPlanEditandoId(null);
+    setEjercicio('');
+    setSeries(4);
+    setRepeticiones(10);
+    setPesoKg('');
+    setRpe(8);
+    setFechaEntrenamiento(fechaLocalString());
+    setNotasTecnicas('');
+  };
+
+  const iniciarEdicionEntrenamiento = (plan) => {
+    if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
+      return alert('No se puede editar un entrenamiento que ya tiene un resultado registrado.');
+    }
+    setPlanEditandoId(plan.id);
+    setEjercicio(plan.ejercicio);
+    setSeries(String(plan.series));
+    setRepeticiones(String(plan.repeticiones));
+    setPesoKg(plan.peso_objetivo_kg == null ? '' : String(plan.peso_objetivo_kg));
+    setRpe(String(plan.rpe_objetivo || 8));
+    setFechaEntrenamiento(plan.fecha);
+    setNotasTecnicas(plan.notas_tecnicas || '');
+  };
+
+  const eliminarEntrenamientoAsignado = async (plan) => {
+    if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
+      return alert('No se puede eliminar un entrenamiento que ya tiene un resultado registrado.');
+    }
+    if (!confirm(`¿Eliminar el entrenamiento "${plan.ejercicio}" asignado a este alumno?`)) return;
+
+    const { data, error } = await supabase
+      .from('entrenamientos_asignados')
+      .delete()
+      .eq('id', plan.id)
+      .eq('coach_id', session.user.id)
+      .eq('alumno_id', alumnoSeleccionado)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      alert('No se pudo eliminar el entrenamiento: ' + error.message);
+      return;
+    }
+    if (!data) {
+      alert('No se encontró el entrenamiento o no tienes permiso para eliminarlo.');
+      return;
+    }
+
+    if (planEditandoId === plan.id) limpiarFormularioEntrenamiento();
+    notify('Entrenamiento eliminado');
+    await fetchHistorialAlumno(alumnoSeleccionado);
   };
 
   const toggleDiaRecurrente = (diaNum) => {
@@ -2199,8 +2252,7 @@ function CoachDashboard({ session, profile, notify }) {
       !Number.isInteger(rpeObjetivo) || rpeObjetivo < 1 || rpeObjetivo > 10) {
       return alert('Revisa el peso objetivo y el RPE (de 1 a 10).');
     }
-    const { error } = await supabase.from('entrenamientos_asignados').insert([{
-      coach_id: session.user.id,
+    const entrenamiento = {
       alumno_id: alumnoSeleccionado,
       ejercicio: ejercicio.trim(),
       series: seriesObjetivo,
@@ -2209,13 +2261,35 @@ function CoachDashboard({ session, profile, notify }) {
       rpe_objetivo: rpeObjetivo,
       fecha: fechaEntrenamiento,
       notas_tecnicas: notasTecnicas.trim() || null
-    }]);
-    if (error) alert(error.message);
-    else {
-      notify('¡Entrenamiento asignado al alumno!');
-      setEjercicio(''); setPesoKg(''); setNotasTecnicas('');
-      fetchHistorialAlumno(alumnoSeleccionado);
+    };
+
+    const response = planEditandoId
+      ? await supabase
+        .from('entrenamientos_asignados')
+        .update(entrenamiento)
+        .eq('id', planEditandoId)
+        .eq('coach_id', session.user.id)
+        .eq('alumno_id', alumnoSeleccionado)
+        .select('id')
+        .maybeSingle()
+      : await supabase.from('entrenamientos_asignados')
+        .insert([{ ...entrenamiento, coach_id: session.user.id }])
+        .select('id')
+        .single();
+    const { data: guardado, error } = response;
+
+    if (error) {
+      alert(planEditandoId ? 'No se pudo actualizar el entrenamiento: ' + error.message : error.message);
+      return;
     }
+    if (!guardado) {
+      alert('El entrenamiento ya no existe o no tienes permiso para modificarlo.');
+      return;
+    }
+
+    notify(planEditandoId ? 'Entrenamiento actualizado' : '¡Entrenamiento asignado al alumno!');
+    limpiarFormularioEntrenamiento();
+    await fetchHistorialAlumno(alumnoSeleccionado);
   };
 
   const crearEjercicioGuia = async (e) => {
@@ -2317,7 +2391,6 @@ function CoachDashboard({ session, profile, notify }) {
     { id: 'agenda', label: 'Agenda', icon: Calendar, badge: reservasFiltradas.length },
     { id: 'horarios', label: 'Horarios', icon: Clock, badge: disponibilidad.length },
     { id: 'cargas', label: 'Cargas', icon: Dumbbell },
-    { id: 'chat', label: 'Chat', icon: MessageCircle },
     { id: 'guias', label: 'Guías', icon: BookOpen },
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
@@ -2405,7 +2478,7 @@ function CoachDashboard({ session, profile, notify }) {
       </div>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-5 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2426,7 +2499,7 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-5 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2723,7 +2796,7 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
 
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-              <h2 className="text-lg font-black text-white">Asignar entrenamiento al alumno</h2>
+              <h2 className="text-lg font-black text-white">{planEditandoId ? 'Editar entrenamiento asignado' : 'Asignar entrenamiento al alumno'}</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
                 <select
                   value={alumnoSeleccionado}
@@ -2737,6 +2810,7 @@ function CoachDashboard({ session, profile, notify }) {
                     }
                   }}
                   required
+                  disabled={Boolean(planEditandoId)}
                   className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                 >
                   <option value="" className="bg-slate-950 text-white">-- Selecciona un alumno --</option>
@@ -2757,9 +2831,16 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="number" min="0" step="0.5" placeholder="Kg objetivo (opcional)" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-                <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
-                  Asignar Entrenamiento
-                </button>
+                <div className="flex gap-2">
+                  <button type="submit" className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
+                    {planEditandoId ? 'Guardar cambios' : 'Asignar Entrenamiento'}
+                  </button>
+                  {planEditandoId && (
+                    <button type="button" onClick={limpiarFormularioEntrenamiento} className="px-4 bg-slate-800 text-white font-bold rounded-2xl text-xs">
+                      Cancelar
+                    </button>
+                  )}
+                </div>
               </form>
             </div>
             <PlateCalculator />
@@ -2787,6 +2868,24 @@ function CoachDashboard({ session, profile, notify }) {
                           <div className="text-right shrink-0">
                             <p className="text-xs font-bold text-white">{plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg`}</p>
                             <p className={`text-[10px] font-bold mt-1 ${realizado ? 'text-emerald-300' : 'text-amber-300'}`}>{realizado ? 'Resultado recibido' : 'Pendiente'}</p>
+                            {!realizado && (
+                              <div className="flex items-center justify-end gap-2 mt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarEdicionEntrenamiento(plan)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-300 hover:text-cyan-200"
+                                >
+                                  <Pencil className="w-3 h-3" /> Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => eliminarEntrenamientoAsignado(plan)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-400 hover:text-rose-300"
+                                >
+                                  <Trash className="w-3 h-3" /> Eliminar
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                         {plan.notas_tecnicas && <p className="text-[11px] text-slate-300 mt-2">{plan.notas_tecnicas}</p>}
@@ -3260,7 +3359,6 @@ function StudentDashboard({ session, profile, notify }) {
     { id: 'reservar', label: 'Reservar', icon: Calendar, badge: disponibilidad.length },
     { id: 'mis-reservas', label: 'Mis Clases', icon: CheckCircle2, badge: reservasProximas.length },
     { id: 'progreso', label: 'Progreso', icon: TrendingUp },
-    { id: 'chat', label: 'Chat', icon: MessageCircle },
     { id: 'guias', label: 'Guías', icon: BookOpen },
     { id: 'notas', label: 'Avisos', icon: Bell, badge: misNotas.length }
   ];
@@ -3319,7 +3417,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-5 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3340,7 +3438,7 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-5 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
