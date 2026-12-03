@@ -1591,6 +1591,8 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [avatar, setAvatar] = useState(profile?.avatar || '💪');
   const [temaColor, setTemaColor] = useState(profile?.tema_color || 'emerald');
   const [nuevaClave, setNuevaClave] = useState('');
+  const [errorCambioClave, setErrorCambioClave] = useState('');
+  const [guardandoClave, setGuardandoClave] = useState(false);
   const [topeKgPerfil, setTopeKgPerfil] = useState(0);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
 
@@ -1641,9 +1643,19 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   const cambiarPassword = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.auth.updateUser({ password: nuevaClave });
-    if (error) alert(error.message);
-    else { notify('¡Contraseña modificada!'); setNuevaClave(''); }
+    if (guardandoClave) return;
+    setErrorCambioClave('');
+    setGuardandoClave(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: nuevaClave });
+      if (error) throw error;
+      notify('¡Contraseña modificada!');
+      setNuevaClave('');
+    } catch (error) {
+      setErrorCambioClave(error?.message || 'No se pudo actualizar la contraseña. Inténtalo nuevamente.');
+    } finally {
+      setGuardandoClave(false);
+    }
   };
 
   return (
@@ -1745,11 +1757,40 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       </div>
 
       <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4">
-        <h3 className="font-bold text-base flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Seguridad • Cambiar Contraseña</h3>
+        <h3 className="font-bold text-base text-white flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Seguridad • Cambiar contraseña</h3>
         <form onSubmit={cambiarPassword} className="flex flex-col sm:flex-row gap-3">
-          <input type="password" minLength={6} required value={nuevaClave} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nueva clave (mín. 6 caracteres)" className="flex-1 bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-          <button type="submit" className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs active:scale-95 transition-all">Actualizar</button>
+          <label htmlFor="profile-new-password" className="sr-only">Nueva contraseña</label>
+          <input
+            id="profile-new-password"
+            name="new-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={6}
+            required
+            disabled={guardandoClave}
+            value={nuevaClave}
+            onChange={(e) => {
+              setNuevaClave(e.target.value);
+              if (errorCambioClave) setErrorCambioClave('');
+            }}
+            placeholder="Nueva clave (mín. 6 caracteres)"
+            aria-describedby={errorCambioClave ? 'profile-password-error' : undefined}
+            className="flex-1 min-w-0 bg-slate-950 ring-1 ring-white/15 focus:ring-2 focus:ring-cyan-400/60 rounded-2xl px-4 py-3.5 text-base !text-white caret-white placeholder:text-slate-400 focus:outline-none [color-scheme:dark] disabled:opacity-60"
+            style={{ WebkitTextFillColor: '#f8fafc' }}
+          />
+          <button
+            type="submit"
+            disabled={guardandoClave}
+            className="w-full sm:w-auto min-h-12 px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-sm active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {guardandoClave ? 'Actualizando…' : 'Actualizar contraseña'}
+          </button>
         </form>
+        {errorCambioClave && (
+          <p id="profile-password-error" role="alert" className="text-sm text-rose-300 bg-rose-500/10 ring-1 ring-rose-500/20 rounded-xl px-3.5 py-3">
+            {errorCambioClave}
+          </p>
+        )}
       </div>
     </div>
   );
