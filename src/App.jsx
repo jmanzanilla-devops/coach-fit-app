@@ -2747,22 +2747,36 @@ function CoachDashboard({ session, profile, notify }) {
       ? { nombre: nombreExterno, email: emailExterno, telefono: dirTelefonoExterno }
       : alumnos.find((a) => a.id === dirAlumnoId);
     const listaSesionesHtml = sesiones.map((s) =>
-      `<li>${escapeHtml(formatFechaBonita(s.fecha))} • ${escapeHtml(s.hora_inicio)} - ${escapeHtml(s.hora_fin)}</li>`
+      `<li><b>Fecha:</b> ${escapeHtml(formatFechaBonita(s.fecha))}<br/><b>Horario:</b> ${escapeHtml(s.hora_inicio)} - ${escapeHtml(s.hora_fin)}</li>`
     ).join('');
-    const emailsNoEnviados = await notificarAgenda(
-      [atletaObj?.email, profile?.email || session.user.email],
-      {
+    const nombreAtleta = atletaObj?.nombre || 'Alumno';
+    const sesionesTexto = sesiones.length === 1 ? 'una clase' : `${sesiones.length} clases`;
+    const [emailsAlumnoNoEnviados, emailsCoachNoEnviados] = await Promise.all([
+      notificarAgenda([atletaObj?.email], {
         subject: 'Clases programadas por tu coach • CC Athletics',
-        titulo: `¡Hola ${escapeHtml(atletaObj?.nombre?.split(' ')[0] || 'alumno')}, tienes ${sesiones.length === 1 ? 'una sesión' : `${sesiones.length} sesiones`} agendada${sesiones.length === 1 ? '' : 's'}!`,
+        titulo: `¡Hola ${escapeHtml(nombreAtleta.split(' ')[0])}, tienes ${sesionesTexto} agendada${sesiones.length === 1 ? '' : 's'}!`,
         cuerpoHtml: `
           <p>El coach te ha programado ${sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
           <ul>${listaSesionesHtml}</ul>
           <p>💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
           📍 <b>Ubicación:</b> ${escapeHtml(dirUbicacion)}</p>
-        `,
-        esAlerta: false
-      }
-    );
+        `
+      }),
+      notificarAgenda([profile?.email || session.user.email], {
+        subject: 'Nueva clase programada • CC Athletics',
+        titulo: `¡Hola ${escapeHtml(profile?.nombre?.split(' ')[0] || 'Carlos')}! Tienes ${sesionesTexto} con ${escapeHtml(nombreAtleta)}.`,
+        cuerpoHtml: `
+          <p>Esta es la información de ${sesiones.length === 1 ? 'tu próxima clase' : 'tus próximas clases'}:</p>
+          <ul>${listaSesionesHtml}</ul>
+          <p>👤 <b>Alumno/a:</b> ${escapeHtml(nombreAtleta)}<br/>
+          ${atletaObj?.email ? `✉️ <b>Correo:</b> ${escapeHtml(atletaObj.email)}<br/>` : ''}
+          ${atletaObj?.telefono ? `📞 <b>Teléfono:</b> ${escapeHtml(atletaObj.telefono)}<br/>` : ''}
+          💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
+          📍 <b>Ubicación:</b> ${escapeHtml(dirUbicacion)}</p>
+        `
+      })
+    ]);
+    const emailsNoEnviados = [...emailsAlumnoNoEnviados, ...emailsCoachNoEnviados];
 
     if (emailsNoEnviados.length) {
       alert(`Las clases quedaron agendadas, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
