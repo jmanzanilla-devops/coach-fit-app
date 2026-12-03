@@ -56,14 +56,15 @@ import {
   Palette,
   Star,
   Navigation,
-  ExternalLink
+  ExternalLink,
+  Timer
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.10.0 PRO';
+const APP_VERSION = 'v3.11.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -130,7 +131,7 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
             <p style="margin:2px 0 0 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:${colorTextoBadge};">Carlos Curinao • Performance</p>
           </div>
           <div style="background:${colorBadge};border:1px solid ${colorBorde};padding:6px 12px;border-radius:12px;font-size:10px;font-weight:900;color:${colorTextoBadge};text-transform:uppercase;">
-            ${esAlerta ? '⚠️ Aviso' : '🔥 Confirmado'}
+            ${esAlerta ? '⚠️ Aviso' : '🔥 Recordatorio'}
           </div>
         </div>
         <div style="padding:28px;">
@@ -517,8 +518,8 @@ function HelpModal({ isOpen, onClose }) {
             <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🏆 Clases Agendadas y del Mes</h4>
-            <p>Controla tus reservas y observa cuántas clases reales completaste este mes.</p>
+            <h4 className="font-bold text-white text-sm">⏰ Recordatorios Automáticos y Timer</h4>
+            <p>Recibirás un correo 15 minutos antes de tu entrenamiento y verás un temporizador en vivo en tu panel.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -1811,7 +1812,6 @@ function CoachDashboard({ session, profile, notify }) {
             const horaInicioStr = `${iniH}:${iniM}`;
             const claveUnica = `${fechaStr}_${horaInicioStr}`;
 
-            // Evitar duplicados exactos de fecha y hora
             if (!setExistentes.has(claveUnica)) {
               nuevosBloques.push({
                 fecha: fechaStr,
@@ -1821,7 +1821,7 @@ function CoachDashboard({ session, profile, notify }) {
                 modalidad: recModalidad,
                 cupos_max: cupos
               });
-              setExistentes.add(claveUnica); // Marcar como existente para evitar duplicar en la misma tanda
+              setExistentes.add(claveUnica);
             }
           }
         }
@@ -1846,7 +1846,6 @@ function CoachDashboard({ session, profile, notify }) {
       return alert('⚠️ No puedes agendar clases en fechas pasadas.');
     }
 
-    // Verificar si ya existe este bloque exacto para evitar duplicidad
     const { data: existente } = await supabase
       .from('disponibilidad')
       .select('id')
@@ -1874,7 +1873,6 @@ function CoachDashboard({ session, profile, notify }) {
       dispoId = dispoCreada.id;
     }
 
-    // Comprobar si el alumno ya está inscrito en este bloque para evitar duplicar reserva
     const { data: reservaExistente } = await supabase
       .from('reservas')
       .select('id')
@@ -2541,7 +2539,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA
+// DASHBOARD DEL ATLETA (Con Temporizador en Vivo y Recordatorio 15 min antes)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2555,6 +2553,9 @@ function StudentDashboard({ session, profile, notify }) {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reservaParaResena, setReservaParaResena] = useState(null);
 
+  // Estado para el Temporizador en Vivo (Countdown)
+  const [tiempoRestante, setTiempoRestante] = useState(null);
+
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
   const [busquedaGuia, setBusquedaGuia] = useState('');
@@ -2564,6 +2565,80 @@ function StudentDashboard({ session, profile, notify }) {
   const [textoFeedback, setTextoFeedback] = useState('');
 
   useEffect(() => { fetchStudentData(); }, []);
+
+  // Efecto para calcular el temporizador en tiempo real de la próxima clase
+  useEffect(() => {
+    if (misReservas.length === 0) return;
+
+    const actualizarTimer = () => {
+      const ahora = new Date();
+      // Encontrar la próxima reserva futura
+      const proxima = misReservas
+        .map(r => {
+          const f = r.disponibilidad?.fecha;
+          const h = r.disponibilidad?.hora_inicio || '00:00';
+          const datetimeIni = new Date(`${f}T${h}:00`);
+          return { ...r, datetimeIni };
+        })
+        .filter(r => r.datetimeIni >= ahora)
+        .sort((a, b) => a.datetimeIni - b.datetimeIni)[0];
+
+      if (!proxima) {
+        setTiempoRestante(null);
+        return;
+      }
+
+      const diffMs = proxima.datetimeIni - ahora;
+      if (diffMs <= 0) {
+        setTiempoRestante('¡Es hora de entrenar! 🚀');
+        return;
+      }
+
+      const diffMins = Math.floor(diffMs / 60000);
+      const horas = Math.floor(diffMins / 60);
+      const mins = diffMins % 60;
+      const segs = Math.floor((diffMs % 60000) / 1000);
+
+      // Verificador de recordatorio de 15 minutos exactos antes para el correo
+      if (diffMins === 15 && segs === 0) {
+        const correoDestino = profile?.email || session.user.email;
+        const nombreAtleta = profile?.nombre || 'Atleta';
+        const horaInicioStr = proxima.disponibilidad?.hora_inicio?.slice(0, 5);
+        const ubicacionClase = proxima.disponibilidad?.ubicacion || 'Gimnasio';
+
+        // Enviar correo automático al atleta
+        enviarNotificacionCorreo({
+          to: correoDestino,
+          subject: '⏰ ¡Tu entrenamiento comienza en 15 minutos! • CC Athletics',
+          titulo: `¡Prepárate ${nombreAtleta.split(' ')[0]}, tu sesión está por comenzar!`,
+          cuerpoHtml: `
+            <p>Te recordamos que hoy tienes una clase programada:</p>
+            <p>🕒 <b>Hora de inicio:</b> ${horaInicioStr}<br/>
+            📍 <b>Ubicación:</b> ${ubicacionClase}</p>
+            <p>¡Alista tu indumentaria y da tu 100% en la sala!</p>
+          `,
+          esAlerta: false
+        });
+
+        // Enviar copia al Coach
+        enviarNotificacionCorreo({
+          to: 'Carloscurinao@icloud.com',
+          subject: `⏰ Recordatorio Atleta: ${nombreAtleta} entrena en 15 mins`,
+          titulo: `Atleta ${nombreAtleta} próximo a iniciar sesión`,
+          cuerpoHtml: `
+            <p>El atleta ${nombreAtleta} tiene su sesión a las ${horaInicioStr} en ${ubicacionClase}.</p>
+          `,
+          esAlerta: false
+        });
+      }
+
+      setTiempoRestante(`${horas > 0 ? `${horas}h ` : ''}${mins}m ${segs}s`);
+    };
+
+    actualizarTimer();
+    const interval = setInterval(actualizarTimer, 1000);
+    return () => clearInterval(interval);
+  }, [misReservas, profile, session]);
 
   const fetchStudentData = async () => {
     const ahora = new Date();
@@ -2618,7 +2693,6 @@ function StudentDashboard({ session, profile, notify }) {
       return;
     }
 
-    // PREVENCIÓN DE DUPLICIDAD: Verificar si el alumno ya reservó este bloque exacto
     const { data: yaReservado } = await supabase
       .from('reservas')
       .select('id')
@@ -2731,7 +2805,7 @@ function StudentDashboard({ session, profile, notify }) {
 
     return misReservas.filter(r => {
       if (!r.disponibilidad?.fecha) return false;
-      const fechaClase = r.disponibilidad.fecha; // YYYY-MM-DD
+      const fechaClase = r.disponibilidad.fecha;
       const horaFin = r.disponibilidad.hora_fin || '23:59';
       const datetimeFin = new Date(`${fechaClase}T${horaFin}:00`);
 
@@ -2745,7 +2819,6 @@ function StudentDashboard({ session, profile, notify }) {
 
   const proximaClase = misReservas.length > 0 ? misReservas[0] : null;
 
-  // Lógica inteligente para el recordatorio de la campanita
   const mensajeCampanita = useMemo(() => {
     if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas. ¡Asegura tu cupo hoy!';
     
@@ -2779,7 +2852,7 @@ function StudentDashboard({ session, profile, notify }) {
     <div className="space-y-6">
       <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
 
-      {/* HERO CARD DE ATLETA - ICONOS AMPLIADOS Y ETIQUETA CLASES AGENDADAS */}
+      {/* HERO CARD DE ATLETA - TEMPORIZADOR EN VIVO Y RECORDATORIO */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2791,6 +2864,12 @@ function StudentDashboard({ session, profile, notify }) {
               <Bell className="w-3.5 h-3.5 animate-bounce shrink-0" />
               <span>{mensajeCampanita}</span>
             </p>
+            {tiempoRestante && (
+              <div className="inline-flex items-center gap-2 bg-amber-500/15 ring-1 ring-amber-500/30 px-3.5 py-1.5 rounded-2xl mt-1">
+                <Timer className="w-4 h-4 text-amber-400 animate-pulse" />
+                <span className="text-xs font-black text-amber-300">Falta: {tiempoRestante}</span>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 shrink-0">
