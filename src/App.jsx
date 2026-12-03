@@ -64,7 +64,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.11.0 PRO';
+const APP_VERSION = 'v3.12.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -131,7 +131,7 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
             <p style="margin:2px 0 0 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:${colorTextoBadge};">Carlos Curinao • Performance</p>
           </div>
           <div style="background:${colorBadge};border:1px solid ${colorBorde};padding:6px 12px;border-radius:12px;font-size:10px;font-weight:900;color:${colorTextoBadge};text-transform:uppercase;">
-            ${esAlerta ? '⚠️ Aviso' : '🔥 Recordatorio'}
+            ${esAlerta ? '⚠️ Aviso' : '🔥 Confirmado'}
           </div>
         </div>
         <div style="padding:28px;">
@@ -1792,7 +1792,6 @@ function CoachDashboard({ session, profile, notify }) {
     const dur = parseInt(recDuracionMin, 10);
     const cupos = parseInt(recCuposMax, 10) || 1;
 
-    // Obtener bloques ya existentes en DB para evitar duplicados
     const { data: existentes } = await supabase.from('disponibilidad').select('fecha, hora_inicio');
     const setExistentes = new Set((existentes || []).map(b => `${b.fecha}_${b.hora_inicio?.slice(0, 5)}`));
 
@@ -2539,7 +2538,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Temporizador en Vivo y Recordatorio 15 min antes)
+// DASHBOARD DEL ATLETA (Con Timer y Ocultamiento de Clases Directas)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2572,7 +2571,6 @@ function StudentDashboard({ session, profile, notify }) {
 
     const actualizarTimer = () => {
       const ahora = new Date();
-      // Encontrar la próxima reserva futura
       const proxima = misReservas
         .map(r => {
           const f = r.disponibilidad?.fecha;
@@ -2599,14 +2597,13 @@ function StudentDashboard({ session, profile, notify }) {
       const mins = diffMins % 60;
       const segs = Math.floor((diffMs % 60000) / 1000);
 
-      // Verificador de recordatorio de 15 minutos exactos antes para el correo
+      // Disparador de correo 15 minutos exactos antes
       if (diffMins === 15 && segs === 0) {
         const correoDestino = profile?.email || session.user.email;
         const nombreAtleta = profile?.nombre || 'Atleta';
         const horaInicioStr = proxima.disponibilidad?.hora_inicio?.slice(0, 5);
         const ubicacionClase = proxima.disponibilidad?.ubicacion || 'Gimnasio';
 
-        // Enviar correo automático al atleta
         enviarNotificacionCorreo({
           to: correoDestino,
           subject: '⏰ ¡Tu entrenamiento comienza en 15 minutos! • CC Athletics',
@@ -2620,14 +2617,11 @@ function StudentDashboard({ session, profile, notify }) {
           esAlerta: false
         });
 
-        // Enviar copia al Coach
         enviarNotificacionCorreo({
           to: 'Carloscurinao@icloud.com',
           subject: `⏰ Recordatorio Atleta: ${nombreAtleta} entrena en 15 mins`,
           titulo: `Atleta ${nombreAtleta} próximo a iniciar sesión`,
-          cuerpoHtml: `
-            <p>El atleta ${nombreAtleta} tiene su sesión a las ${horaInicioStr} en ${ubicacionClase}.</p>
-          `,
+          cuerpoHtml: `<p>El atleta ${nombreAtleta} tiene su sesión a las ${horaInicioStr} en ${ubicacionClase}.</p>`,
           esAlerta: false
         });
       }
@@ -2645,19 +2639,19 @@ function StudentDashboard({ session, profile, notify }) {
     const hoyStr = ahora.toISOString().split('T')[0];
     const horaActualStr = ahora.toTimeString().slice(0, 5);
 
-    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
-    const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id, alumno_id').eq('estado', 'confirmada');
+    // Obtener todas las reservas existentes para saber qué bloques están ocupados o asignados directamente
+    const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id, alumno_id, estado').eq('estado', 'confirmada');
 
-    const conteoReservas = {};
-    (todasRes || []).forEach(r => {
-      conteoReservas[r.disponibilidad_id] = (conteoReservas[r.disponibilidad_id] || 0) + 1;
-    });
+    const idsReservados = new Set((todasRes || []).map(r => r.disponibilidad_id));
+
+    // Obtener disponibilidad futura
+    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
 
     if (disp) {
+      // Filtrar bloques: que no hayan pasado, que tengan cupos y QUE NO ESTÉN ASIGNADOS DIRECTAMENTE A OTRO ATLETA
       const dispValida = disp.filter((d) => {
-        const inscritos = conteoReservas[d.id] || 0;
-        const cuposMax = d.cupos_max || 1;
-        if (inscritos >= cuposMax) return false;
+        // Si el bloque ya está reservado por alguien más, no debe aparecer en el listado público de reservas
+        if (idsReservados.has(d.id)) return false;
 
         if (d.fecha > hoyStr) return true;
         if (d.fecha === hoyStr) {
@@ -2852,7 +2846,7 @@ function StudentDashboard({ session, profile, notify }) {
     <div className="space-y-6">
       <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
 
-      {/* HERO CARD DE ATLETA - TEMPORIZADOR EN VIVO Y RECORDATORIO */}
+      {/* HERO CARD DE ATLETA - TEMPORIZADOR Y RECORDATORIOS */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2935,7 +2929,7 @@ function StudentDashboard({ session, profile, notify }) {
           {disponibilidad.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
+              <p className="text-xs font-bold text-slate-400">No hay horarios públicos disponibles (las clases asignadas directamente están ocultas)</p>
             </div>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
