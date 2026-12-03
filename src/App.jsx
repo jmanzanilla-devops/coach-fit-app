@@ -3846,6 +3846,8 @@ function StudentDashboard({ session, profile, notify }) {
   const [resenasEnviadas, setResenasEnviadas] = useState([]);
   const [resenasClases, setResenasClases] = useState([]);
   const [claseHistorialSeleccionada, setClaseHistorialSeleccionada] = useState(null);
+  const [datosFeedbackCargados, setDatosFeedbackCargados] = useState(false);
+  const intentosAvisoFeedbackRef = useRef(new Map());
 
   // Estado para el Temporizador en Vivo (Countdown)
   const [tiempoRestante, setTiempoRestante] = useState(null);
@@ -3906,14 +3908,19 @@ function StudentDashboard({ session, profile, notify }) {
   }, [misReservas]);
 
   const fetchStudentData = async () => {
-    const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false });
-    if (res) setMisReservas(res);
-
-    const { data: resenas } = await supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id);
-    if (resenas) {
+    const [reservasResponse, resenasResponse] = await Promise.all([
+      supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false }),
+      supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id)
+    ]);
+    if (reservasResponse.error) alert('No se pudieron cargar tus clases: ' + reservasResponse.error.message);
+    else setMisReservas(reservasResponse.data || []);
+    if (resenasResponse.error) alert('No se pudieron cargar tus valoraciones: ' + resenasResponse.error.message);
+    else {
+      const resenas = resenasResponse.data || [];
       setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
       setResenasClases(resenas);
     }
+    setDatosFeedbackCargados(!reservasResponse.error && !resenasResponse.error);
 
     const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
     if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
@@ -4040,7 +4047,7 @@ function StudentDashboard({ session, profile, notify }) {
       const inicioB = fechaHoraClase(b.disponibilidad?.fecha, b.disponibilidad?.hora_inicio);
       return inicioA - inicioB;
     });
-  const reservasFinalizadas = misReservas
+  const reservasFinalizadas = useMemo(() => misReservas
     .filter((r) => {
       const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
       return fin !== null && fin <= fechaActual;
@@ -4049,8 +4056,95 @@ function StudentDashboard({ session, profile, notify }) {
       const inicioA = fechaHoraClase(a.disponibilidad?.fecha, a.disponibilidad?.hora_inicio);
       const inicioB = fechaHoraClase(b.disponibilidad?.fecha, b.disponibilidad?.hora_inicio);
       return inicioB - inicioA;
+    }), [misReservas, fechaActual]);
+  const clasesPendientesFeedback = useMemo(() => {
+    const limiteAntiguedad = fechaActual.getTime() - (24 * 60 * 60 * 1000);
+    return reservasFinalizadas.filter((reserva) => {
+      if (resenasEnviadas.includes(reserva.id)) return false;
+      const finClase = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
+      return finClase !== null && finClase.getTime() >= limiteAntiguedad;
     });
+  }, [reservasFinalizadas, resenasEnviadas, fechaActual]);
   const proximaClase = reservasProximas[0] || null;
+
+  useEffect(() => {
+    const correoAlumno = profile?.email || session.user.email;
+    if (!datosFeedbackCargados || !correoAlumno || clasesPendientesFeedback.length === 0) return;
+
+    const ahoraMs = Date.now();
+    const esperaReintentoMs = 15 * 60 * 1000;
+    const clasesParaNotificar = [];
+
+    for (const reserva of clasesPendientesFeedback) {
+      const clave = `coach-fit-feedback-email:${session.user.id}:${reserva.id}`;
+      const intentoEnMemoria = intentosAvisoFeedbackRef.current.get(clave);
+      if (intentoEnMemoria === 'enviado' ||
+        (typeof intentoEnMemoria === 'number' && ahoraMs - intentoEnMemoria < esperaReintentoMs)) {
+        continue;
+      }
+
+      try {
+        const intentoGuardado = localStorage.getItem(clave);
+        if (intentoGuardado === 'enviado') {
+          intentosAvisoFeedbackRef.current.set(clave, 'enviado');
+          continue;
+        }
+        if (intentoGuardado && ahoraMs - Number(intentoGuardado) < esperaReintentoMs) continue;
+        localStorage.setItem(clave, String(ahoraMs));
+      } catch (error) {
+        console.error('No se pudo guardar el estado del aviso de feedback:', error);
+      }
+
+      intentosAvisoFeedbackRef.current.set(clave, ahoraMs);
+      clasesParaNotificar.push({ reserva, clave });
+    }
+
+    if (clasesParaNotificar.length === 0) return;
+
+    const listaClasesHtml = clasesParaNotificar.map(({ reserva }) => {
+      const disponibilidad = reserva.disponibilidad || {};
+      return `<li style="margin-bottom:12px;"><b>${escapeHtml(formatFechaBonita(disponibilidad.fecha))}</b><br/>
+        ${escapeHtml(disponibilidad.hora_inicio?.slice(0, 5) || '')} - ${escapeHtml(disponibilidad.hora_fin?.slice(0, 5) || '')}
+        • ${escapeHtml(disponibilidad.ubicacion || 'Sin ubicación')} • ${escapeHtml(disponibilidad.modalidad || 'Presencial')}</li>`;
+    }).join('');
+    const cantidadClases = clasesParaNotificar.length;
+
+    const enviarAvisoFeedback = async () => {
+      const enviado = await enviarNotificacionCorreo({
+        to: correoAlumno,
+        subject: cantidadClases === 1 ? 'Cuéntanos cómo estuvo tu clase • CC Athletics' : 'Tienes clases para valorar • CC Athletics',
+        titulo: cantidadClases === 1 ? 'Tu clase ya finalizó' : 'Tus clases ya finalizaron',
+        cuerpoHtml: `<p>Hola ${escapeHtml(profile?.nombre?.split(' ')[0] || 'alumno')}, queremos conocer tu experiencia.</p>
+          <p>Cuando puedas, deja tu feedback para ${cantidadClases === 1 ? 'esta clase' : 'estas clases'}:</p>
+          <ol>${listaClasesHtml}</ol>
+          <p>Entra a la app, abre <b>Mis Clases → Clases finalizadas</b> y selecciona <b>Dejar valoración</b>.</p>`
+      });
+
+      if (enviado) {
+        for (const { clave } of clasesParaNotificar) {
+          intentosAvisoFeedbackRef.current.set(clave, 'enviado');
+          try {
+            localStorage.setItem(clave, 'enviado');
+          } catch (error) {
+            console.error('No se pudo guardar que el aviso de feedback fue enviado:', error);
+          }
+        }
+        notify('Te enviamos un correo para que dejes feedback de tu clase.');
+      } else {
+        notify('No se pudo enviar el recordatorio por correo. Puedes dejar tu valoración desde Mis Clases.', 'warning');
+      }
+    };
+
+    enviarAvisoFeedback();
+  }, [
+    clasesPendientesFeedback,
+    datosFeedbackCargados,
+    notify,
+    profile?.email,
+    profile?.nombre,
+    session.user.email,
+    session.user.id
+  ]);
 
   const mensajeCampanita = (() => {
     if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas por tu coach.';
