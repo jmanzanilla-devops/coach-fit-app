@@ -63,7 +63,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.9.0 PRO';
+const APP_VERSION = 'v3.10.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -514,11 +514,11 @@ function HelpModal({ isOpen, onClose }) {
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas Post-Clase</h4>
-            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado, asegurando reseñas reales y antifraude.</p>
+            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🏆 Clases Completadas del Mes</h4>
-            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo.</p>
+            <h4 className="font-bold text-white text-sm">🏆 Clases Agendadas y del Mes</h4>
+            <p>Controla tus reservas y observa cuántas clases reales completaste este mes.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -1773,6 +1773,7 @@ function CoachDashboard({ session, profile, notify }) {
     setRecDias((prev) => prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]);
   };
 
+  // PREVENCIÓN DE DUPLICIDAD AL PUBLICAR HORARIOS
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
     if (!recInicioFecha || !recFinFecha || recDias.length === 0) return;
@@ -1790,6 +1791,10 @@ function CoachDashboard({ session, profile, notify }) {
     const dur = parseInt(recDuracionMin, 10);
     const cupos = parseInt(recCuposMax, 10) || 1;
 
+    // Obtener bloques ya existentes en DB para evitar duplicados
+    const { data: existentes } = await supabase.from('disponibilidad').select('fecha, hora_inicio');
+    const setExistentes = new Set((existentes || []).map(b => `${b.fecha}_${b.hora_inicio?.slice(0, 5)}`));
+
     const nuevosBloques = [];
     let cursor = new Date(`${recInicioFecha}T00:00:00`);
     const limite = new Date(`${recFinFecha}T00:00:00`);
@@ -1803,24 +1808,31 @@ function CoachDashboard({ session, profile, notify }) {
             const iniM = String(t % 60).padStart(2, '0');
             const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
             const finM = String((t + dur) % 60).padStart(2, '0');
-            nuevosBloques.push({
-              fecha: fechaStr,
-              hora_inicio: `${iniH}:${iniM}`,
-              hora_fin: `${finH}:${finM}`,
-              ubicacion: recUbicacion,
-              modalidad: recModalidad,
-              cupos_max: cupos
-            });
+            const horaInicioStr = `${iniH}:${iniM}`;
+            const claveUnica = `${fechaStr}_${horaInicioStr}`;
+
+            // Evitar duplicados exactos de fecha y hora
+            if (!setExistentes.has(claveUnica)) {
+              nuevosBloques.push({
+                fecha: fechaStr,
+                hora_inicio: horaInicioStr,
+                hora_fin: `${finH}:${finM}`,
+                ubicacion: recUbicacion,
+                modalidad: recModalidad,
+                cupos_max: cupos
+              });
+              setExistentes.add(claveUnica); // Marcar como existente para evitar duplicar en la misma tanda
+            }
           }
         }
       }
       cursor.setDate(cursor.getDate() + 1);
     }
 
-    if (nuevosBloques.length === 0) return alert('No hay bloques válidos en el rango seleccionado.');
+    if (nuevosBloques.length === 0) return alert('⚠️ Todos los horarios seleccionados ya existen y fueron omitidos para evitar duplicidad.');
     const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
     if (error) alert(error.message);
-    else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
+    else { notify(`¡${nuevosBloques.length} horarios publicados sin duplicados!`); fetchCoachData(); }
   };
 
   const asignarClaseDirectaCoach = async (e) => {
@@ -1834,23 +1846,48 @@ function CoachDashboard({ session, profile, notify }) {
       return alert('⚠️ No puedes agendar clases en fechas pasadas.');
     }
 
-    const { data: dispoCreada, error: errorDispo } = await supabase.from('disponibilidad').insert([{
-      fecha: dirFecha,
-      hora_inicio: dirHoraInicio,
-      hora_fin: dirHoraFin,
-      ubicacion: dirUbicacion,
-      modalidad: dirModalidad,
-      cupos_max: 1,
-      activo: true
-    }]).select().single();
+    // Verificar si ya existe este bloque exacto para evitar duplicidad
+    const { data: existente } = await supabase
+      .from('disponibilidad')
+      .select('id')
+      .eq('fecha', dirFecha)
+      .eq('hora_inicio', dirHoraInicio)
+      .single();
 
-    if (errorDispo || !dispoCreada) {
-      alert('Error creando el horario: ' + (errorDispo?.message || 'Desconocido'));
-      return;
+    let dispoId = existente?.id;
+
+    if (!dispoId) {
+      const { data: dispoCreada, error: errorDispo } = await supabase.from('disponibilidad').insert([{
+        fecha: dirFecha,
+        hora_inicio: dirHoraInicio,
+        hora_fin: dirHoraFin,
+        ubicacion: dirUbicacion,
+        modalidad: dirModalidad,
+        cupos_max: 1,
+        activo: true
+      }]).select().single();
+
+      if (errorDispo || !dispoCreada) {
+        alert('Error creando el horario: ' + (errorDispo?.message || 'Desconocido'));
+        return;
+      }
+      dispoId = dispoCreada.id;
+    }
+
+    // Comprobar si el alumno ya está inscrito en este bloque para evitar duplicar reserva
+    const { data: reservaExistente } = await supabase
+      .from('reservas')
+      .select('id')
+      .eq('disponibilidad_id', dispoId)
+      .eq('alumno_id', dirAlumnoId)
+      .single();
+
+    if (reservaExistente) {
+      return alert('⚠️ Este atleta ya tiene una reserva confirmada para este mismo horario.');
     }
 
     const { error: errorReserva } = await supabase.from('reservas').insert([{
-      disponibilidad_id: dispoCreada.id,
+      disponibilidad_id: dispoId,
       alumno_id: dirAlumnoId
     }]);
 
@@ -2225,7 +2262,6 @@ function CoachDashboard({ session, profile, notify }) {
                           {r.disponibilidad?.modalidad || 'Presencial'}
                         </span>
                       </p>
-                      {/* UBICACIÓN INTEGRADA PARA EL COACH */}
                       {r.disponibilidad?.ubicacion && (
                         <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
                           <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -2262,9 +2298,19 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                   <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
-                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {/* SELECTOR DE DÍAS REDISEÑADO CON GRILLA Y TEMA ACTIVO */}
+                <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-white/15 ring-white/40 text-white' : 'bg-slate-950 ring-white/5 text-slate-400'}`}>
+                    <button
+                      key={d.num}
+                      type="button"
+                      onClick={() => toggleDiaRecurrente(d.num)}
+                      className={`py-2 rounded-xl text-xs font-black transition-all ${
+                        recDias.includes(d.num)
+                          ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-md`
+                          : 'text-slate-400 hover:text-white bg-slate-900/60'
+                      }`}
+                    >
                       {d.label}
                     </button>
                   ))}
@@ -2525,7 +2571,7 @@ function StudentDashboard({ session, profile, notify }) {
     const horaActualStr = ahora.toTimeString().slice(0, 5);
 
     const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
-    const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id').eq('estado', 'confirmada');
+    const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id, alumno_id').eq('estado', 'confirmada');
 
     const conteoReservas = {};
     (todasRes || []).forEach(r => {
@@ -2570,6 +2616,18 @@ function StudentDashboard({ session, profile, notify }) {
     if (bloque.fecha === hoyStr && bloque.hora_inicio?.slice(0, 5) <= horaActualStr) {
       alert('⚠️ No puedes reservar un bloque cuya hora ya comenzó o transcurrió.');
       return;
+    }
+
+    // PREVENCIÓN DE DUPLICIDAD: Verificar si el alumno ya reservó este bloque exacto
+    const { data: yaReservado } = await supabase
+      .from('reservas')
+      .select('id')
+      .eq('disponibilidad_id', id)
+      .eq('alumno_id', session.user.id)
+      .single();
+
+    if (yaReservado) {
+      return alert('⚠️ Ya tienes una reserva confirmada para este horario.');
     }
 
     const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
