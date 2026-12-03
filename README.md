@@ -97,6 +97,10 @@ La aplicación cuenta con un manifiesto web, pero no ofrece funcionamiento offli
 
 Las claves privadas y los secretos de funciones deben permanecer en el backend, nunca en el cliente web.
 
+### Recuperación de contraseña
+
+El enlace de recuperación lo envía Supabase Auth. Que la solicitud sea aceptada por la API no confirma que el mensaje haya llegado al buzón. Si no se recibe, revisa spam/promociones, el remitente y la configuración SMTP de Auth, la plantilla de recuperación y que la URL de la aplicación esté permitida en la lista de redirecciones de Supabase Auth.
+
 ## Estructura principal
 
 ```text

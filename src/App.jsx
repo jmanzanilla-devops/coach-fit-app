@@ -1218,7 +1218,7 @@ export default function App() {
       } else if (authMode === 'forgot') {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
         if (error) throw error;
-        setAuthMessage('Te enviamos un enlace a tu correo para restablecer tu contraseña.');
+        setAuthMessage('Solicitud aceptada. Si el correo está registrado, recibirás instrucciones. Revisa también spam y Promociones; la app no puede confirmar la entrega.');
       }
     } catch (err) {
       setAuthError(err.message);
@@ -1509,14 +1509,19 @@ export default function App() {
               </form>
 
               {authMode === 'forgot' && (
-                <div className="text-center mt-5 pt-4 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
-                    className="text-sm font-bold text-slate-300 hover:text-lime-200"
-                  >
-                    ← Volver a iniciar sesión
-                  </button>
+                <div className="mt-5 border-t border-white/10 pt-4">
+                  <p className="mb-4 text-center text-xs leading-relaxed text-slate-400">
+                    Si no llega, verifica el SMTP y que la URL de esta aplicación esté permitida en las URLs de redirección de Supabase Auth.
+                  </p>
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
+                      className="text-sm font-bold text-slate-300 hover:text-lime-200"
+                    >
+                      ← Volver a iniciar sesión
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
