@@ -67,6 +67,48 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const APP_VERSION = 'v3.13.0 PRO';
 
+function ProfileAvatar({ value, alt = 'Foto de perfil' }) {
+  const isImage = typeof value === 'string' && /^https?:\/\//i.test(value);
+  return isImage
+    ? <img src={value} alt={alt} className="w-full h-full rounded-[inherit] object-cover" />
+    : (value || '💪');
+}
+
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
+async function subirFotoPerfil(file, userId) {
+  const allowedTypes = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp'
+  };
+  if (!file || !allowedTypes[file.type]) {
+    throw new Error('Selecciona una imagen JPG, PNG o WebP.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('La imagen debe pesar 5 MB o menos.');
+  }
+
+  const path = `${userId}/avatar-${Date.now()}.${allowedTypes[file.type]}`;
+  const { error } = await supabase.storage.from('avatars').upload(path, file, {
+    cacheControl: '3600',
+    upsert: false
+  });
+  if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+  if (!data?.publicUrl) throw new Error('No se pudo obtener la URL de la foto subida.');
+  return data.publicUrl;
+}
+
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
   emerald: {
@@ -116,7 +158,7 @@ const TEMAS_DISPONIBLES = [
 
 // HELPER DE CORREO DE ALTA GAMA
 async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAlerta = false }) {
-  if (!to) return;
+  if (!to) return false;
 
   const colorBorde = esAlerta ? '#f43f5e' : '#10b981';
   const colorBadge = esAlerta ? 'rgba(244,63,94,0.15)' : 'rgba(16,185,129,0.15)';
@@ -157,10 +199,24 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
     const { error } = await supabase.functions.invoke('resend-email', {
       body: { to, subject, html }
     });
-    if (error) console.error('Error enviando correo:', error.message);
+    if (error) {
+      console.error('Error enviando correo:', error.message);
+      return false;
+    }
+    return true;
   } catch (err) {
     console.error('Excepción al invocar función de correo:', err);
+    return false;
   }
+}
+
+async function notificarAgenda(destinatarios, mensaje) {
+  const correos = [...new Set(destinatarios.filter(Boolean))];
+  const resultados = await Promise.all(correos.map(async (to) => ({
+    to,
+    enviado: await enviarNotificacionCorreo({ to, ...mensaje })
+  })));
+  return resultados.filter((resultado) => !resultado.enviado).map((resultado) => resultado.to);
 }
 
 function parseExcelDate(val) {
@@ -440,7 +496,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                         }`}
                       >
                         <span className="w-10 h-10 rounded-xl bg-slate-950 ring-1 ring-white/10 flex items-center justify-center text-lg shrink-0">
-                          {al.avatar || '💪'}
+                          <ProfileAvatar value={al.avatar} />
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-black truncate">{al.nombre}</p>
@@ -469,7 +525,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
           <div className="md:col-span-2 flex flex-col justify-between h-[480px] md:h-[540px]">
             <div className="px-5 py-3.5 border-b border-white/10 bg-[#050914]/50 flex items-center gap-3">
               <span className="w-9 h-9 rounded-xl bg-slate-900 ring-1 ring-white/10 flex items-center justify-center text-lg">
-                {peerActivoObj?.avatar || '💬'}
+                <ProfileAvatar value={peerActivoObj?.avatar || '💬'} />
               </span>
               <div>
                 <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
@@ -789,6 +845,63 @@ function CoachCancelModal({ isOpen, onClose, reserva, onConfirm }) {
             <button type="button" onClick={onClose} className="px-4 py-3 bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
               Volver
             </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function CoachAvailabilityEditModal({ block, tema, onClose, onSave }) {
+  const [fecha, setFecha] = useState(block?.fecha || '');
+  const [horaInicio, setHoraInicio] = useState(block?.hora_inicio?.slice(0, 5) || '');
+  const [horaFin, setHoraFin] = useState(block?.hora_fin?.slice(0, 5) || '');
+  const [ubicacion, setUbicacion] = useState(block?.ubicacion || '');
+  const [modalidad, setModalidad] = useState(block?.modalidad || 'Presencial');
+  const [cupos, setCupos] = useState(String(block?.cupos_max || 1));
+
+  if (!block) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSave(block, { fecha, hora_inicio: horaInicio, hora_fin: horaFin, ubicacion, modalidad, cupos_max: Number(cupos) });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="w-full max-w-lg space-y-4 rounded-3xl bg-slate-900 p-6 shadow-2xl ring-1 ring-white/20">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h3 className="text-base font-black text-white">Editar bloque de agenda</h3>
+            <p className="mt-1 text-xs text-slate-400">Si hay alumnos asignados, recibirán un correo con el cambio.</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-xl bg-white/5 p-1.5 text-slate-400 hover:text-white">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <label className="block text-[10px] font-bold uppercase text-slate-400">Fecha
+            <input type="date" min={fechaLocalString()} required value={fecha} onChange={(e) => setFecha(e.target.value)} className="mt-1 w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[10px] font-bold uppercase text-slate-400">Hora de inicio
+              <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="mt-1 w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+            </label>
+            <label className="text-[10px] font-bold uppercase text-slate-400">Hora de término
+              <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="mt-1 w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select value={modalidad} onChange={(e) => setModalidad(e.target.value)} className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10">
+              <option value="Presencial">Presencial</option>
+              <option value="Online">Online</option>
+            </select>
+            <input type="number" min="1" max="50" required value={cupos} onChange={(e) => setCupos(e.target.value)} placeholder="Cupos máximos" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+          </div>
+          <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+          <div className="flex gap-2 pt-2">
+            <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-slate-800 py-3 text-xs font-bold text-white">Cancelar</button>
+            <button type="submit" className={`flex-1 rounded-xl bg-gradient-to-r ${tema.gradient} py-3 text-xs font-black text-slate-950`}>Guardar cambios</button>
           </div>
         </form>
       </div>
@@ -1359,7 +1472,7 @@ export default function App() {
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3.5 cursor-pointer group" title="Ver mi perfil">
             <div className={`w-11 h-11 bg-gradient-to-br from-white/10 to-white/5 ring-1 ${temaActual.ring} rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-all`}>
-              {profile?.avatar || '💪'}
+              <ProfileAvatar value={profile?.avatar} />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -1430,6 +1543,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [temaColor, setTemaColor] = useState(profile?.tema_color || 'emerald');
   const [nuevaClave, setNuevaClave] = useState('');
   const [topeKgPerfil, setTopeKgPerfil] = useState(0);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   const temaActual = TEMAS[temaColor] || TEMAS.emerald;
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '🦁'];
@@ -1461,6 +1575,21 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
     else { notify('¡Ficha y preferencias actualizadas!'); onUpdate(); }
   };
 
+  const cargarFotoPerfil = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSubiendoFoto(true);
+    try {
+      setAvatar(await subirFotoPerfil(file, session.user.id));
+      notify('Foto cargada. Guarda los cambios del perfil para aplicarla.');
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setSubiendoFoto(false);
+    }
+  };
+
   const cambiarPassword = async (e) => {
     e.preventDefault();
     const { error } = await supabase.auth.updateUser({ password: nuevaClave });
@@ -1477,7 +1606,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       <div className={`bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-2xl`}>
         <div className="flex items-center gap-4">
           <div className="w-20 h-20 bg-slate-950 ring-2 ring-white/20 rounded-3xl flex items-center justify-center text-4xl shrink-0">
-            {avatar}
+            <ProfileAvatar value={avatar} />
           </div>
           <div className="min-w-0">
             <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
@@ -1522,6 +1651,11 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
               </button>
             ))}
           </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-cyan-500/10 px-4 py-2.5 text-xs font-bold text-cyan-300 ring-1 ring-cyan-500/30 hover:bg-cyan-500/20">
+            <Upload className="h-4 w-4" />
+            {subiendoFoto ? 'Subiendo foto...' : 'Cargar foto de perfil'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={subiendoFoto} onChange={cargarFotoPerfil} className="hidden" />
+          </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1575,9 +1709,31 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 // ----------------------------------------------------
 // DIRECTORIO DE ATLETAS
 // ----------------------------------------------------
-function CoachAlumnosView({ alumnos = [], tema, onBack }) {
+function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
   const [busqueda, setBusqueda] = useState('');
   const [alumnoSeleccionadoDetalle, setAlumnoSeleccionadoDetalle] = useState(null);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
+
+  const cargarFotoAlumno = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !alumnoSeleccionadoDetalle) return;
+    setSubiendoFoto(true);
+    try {
+      const avatarUrl = await subirFotoPerfil(file, alumnoSeleccionadoDetalle.id);
+      const { error } = await supabase.rpc('coach_update_student_avatar', {
+        p_student_id: alumnoSeleccionadoDetalle.id,
+        p_avatar_url: avatarUrl
+      });
+      if (error) throw new Error(`No se pudo actualizar la ficha del alumno: ${error.message}`);
+      setAlumnoSeleccionadoDetalle((previous) => ({ ...previous, avatar: avatarUrl }));
+      onUpdated?.();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setSubiendoFoto(false);
+    }
+  };
 
   const alumnosFiltrados = alumnos.filter(a =>
     a.nombre?.toLowerCase().includes(busqueda.toLowerCase()) ||
@@ -1606,12 +1762,17 @@ function CoachAlumnosView({ alumnos = [], tema, onBack }) {
         <div className="bg-slate-900/75 backdrop-blur-2xl ring-1 ring-white/20 rounded-3xl p-6 sm:p-7 space-y-6 shadow-2xl animate-fadeIn">
           <div className="flex items-center justify-between border-b border-white/10 pb-5">
             <div className="flex items-center gap-4">
-              <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 ring-1 ring-white/20 flex items-center justify-center text-3xl">
-                {alumnoSeleccionadoDetalle.avatar || '💪'}
+              <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 ring-1 ring-white/20 flex items-center justify-center text-3xl overflow-hidden">
+                <ProfileAvatar value={alumnoSeleccionadoDetalle.avatar} />
               </span>
               <div>
                 <h2 className="text-xl font-black text-white tracking-tight">{alumnoSeleccionadoDetalle.nombre}</h2>
                 <p className={`text-xs ${tema.textPrimary} font-semibold`}>{alumnoSeleccionadoDetalle.email}</p>
+                <label className="inline-flex mt-2 cursor-pointer items-center gap-1.5 text-[11px] font-bold text-cyan-300 hover:text-cyan-200">
+                  <Upload className="h-3.5 w-3.5" />
+                  {subiendoFoto ? 'Subiendo...' : 'Cambiar foto'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={subiendoFoto} onChange={cargarFotoAlumno} className="hidden" />
+                </label>
               </div>
             </div>
             <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition-all">Cerrar Ficha</button>
@@ -1666,8 +1827,8 @@ function CoachAlumnosView({ alumnos = [], tema, onBack }) {
                   onClick={() => setAlumnoSeleccionadoDetalle(al)}
                   className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
                 >
-                  <div className="w-12 h-12 bg-white/5 ring-1 ring-white/10 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
-                    {al.avatar || '💪'}
+                  <div className="w-12 h-12 bg-white/5 ring-1 ring-white/10 rounded-2xl flex items-center justify-center text-2xl shrink-0 overflow-hidden group-hover:scale-105 transition-transform">
+                    <ProfileAvatar value={al.avatar} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -1937,6 +2098,9 @@ function CoachDashboard({ session, profile, notify }) {
 
   const [dirModo, setDirModo] = useState('unica');
   const [dirAlumnoId, setDirAlumnoId] = useState('');
+  const [dirNombreExterno, setDirNombreExterno] = useState('');
+  const [dirEmailExterno, setDirEmailExterno] = useState('');
+  const [dirTelefonoExterno, setDirTelefonoExterno] = useState('');
   const [dirFecha, setDirFecha] = useState('');
   const [dirHoraInicio, setDirHoraInicio] = useState('09:00');
   const [dirHoraFin, setDirHoraFin] = useState('10:00');
@@ -1975,6 +2139,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
+  const [bloqueEditando, setBloqueEditando] = useState(null);
 
   const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
   const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
@@ -1985,8 +2150,26 @@ function CoachDashboard({ session, profile, notify }) {
     const { data: disp } = await supabase.from('disponibilidad').select('*').order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
     if (disp) setDisponibilidad(disp);
 
-    const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*), profiles(nombre, telefono, email, avatar)').order('created_at', { ascending: false });
-    if (res) setReservas(res);
+    const [reservasResponse, externasResponse] = await Promise.all([
+      supabase.from('reservas').select('*, disponibilidad(*), profiles(nombre, telefono, email, avatar)').order('created_at', { ascending: false }),
+      supabase.from('reservas_externas').select('*, disponibilidad(*)').order('created_at', { ascending: false })
+    ]);
+    if (reservasResponse.error) alert('No se pudieron cargar las clases agendadas: ' + reservasResponse.error.message);
+    if (externasResponse.error) {
+      alert('No se pudieron cargar los clientes externos. Aplica la migración local de agenda externa: ' + externasResponse.error.message);
+    }
+    const externas = (externasResponse.data || []).map((reserva) => ({
+      ...reserva,
+      tipo_reserva: 'externa',
+      estado: 'confirmada',
+      profiles: {
+        nombre: reserva.nombre,
+        telefono: reserva.telefono,
+        email: reserva.email,
+        avatar: reserva.alumno_id ? reserva.profiles?.avatar : null
+      }
+    }));
+    setReservas([...(reservasResponse.data || []), ...externas]);
 
     const { data: alum } = await supabase.from('profiles').select('*').eq('rol', 'alumno').order('nombre', { ascending: true });
     if (alum) setAlumnos(alum);
@@ -1996,6 +2179,37 @@ function CoachDashboard({ session, profile, notify }) {
 
     const { data: ejer } = await supabase.from('ejercicios').select('*').order('nombre', { ascending: true });
     if (ejer) setEjercicios(ejer);
+  };
+
+  const obtenerAsistentesBloques = async (bloqueIds) => {
+    if (bloqueIds.length === 0) return [];
+    const [reservasResponse, externasResponse] = await Promise.all([
+      supabase.from('reservas').select('id, disponibilidad_id, profiles(nombre, email)').in('disponibilidad_id', bloqueIds),
+      supabase.from('reservas_externas').select('id, disponibilidad_id, nombre, email').in('disponibilidad_id', bloqueIds)
+    ]);
+    if (reservasResponse.error) throw new Error('No se pudieron consultar los alumnos: ' + reservasResponse.error.message);
+    if (externasResponse.error) throw new Error('No se pudieron consultar los clientes externos. Aplica la migración local: ' + externasResponse.error.message);
+    return [
+      ...(reservasResponse.data || []).map((reserva) => ({
+        ...reserva,
+        tipo_reserva: 'registrada',
+        nombre: reserva.profiles?.nombre || 'Alumno',
+        email: reserva.profiles?.email
+      })),
+      ...(externasResponse.data || []).map((reserva) => ({ ...reserva, tipo_reserva: 'externa' }))
+    ];
+  };
+
+  const enviarAvisoAgenda = async ({ asistentes, fecha, horaInicio, horaFin, ubicacion, modalidad, asunto, mensaje, esAlerta = false }) => {
+    const horario = `<p>📅 <b>Fecha:</b> ${escapeHtml(formatFechaBonita(fecha))}<br/>🕒 <b>Horario:</b> ${escapeHtml(horaInicio)} - ${escapeHtml(horaFin)}<br/>📍 <b>Ubicación:</b> ${escapeHtml(ubicacion)}<br/>💻 <b>Modalidad:</b> ${escapeHtml(modalidad)}</p>`;
+    const destinatarios = asistentes.map((asistente) => asistente.email);
+    destinatarios.push(profile?.email || session.user.email);
+    return notificarAgenda(destinatarios, {
+      subject: asunto,
+      titulo: mensaje,
+      cuerpoHtml: `${horario}<p>${escapeHtml(mensaje)}</p>`,
+      esAlerta
+    });
   };
 
   const fetchHistorialAlumno = async (alumnoId) => {
@@ -2186,7 +2400,16 @@ function CoachDashboard({ session, profile, notify }) {
 
   const asignarClaseDirectaCoach = async (e) => {
     e.preventDefault();
-    if (!dirAlumnoId) return alert('Selecciona un atleta para la asignación directa.');
+    const esClienteExterno = dirAlumnoId === '__externo__';
+    const emailExterno = dirEmailExterno.trim().toLowerCase();
+    const nombreExterno = dirNombreExterno.trim();
+    if (!dirAlumnoId) return alert('Selecciona un atleta o un cliente sin cuenta.');
+    if (esClienteExterno && (!nombreExterno || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailExterno))) {
+      return alert('Para agendar a un cliente sin cuenta, indica su nombre y un correo válido.');
+    }
+    if (esClienteExterno && alumnos.some((alumno) => alumno.email?.toLowerCase() === emailExterno)) {
+      return alert('Ese correo ya tiene una cuenta. Selecciona al alumno registrado en la lista.');
+    }
 
     let sesiones = [];
     if (dirModo === 'semanal') {
@@ -2250,13 +2473,17 @@ function CoachDashboard({ session, profile, notify }) {
     });
 
     let reservasExistentes = [];
+    let reservasExternasExistentes = [];
     if (bloquesExistentes?.length) {
-      const { data, error } = await supabase
-        .from('reservas')
-        .select('id, disponibilidad_id, alumno_id')
-        .in('disponibilidad_id', bloquesExistentes.map((b) => b.id));
-      if (error) return alert('Error verificando los cupos: ' + error.message);
-      reservasExistentes = data || [];
+      const availabilityIds = bloquesExistentes.map((b) => b.id);
+      const [reservasResponse, externasResponse] = await Promise.all([
+        supabase.from('reservas').select('id, disponibilidad_id, alumno_id').in('disponibilidad_id', availabilityIds),
+        supabase.from('reservas_externas').select('id, disponibilidad_id, email').in('disponibilidad_id', availabilityIds)
+      ]);
+      if (reservasResponse.error) return alert('Error verificando los cupos: ' + reservasResponse.error.message);
+      if (externasResponse.error) return alert('No se pudieron comprobar los clientes externos. Aplica la migración local: ' + externasResponse.error.message);
+      reservasExistentes = reservasResponse.data || [];
+      reservasExternasExistentes = externasResponse.data || [];
     }
 
     const reservaPorBloque = new Map();
@@ -2274,10 +2501,14 @@ function CoachDashboard({ session, profile, notify }) {
         return alert(`Ya existe un horario con otra duración el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
       }
       const reservasBloque = reservaPorBloque.get(bloque.id) || [];
-      if (reservasBloque.some((r) => r.alumno_id === dirAlumnoId)) {
-        return alert(`El atleta ya tiene una clase agendada el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+      const reservasExternasBloque = reservasExternasExistentes.filter((reserva) => reserva.disponibilidad_id === bloque.id);
+      const yaAsignado = esClienteExterno
+        ? reservasExternasBloque.some((reserva) => reserva.email?.toLowerCase() === emailExterno)
+        : reservasBloque.some((reserva) => reserva.alumno_id === dirAlumnoId);
+      if (yaAsignado) {
+        return alert(`La persona ya tiene una clase agendada el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
       }
-      if (reservasBloque.length >= (Number(bloque.cupos_max) || 1)) {
+      if (reservasBloque.length + reservasExternasBloque.length >= (Number(bloque.cupos_max) || 1)) {
         return alert(`No quedan cupos el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
       }
     }
@@ -2314,35 +2545,202 @@ function CoachDashboard({ session, profile, notify }) {
       disponibilidad_id: idPorHorario.get(`${s.fecha}_${s.hora_inicio}`),
       alumno_id: dirAlumnoId
     }));
-    const { error: errorReserva } = await supabase.from('reservas').insert(nuevasReservas);
-    if (errorReserva) return alert('Error asignando las clases: ' + errorReserva.message);
-
-    const atletaObj = alumnos.find((a) => a.id === dirAlumnoId);
-    const listaSesionesHtml = sesiones.map((s) =>
-      `<li>${formatFechaBonita(s.fecha)} • ${s.hora_inicio} - ${s.hora_fin}</li>`
-    ).join('');
-    if (atletaObj?.email) {
-      await enviarNotificacionCorreo({
-        to: atletaObj.email,
-        subject: '🔥 Clases programadas por tu Coach • CC Athletics',
-        titulo: `¡Hola ${atletaObj.nombre.split(' ')[0]}, tienes ${sesiones.length === 1 ? 'una sesión' : `${sesiones.length} sesiones`} agendada${sesiones.length === 1 ? '' : 's'}!`,
-        cuerpoHtml: `
-          <p>El coach Carlos Curinao te ha programado ${sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
-          <ul>${listaSesionesHtml}</ul>
-          <p>💻 <b>Modalidad:</b> ${dirModalidad}<br/>
-          📍 <b>Ubicación:</b> ${dirUbicacion}</p>
-        `,
-        esAlerta: false
-      });
+    const respuestaReserva = esClienteExterno
+      ? await supabase.from('reservas_externas').insert(sesiones.map((s) => ({
+        coach_id: session.user.id,
+        disponibilidad_id: idPorHorario.get(`${s.fecha}_${s.hora_inicio}`),
+        nombre: nombreExterno,
+        email: emailExterno,
+        telefono: dirTelefonoExterno.trim() || null,
+        recordatorio_15m_enviado: false
+      })))
+      : await supabase.from('reservas').insert(nuevasReservas);
+    if (respuestaReserva.error) {
+      const bloquesCreadosIds = bloquesCreados.map((bloque) => bloque.id);
+      const errorLimpieza = bloquesCreadosIds.length
+        ? (await supabase.from('disponibilidad').delete().in('id', bloquesCreadosIds)).error
+        : null;
+      return alert(`Error asignando las clases: ${respuestaReserva.error.message}${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
     }
 
-    notify(`✅ ¡${sesiones.length} ${sesiones.length === 1 ? 'clase agendada' : 'clases agendadas'} para ${atletaObj?.nombre || 'el atleta'}!`);
+    const atletaObj = esClienteExterno
+      ? { nombre: nombreExterno, email: emailExterno, telefono: dirTelefonoExterno }
+      : alumnos.find((a) => a.id === dirAlumnoId);
+    const listaSesionesHtml = sesiones.map((s) =>
+      `<li>${escapeHtml(formatFechaBonita(s.fecha))} • ${escapeHtml(s.hora_inicio)} - ${escapeHtml(s.hora_fin)}</li>`
+    ).join('');
+    const emailsNoEnviados = await notificarAgenda(
+      [atletaObj?.email, profile?.email || session.user.email],
+      {
+        subject: 'Clases programadas por tu coach • CC Athletics',
+        titulo: `¡Hola ${escapeHtml(atletaObj?.nombre?.split(' ')[0] || 'Atleta')}, tienes ${sesiones.length === 1 ? 'una sesión' : `${sesiones.length} sesiones`} agendada${sesiones.length === 1 ? '' : 's'}!`,
+        cuerpoHtml: `
+          <p>El coach te ha programado ${sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
+          <ul>${listaSesionesHtml}</ul>
+          <p>💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
+          📍 <b>Ubicación:</b> ${escapeHtml(dirUbicacion)}</p>
+        `,
+        esAlerta: false
+      }
+    );
+
+    if (emailsNoEnviados.length) {
+      alert(`Las clases quedaron agendadas, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+    } else {
+      notify(`✅ ¡${sesiones.length} ${sesiones.length === 1 ? 'clase agendada' : 'clases agendadas'} para ${atletaObj?.nombre || 'el atleta'}!`);
+    }
     setDirAlumnoId('');
+    setDirNombreExterno('');
+    setDirEmailExterno('');
+    setDirTelefonoExterno('');
     setDirFecha('');
     setDirFechas([]);
     setDirFechaInicio('');
     setDirFechaFin('');
     fetchCoachData();
+  };
+
+  const guardarEdicionBloque = async (bloque, cambios) => {
+    if (!cambios.fecha || cambios.fecha < fechaLocalString() || !cambios.hora_inicio ||
+      !cambios.hora_fin || cambios.hora_fin <= cambios.hora_inicio ||
+      !Number.isInteger(cambios.cupos_max) || cambios.cupos_max < 1 || cambios.cupos_max > 50 ||
+      !cambios.ubicacion.trim()) {
+      return alert('Revisa la fecha, el horario, la ubicación y la cantidad de cupos.');
+    }
+
+    if (cambios.fecha === fechaLocalString() && cambios.hora_inicio <= new Date().toTimeString().slice(0, 5)) {
+      return alert('La hora de inicio debe ser posterior a la hora actual.');
+    }
+
+    const { data: conflicto, error: errorConflicto } = await supabase
+      .from('disponibilidad')
+      .select('id')
+      .eq('fecha', cambios.fecha)
+      .eq('hora_inicio', cambios.hora_inicio)
+      .neq('id', bloque.id)
+      .limit(1)
+      .maybeSingle();
+    if (errorConflicto) return alert('No se pudo validar el horario: ' + errorConflicto.message);
+    if (conflicto) return alert('Ya existe otro bloque que comienza en esa fecha y hora.');
+
+    let asistentes;
+    try {
+      asistentes = await obtenerAsistentesBloques([bloque.id]);
+    } catch (error) {
+      return alert(error.message);
+    }
+    if (asistentes.length > cambios.cupos_max) {
+      return alert(`No puedes reducir los cupos por debajo de las ${asistentes.length} reservas existentes.`);
+    }
+
+    const { data, error } = await supabase.from('disponibilidad').update({
+      fecha: cambios.fecha,
+      hora_inicio: cambios.hora_inicio,
+      hora_fin: cambios.hora_fin,
+      ubicacion: cambios.ubicacion.trim(),
+      modalidad: cambios.modalidad,
+      cupos_max: cambios.cupos_max
+    }).eq('id', bloque.id).select('id').maybeSingle();
+    if (error) return alert('No se pudo actualizar el bloque: ' + error.message);
+    if (!data) return alert('El bloque ya no existe o no tienes permiso para modificarlo.');
+
+    const cambioDeHorario = cambios.fecha !== bloque.fecha ||
+      cambios.hora_inicio !== bloque.hora_inicio?.slice(0, 5);
+    if (cambioDeHorario) {
+      const [resetReservas, resetExternas] = await Promise.all([
+        supabase.from('reservas').update({ recordatorio_15m_enviado: false }).eq('disponibilidad_id', bloque.id),
+        supabase.from('reservas_externas').update({ recordatorio_15m_enviado: false }).eq('disponibilidad_id', bloque.id)
+      ]);
+      if (resetReservas.error || resetExternas.error) {
+        alert('El bloque se actualizó, pero no se pudo reiniciar el recordatorio: ' + (resetReservas.error?.message || resetExternas.error.message));
+      }
+    }
+
+    if (asistentes.length > 0) {
+      const emailsNoEnviados = await enviarAvisoAgenda({
+        asistentes,
+        fecha: cambios.fecha,
+        horaInicio: cambios.hora_inicio,
+        horaFin: cambios.hora_fin,
+        ubicacion: cambios.ubicacion,
+        modalidad: cambios.modalidad,
+        asunto: 'Tu clase fue modificada • CC Athletics',
+        mensaje: 'El coach modificó los detalles de tu clase.'
+      });
+      if (emailsNoEnviados.length) {
+        alert(`El horario se actualizó, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+      }
+    }
+
+    setBloqueEditando(null);
+    notify('Bloque actualizado');
+    await fetchCoachData();
+  };
+
+  const eliminarBloquesConAviso = async (bloqueIds) => {
+    let asistentes;
+    try {
+      asistentes = await obtenerAsistentesBloques(bloqueIds);
+    } catch (error) {
+      alert(error.message);
+      return false;
+    }
+
+    const [deleteReservas, deleteExternas] = await Promise.all([
+      supabase.from('reservas').delete().in('disponibilidad_id', bloqueIds),
+      supabase.from('reservas_externas').delete().in('disponibilidad_id', bloqueIds)
+    ]);
+    if (deleteReservas.error || deleteExternas.error) {
+      alert('No se pudieron eliminar todas las reservas: ' + (deleteReservas.error?.message || deleteExternas.error.message));
+      return false;
+    }
+
+    const { error } = await supabase.from('disponibilidad').delete().in('id', bloqueIds);
+    if (error) {
+      alert('Las reservas se eliminaron, pero no se pudo borrar el bloque: ' + error.message);
+      return false;
+    }
+    if (asistentes.length === 0) return true;
+
+    const bloquesPorId = new Map(disponibilidad.map((bloque) => [bloque.id, bloque]));
+    const sesionesPorEmail = new Map();
+    asistentes.forEach((asistente) => {
+      if (!asistente.email) return;
+      const lista = sesionesPorEmail.get(asistente.email) || [];
+      lista.push({ asistente, bloque: bloquesPorId.get(asistente.disponibilidad_id) });
+      sesionesPorEmail.set(asistente.email, lista);
+    });
+
+    const erroresCorreo = [];
+    for (const [email, sesiones] of sesionesPorEmail) {
+      const listaHtml = sesiones.map(({ asistente, bloque }) => (
+        `<li>${escapeHtml(asistente.nombre)} • ${escapeHtml(formatFechaBonita(bloque?.fecha))} • ${escapeHtml(bloque?.hora_inicio?.slice(0, 5) || '')}</li>`
+      )).join('');
+      const emailsNoEnviados = await notificarAgenda([email], {
+        subject: 'Clase cancelada por tu coach • CC Athletics',
+        titulo: 'Se eliminaron las clases indicadas a continuación',
+        cuerpoHtml: `<ul>${listaHtml}</ul>`,
+        esAlerta: true
+      });
+      erroresCorreo.push(...emailsNoEnviados);
+    }
+
+    const listaCoachHtml = asistentes.map((asistente) => {
+      const bloque = bloquesPorId.get(asistente.disponibilidad_id);
+      return `<li>${escapeHtml(asistente.nombre)} • ${escapeHtml(formatFechaBonita(bloque?.fecha))} • ${escapeHtml(bloque?.hora_inicio?.slice(0, 5) || '')}</li>`;
+    }).join('');
+    const emailsCoachNoEnviados = await notificarAgenda([profile?.email || session.user.email], {
+      subject: 'Confirmación de clases eliminadas • CC Athletics',
+      titulo: 'Se eliminaron las clases indicadas a continuación',
+      cuerpoHtml: `<ul>${listaCoachHtml}</ul>`,
+      esAlerta: true
+    });
+    erroresCorreo.push(...emailsCoachNoEnviados);
+
+    if (erroresCorreo.length) {
+      alert(`Los bloques se eliminaron, pero no se pudo notificar a: ${[...new Set(erroresCorreo)].join(', ')}`);
+    }
+    return true;
   };
 
   const cancelarHorariosMasivo = async (e) => {
@@ -2357,19 +2755,20 @@ function CoachDashboard({ session, profile, notify }) {
 
     if (idsABorrar.length === 0) return alert('No hay bloques en ese criterio.');
     if (!confirm(`⚠️ Se eliminarán ${idsABorrar.length} bloques. ¿Confirmar?`)) return;
-
-    await supabase.from('reservas').delete().in('disponibilidad_id', idsABorrar);
-    const { error } = await supabase.from('disponibilidad').delete().in('id', idsABorrar);
-    if (error) alert(error.message);
-    else { notify(`¡${idsABorrar.length} bloques eliminados!`); setMasivoDesde(''); setMasivoHasta(''); fetchCoachData(); }
+    if (await eliminarBloquesConAviso(idsABorrar)) {
+      notify(`¡${idsABorrar.length} bloques eliminados!`);
+      setMasivoDesde('');
+      setMasivoHasta('');
+      await fetchCoachData();
+    }
   };
 
   const cancelarBloqueCoach = async (id) => {
-    if (!confirm('¿Eliminar este bloque?')) return;
-    await supabase.from('reservas').delete().eq('disponibilidad_id', id);
-    await supabase.from('disponibilidad').delete().eq('id', id);
-    notify('Bloque eliminado');
-    fetchCoachData();
+    if (!confirm('¿Eliminar este bloque? Se avisará por correo a las personas con reserva.')) return;
+    if (await eliminarBloquesConAviso([id])) {
+      notify('Bloque eliminado');
+      await fetchCoachData();
+    }
   };
 
   const iniciarCancelacionReservaCoach = (r) => {
@@ -2383,27 +2782,31 @@ function CoachDashboard({ session, profile, notify }) {
     const correoAlumno = reservaACancelar.profiles?.email;
     const fechaClase = reservaACancelar.disponibilidad?.fecha;
     const horaClase = reservaACancelar.disponibilidad?.hora_inicio?.slice(0, 5);
-
-    const { error } = await supabase.from('reservas').delete().eq('id', reservaACancelar.id);
+    const tablaReserva = reservaACancelar.tipo_reserva === 'externa' ? 'reservas_externas' : 'reservas';
+    const { error } = await supabase.from(tablaReserva).delete().eq('id', reservaACancelar.id);
     if (error) {
       alert(error.message);
       return;
     }
 
-    if (correoAlumno) {
-      await enviarNotificacionCorreo({
-        to: correoAlumno,
-        subject: '⚠️ Clase Cancelada por el Coach • CC Athletics',
-        titulo: 'Aviso de Cancelación y Reprogramación',
+    const motivoHtml = escapeHtml(motivo || 'No especificado');
+    const reposicionHtml = escapeHtml(reposicion || 'El coach se comunicará contigo pronto para coordinar.');
+    const emailsNoEnviados = await notificarAgenda(
+      [correoAlumno, profile?.email || session.user.email],
+      {
+        subject: 'Clase cancelada por el coach • CC Athletics',
+        titulo: 'Aviso de cancelación y reprogramación',
         cuerpoHtml: `
-          <p>El coach Carlos Curinao ha cancelado la sesión agendada:</p>
-          <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
-          🕒 <b>Horario:</b> ${horaClase || ''}</p>
-          <p><b>Motivo:</b> ${motivo || 'No especificado'}</p>
-          <p><b>Reposición / Reprogramación:</b> ${reposicion || 'Carlos se comunicará contigo pronto para coordinar la nueva fecha.'}</p>
+          <p>📅 <b>Fecha:</b> ${escapeHtml(formatFechaBonita(fechaClase))}<br/>
+          🕒 <b>Horario:</b> ${escapeHtml(horaClase || '')}</p>
+          <p><b>Motivo:</b> ${motivoHtml}</p>
+          <p><b>Reposición / Reprogramación:</b> ${reposicionHtml}</p>
         `,
         esAlerta: true
-      });
+      }
+    );
+    if (emailsNoEnviados.length) {
+      alert(`La reserva se canceló, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
     }
 
     setCancelModalOpen(false);
@@ -2576,7 +2979,7 @@ function CoachDashboard({ session, profile, notify }) {
   ];
 
   if (subView === 'alumnos') {
-    return <CoachAlumnosView alumnos={alumnos} tema={temaActual} onBack={() => setSubView(null)} />;
+    return <CoachAlumnosView alumnos={alumnos} tema={temaActual} onBack={() => setSubView(null)} onUpdated={fetchCoachData} />;
   }
 
   if (subView === 'excel') {
@@ -2602,6 +3005,13 @@ function CoachDashboard({ session, profile, notify }) {
         onClose={() => setCancelModalOpen(false)}
         reserva={reservaACancelar}
         onConfirm={confirmarCancelacionReservaCoach}
+      />
+      <CoachAvailabilityEditModal
+        key={bloqueEditando?.id || 'edit-block'}
+        block={bloqueEditando}
+        tema={temaActual}
+        onClose={() => setBloqueEditando(null)}
+        onSave={guardarEdicionBloque}
       />
 
       {agendaVacia && (
@@ -2734,7 +3144,7 @@ function CoachDashboard({ session, profile, notify }) {
                 <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
-                      {r.profiles?.avatar || '👤'}
+                      <ProfileAvatar value={r.profiles?.avatar || '👤'} />
                     </span>
                     <div className="min-w-0">
                       <p className="font-black text-white truncate">{r.profiles?.nombre}</p>
@@ -2819,15 +3229,24 @@ function CoachDashboard({ session, profile, notify }) {
 
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4" /> Asignación Directa al Atleta
+                <UserCheck className="w-4 h-4" /> Asignación Directa de Clases
               </h3>
-              <p className="text-xs text-slate-400">Agenda una clase, una repetición semanal o varias fechas directamente en la agenda del atleta.</p>
+              <p className="text-xs text-slate-400">Agenda una clase, una repetición semanal o varias fechas para un alumno o un cliente externo.</p>
 
               <form onSubmit={asignarClaseDirectaCoach} className="space-y-3">
                 <select value={dirAlumnoId} onChange={(e) => setDirAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                  <option value="" className="bg-slate-950 text-white">-- Seleccionar Atleta --</option>
+                  <option value="" className="bg-slate-950 text-white">-- Alumno o cliente --</option>
                   {alumnos.map(a => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
+                  <option value="__externo__" className="bg-slate-950 text-white">Cliente sin cuenta</option>
                 </select>
+                {dirAlumnoId === '__externo__' && (
+                  <div className="grid grid-cols-1 gap-2 rounded-xl bg-slate-950/70 p-3 ring-1 ring-cyan-500/20 sm:grid-cols-2">
+                    <input type="text" required value={dirNombreExterno} onChange={(e) => setDirNombreExterno(e.target.value)} placeholder="Nombre del cliente" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10" />
+                    <input type="email" required value={dirEmailExterno} onChange={(e) => setDirEmailExterno(e.target.value)} placeholder="Correo para confirmación" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10" />
+                    <input type="tel" value={dirTelefonoExterno} onChange={(e) => setDirTelefonoExterno(e.target.value)} placeholder="Teléfono (opcional)" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10 sm:col-span-2" />
+                    <p className="text-[11px] text-slate-400 sm:col-span-2">Si luego se registra con este correo, la clase aparecerá en su cuenta.</p>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                   {[
@@ -2954,7 +3373,12 @@ function CoachDashboard({ session, profile, notify }) {
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
                     <p className={`text-[11px] ${temaActual.textPrimary} font-semibold mt-0.5`}>{d.modalidad || 'Presencial'} • Ubicación: {d.ubicacion} • Máx: {d.cupos_max || 1}</p>
                   </div>
-                  <button onClick={() => cancelarBloqueCoach(d.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl active:scale-95 transition-all">Borrar</button>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setBloqueEditando(d)} className="inline-flex items-center gap-1 rounded-xl bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-300 ring-1 ring-cyan-500/20 hover:bg-cyan-500/20">
+                      <Pencil className="h-3.5 w-3.5" /> Editar
+                    </button>
+                    <button onClick={() => cancelarBloqueCoach(d.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl active:scale-95 transition-all">Borrar</button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -3269,42 +3693,13 @@ function StudentDashboard({ session, profile, notify }) {
       const mins = diffMins % 60;
       const segs = Math.floor((diffMs % 60000) / 1000);
 
-      // Disparador de correo 15 minutos exactos antes
-      if (diffMins === 15 && segs === 0) {
-        const correoDestino = profile?.email || session.user.email;
-        const nombreAtleta = profile?.nombre || 'Atleta';
-        const horaInicioStr = proxima.disponibilidad?.hora_inicio?.slice(0, 5);
-        const ubicacionClase = proxima.disponibilidad?.ubicacion || 'Gimnasio';
-
-        enviarNotificacionCorreo({
-          to: correoDestino,
-          subject: '⏰ ¡Tu entrenamiento comienza en 15 minutos! • CC Athletics',
-          titulo: `¡Prepárate ${nombreAtleta.split(' ')[0]}, tu sesión está por comenzar!`,
-          cuerpoHtml: `
-            <p>Te recordamos que hoy tienes una clase programada:</p>
-            <p>🕒 <b>Hora de inicio:</b> ${horaInicioStr}<br/>
-            📍 <b>Ubicación:</b> ${ubicacionClase}</p>
-            <p>¡Alista tu indumentaria y da tu 100% en la sala!</p>
-          `,
-          esAlerta: false
-        });
-
-        enviarNotificacionCorreo({
-          to: 'Carloscurinao@icloud.com',
-          subject: `⏰ Recordatorio Atleta: ${nombreAtleta} entrena en 15 mins`,
-          titulo: `Atleta ${nombreAtleta} próximo a iniciar sesión`,
-          cuerpoHtml: `<p>El atleta ${nombreAtleta} tiene su sesión a las ${horaInicioStr} en ${ubicacionClase}.</p>`,
-          esAlerta: false
-        });
-      }
-
       setTiempoRestante(`${horas > 0 ? `${horas}h ` : ''}${mins}m ${segs}s`);
     };
 
     actualizarTimer();
     const interval = setInterval(actualizarTimer, 1000);
     return () => clearInterval(interval);
-  }, [misReservas, profile, session]);
+  }, [misReservas]);
 
   const fetchStudentData = async () => {
     const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false });
@@ -3347,32 +3742,30 @@ function StudentDashboard({ session, profile, notify }) {
       return;
     }
 
-    await enviarNotificacionCorreo({
-      to: correoAlumno,
-      subject: '❌ Reserva Cancelada • CC Athletics',
-      titulo: 'Has cancelado tu asistencia a la clase',
-      cuerpoHtml: `
-        <p>Tu reserva para la siguiente sesión ha sido cancelada:</p>
-        <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
-        🕒 <b>Horario:</b> ${horaClase || ''}</p>
-      `,
-      esAlerta: true
-    });
-
-    await enviarNotificacionCorreo({
-      to: 'Carloscurinao@icloud.com',
-      subject: `⚠️ Cancelación de Reserva • ${nombreAlumno}`,
-      titulo: `El atleta ${nombreAlumno} ha cancelado su clase`,
-      cuerpoHtml: `
-        <p>Detalles de la clase liberada:</p>
-        <p>👤 <b>Atleta:</b> ${nombreAlumno}<br/>
-        📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
-        🕒 <b>Horario:</b> ${horaClase || ''}</p>
-      `,
-      esAlerta: true
-    });
-
-    notify('Reserva cancelada y correos de aviso enviados');
+    const { data: coach, error: errorCoach } = await supabase
+      .from('profiles')
+      .select('email')
+      .eq('rol', 'coach')
+      .limit(1)
+      .maybeSingle();
+    const emailsNoEnviados = await notificarAgenda(
+      [correoAlumno, coach?.email],
+      {
+        subject: 'Reserva cancelada • CC Athletics',
+        titulo: `${nombreAlumno} canceló su asistencia`,
+        cuerpoHtml: `
+          <p>👤 <b>Atleta:</b> ${escapeHtml(nombreAlumno)}<br/>
+          📅 <b>Fecha:</b> ${escapeHtml(formatFechaBonita(fechaClase))}<br/>
+          🕒 <b>Horario:</b> ${escapeHtml(horaClase || '')}</p>
+        `,
+        esAlerta: true
+      }
+    );
+    if (errorCoach || emailsNoEnviados.length) {
+      alert(`La reserva se canceló, pero no se pudo confirmar el envío de todos los correos${errorCoach ? `: ${errorCoach.message}` : `: ${emailsNoEnviados.join(', ')}`}.`);
+    } else {
+      notify('Reserva cancelada y correos de aviso enviados');
+    }
     fetchStudentData();
   };
 
