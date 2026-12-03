@@ -60,14 +60,49 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v2.5.0 PRO';
+const APP_VERSION = 'v2.6.0 PRO';
 
-// TEMAS DE COLORES DINÁMICOS
+// CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
+const TEMAS = {
+  emerald: {
+    primary: '#10b981',
+    ring: 'ring-emerald-500/40',
+    hoverRing: 'hover:ring-emerald-500/60',
+    bgBtn: 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-emerald-500/20',
+    textPrimary: 'text-emerald-400',
+    badge: 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
+  },
+  cyber: {
+    primary: '#06b6d4',
+    ring: 'ring-cyan-500/40',
+    hoverRing: 'hover:ring-cyan-500/60',
+    bgBtn: 'bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 shadow-cyan-500/20',
+    textPrimary: 'text-cyan-400',
+    badge: 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30'
+  },
+  crimson: {
+    primary: '#f43f5e',
+    ring: 'ring-rose-500/40',
+    hoverRing: 'hover:ring-rose-500/60',
+    bgBtn: 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-rose-500/20',
+    textPrimary: 'text-rose-400',
+    badge: 'bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30'
+  },
+  gold: {
+    primary: '#f59e0b',
+    ring: 'ring-amber-500/40',
+    hoverRing: 'hover:ring-amber-500/60',
+    bgBtn: 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-amber-500/20',
+    textPrimary: 'text-amber-400',
+    badge: 'bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30'
+  }
+};
+
 const TEMAS_DISPONIBLES = [
-  { id: 'emerald', nombre: 'Emerald Obsidian (Por defecto)', primary: '#10b981', ring: 'ring-emerald-500/40', gradient: 'from-emerald-500 to-teal-400', badge: 'bg-emerald-500/15 text-emerald-400' },
-  { id: 'cyber', nombre: 'Cyberpunk Volt', primary: '#06b6d4', ring: 'ring-cyan-500/40', gradient: 'from-cyan-500 to-blue-500', badge: 'bg-cyan-500/15 text-cyan-400' },
-  { id: 'crimson', nombre: 'Crimson Fire', primary: '#f43f5e', ring: 'ring-rose-500/40', gradient: 'from-rose-500 to-orange-500', badge: 'bg-rose-500/15 text-rose-400' },
-  { id: 'gold', nombre: 'Titanium Gold', primary: '#f59e0b', ring: 'ring-amber-500/40', gradient: 'from-amber-400 to-yellow-500', badge: 'bg-amber-500/15 text-amber-400' }
+  { id: 'emerald', nombre: 'Emerald Obsidian (Por defecto)', primary: '#10b981' },
+  { id: 'cyber', nombre: 'Cyberpunk Volt', primary: '#06b6d4' },
+  { id: 'crimson', nombre: 'Crimson Fire', primary: '#f43f5e' },
+  { id: 'gold', nombre: 'Titanium Gold', primary: '#f59e0b' }
 ];
 
 // HELPER DE CORREO DE ALTA GAMA
@@ -151,10 +186,11 @@ function formatHoraMensaje(isoStr) {
 }
 
 // ----------------------------------------------------
-// CHAT EN VIVO REDISEÑADO
+// CHAT EN VIVO CON SOPORTE DE TEMA
 // ----------------------------------------------------
 function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
   const isCoach = profile?.rol === 'coach';
+  const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
   const [chatActivo, setChatActivo] = useState(false);
   const [coachId, setCoachId] = useState(isCoach ? session.user.id : null);
   const [selectedPeerId, setSelectedPeerId] = useState(isCoach ? (alumnos[0]?.id || '') : null);
@@ -316,7 +352,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
             className={`w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs transition-all shadow-lg active:scale-95 ${
               chatActivo
                 ? 'bg-rose-500/90 hover:bg-rose-500 text-white shadow-rose-500/20'
-                : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-emerald-500/25'
+                : `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
             }`}
           >
             {chatActivo ? 'Cerrar Canal' : 'Abrir Canal'}
@@ -338,7 +374,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
         <div className="bg-slate-900/60 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[520px]">
           <div className="border-b md:border-b-0 md:border-r border-white/10 bg-[#050914]/80 p-4 space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
+              <h3 className={`text-xs font-black uppercase tracking-widest ${temaActual.textPrimary} flex items-center gap-1.5`}>
                 <MessageCircle className="w-4 h-4" /> Conversaciones
               </h3>
               <span className={`w-2.5 h-2.5 rounded-full ${chatActivo ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
@@ -358,7 +394,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                         onClick={() => setSelectedPeerId(al.id)}
                         className={`flex items-center gap-3 p-3 rounded-2xl text-left transition-all shrink-0 md:shrink ring-1 ${
                           selected
-                            ? 'bg-emerald-500/15 ring-emerald-400/50 text-white shadow-md'
+                            ? 'bg-white/10 ring-white/30 text-white shadow-md'
                             : 'bg-slate-900/60 ring-white/5 text-slate-400 hover:text-white hover:bg-slate-900'
                         }`}
                       >
@@ -375,13 +411,13 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                 </div>
               )
             ) : (
-              <div className="bg-slate-900/90 ring-1 ring-emerald-500/30 rounded-2xl p-3.5 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-500/30 flex items-center justify-center text-2xl">
+              <div className="bg-slate-900/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl">
                   🏋️‍♂️
                 </div>
                 <div>
                   <p className="text-sm font-black text-white">Carlos Curinao</p>
-                  <p className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                  <p className={`text-[11px] ${temaActual.textPrimary} font-semibold flex items-center gap-1.5`}>
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Head Coach
                   </p>
                 </div>
@@ -413,7 +449,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                   const esMio = m.remitente_id === session.user.id;
                   return (
                     <div key={m.id} className={`flex flex-col ${esMio ? 'items-end' : 'items-start'}`}>
-                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-lg ${esMio ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-bold rounded-br-sm' : 'bg-slate-800/90 text-slate-100 ring-1 ring-white/10 rounded-bl-sm'}`}>
+                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-lg ${esMio ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-bold rounded-br-sm` : 'bg-slate-800/90 text-slate-100 ring-1 ring-white/10 rounded-bl-sm'}`}>
                         <p className="whitespace-pre-wrap">{m.contenido}</p>
                       </div>
                       <span className="text-[9px] font-medium text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
@@ -436,7 +472,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
               <button
                 type="submit"
                 disabled={!activePeerId || !nuevoTexto.trim() || enviando}
-                className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-lg shadow-emerald-500/20"
+                className={`px-5 py-3 bg-gradient-to-r ${temaActual.gradient} hover:opacity-90 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-lg`}
               >
                 <Send className="w-4 h-4" />
                 <span className="hidden sm:inline">Enviar</span>
@@ -456,10 +492,10 @@ function HelpModal({ isOpen, onClose }) {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-      <div className="max-w-lg w-full bg-slate-900 ring-1 ring-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
+      <div className="max-w-lg w-full bg-slate-900 ring-1 ring-white/10 rounded-3xl p-6 sm:p-7 shadow-2xl relative space-y-5 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400"><HelpCircle className="w-5 h-5" /></div>
+            <div className="p-2.5 bg-white/5 rounded-2xl text-emerald-400"><HelpCircle className="w-5 h-5" /></div>
             <div>
               <h3 className="text-lg font-black text-white">Guía Rápida • CC Athletics</h3>
               <p className="text-xs text-slate-400">Ecosistema de Alto Rendimiento ({APP_VERSION})</p>
@@ -469,11 +505,11 @@ function HelpModal({ isOpen, onClose }) {
         </div>
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-emerald-400 text-sm">📅 Asignación y Agenda Directa</h4>
+            <h4 className="font-bold text-white text-sm">📅 Asignación y Agenda Directa</h4>
             <p>Como coach puedes agendarle una clase directamente a cualquier atleta especificando fecha y hora, sin necesidad de crear bloques masivos previos.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-cyan-400 text-sm">🎨 Selector de Tema Visual</h4>
+            <h4 className="font-bold text-white text-sm">🎨 Selector de Tema Visual</h4>
             <p>Puedes cambiar la paleta de colores de toda la aplicación desde tu configuración de perfil.</p>
           </div>
         </div>
@@ -552,7 +588,7 @@ function PlateCalculator() {
 // ----------------------------------------------------
 // GRÁFICO DE PROGRESIÓN DE FUERZA
 // ----------------------------------------------------
-function ProgressChart({ records }) {
+function ProgressChart({ records, tema }) {
   const ejerciciosUnicos = useMemo(() => [...new Set(records.map((r) => r.ejercicio))], [records]);
   const [selectedEx, setSelectedEx] = useState('');
 
@@ -581,10 +617,10 @@ function ProgressChart({ records }) {
   const areaPoints = points.length > 1 ? `${points[0].x},${height - 8} ${polylinePoints} ${points[points.length - 1].x},${height - 8}` : '';
 
   return (
-    <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-950/20 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+    <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5"><Activity className="w-3.5 h-3.5" /> Analítica de Rendimiento</span>
+          <span className={`text-[10px] font-black uppercase tracking-widest ${tema.textPrimary} flex items-center gap-1.5`}><Activity className="w-3.5 h-3.5" /> Analítica de Rendimiento</span>
           <h4 className="text-base font-black text-white mt-0.5">Curva de Fuerza (PRs)</h4>
         </div>
         <div className="flex items-center gap-2 bg-amber-500/15 ring-1 ring-amber-500/30 px-3.5 py-1.5 rounded-2xl">
@@ -593,21 +629,21 @@ function ProgressChart({ records }) {
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {ejerciciosUnicos.map((ex) => (
-          <button key={ex} type="button" onClick={() => setSelectedEx(ex)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${selectedEx === ex ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'bg-slate-950 text-slate-400 hover:text-white'}`}>{ex}</button>
+          <button key={ex} type="button" onClick={() => setSelectedEx(ex)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${selectedEx === ex ? `bg-gradient-to-r ${tema.gradient} text-slate-950 shadow-md` : 'bg-slate-950 text-slate-400 hover:text-white'}`}>{ex}</button>
         ))}
       </div>
       <div className="bg-[#040812] ring-1 ring-white/5 rounded-2xl p-4 overflow-hidden">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
           <defs>
-            <linearGradient id="emeraldGlow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.4" /><stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+            <linearGradient id="chartGlow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={tema.primary} stopOpacity="0.4" /><stop offset="100%" stopColor={tema.primary} stopOpacity="0.0" />
             </linearGradient>
           </defs>
-          {areaPoints && <polygon points={areaPoints} fill="url(#emeraldGlow)" />}
-          {points.length > 1 && <polyline fill="none" stroke="#10b981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints} />}
+          {areaPoints && <polygon points={areaPoints} fill="url(#chartGlow)" />}
+          {points.length > 1 && <polyline fill="none" stroke={tema.primary} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints} />}
           {points.map((p, i) => (
             <g key={i}>
-              <circle cx={p.x} cy={p.y} r="6" fill="#03060c" stroke="#10b981" strokeWidth="3" />
+              <circle cx={p.x} cy={p.y} r="6" fill="#03060c" stroke={tema.primary} strokeWidth="3" />
               <text x={p.x} y={p.y - 13} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="900">{p.peso}kg</text>
             </g>
           ))}
@@ -645,6 +681,8 @@ export default function App() {
   const warningTimerRef = useRef(null);
   const IDLE_LIMIT_MS = 14 * 60 * 1000;
   const WARNING_LIMIT_MS = 1 * 60 * 1000;
+
+  const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
   const notify = (msg, type = 'success') => {
     setGlobalToast({ msg, type });
@@ -1020,8 +1058,8 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#03060c] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 relative pb-28 sm:pb-8">
       {globalToast && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ring-emerald-500/50 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
-          <div className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
+        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ring-white/20 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
+          <div className={`w-6 h-6 rounded-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 flex items-center justify-center shrink-0`}>
             <Check className="w-4 h-4 stroke-[3]" />
           </div>
           <span>{globalToast.msg}</span>
@@ -1033,7 +1071,7 @@ export default function App() {
           <div className="max-w-md w-full bg-slate-900 ring-1 ring-amber-500/40 rounded-3xl p-6 shadow-2xl text-center space-y-4">
             <ShieldCheck className="w-10 h-10 text-amber-400 mx-auto animate-pulse" />
             <h3 className="text-lg font-black text-white">¿Sigues ahí?</h3>
-            <button onClick={() => setShowInactivityWarning(false)} className="w-full bg-emerald-500 text-slate-950 font-black py-3 rounded-2xl">
+            <button onClick={() => setShowInactivityWarning(false)} className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl`}>
               Mantener Sesión Activa
             </button>
           </div>
@@ -1046,19 +1084,19 @@ export default function App() {
       <header className="border-b border-white/10 bg-[#03060c]/85 backdrop-blur-2xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3.5 cursor-pointer group" title="Ver mi perfil">
-            <div className="w-11 h-11 bg-gradient-to-br from-emerald-500/20 to-cyan-500/10 ring-1 ring-emerald-500/40 rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-all">
+            <div className={`w-11 h-11 bg-gradient-to-br from-white/10 to-white/5 ring-1 ${temaActual.ring} rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-all`}>
               {profile?.avatar || '💪'}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-black text-base text-white tracking-tight group-hover:text-emerald-400 transition-colors">CC Athletics</h1>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
+                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${temaActual.badge}`}>
                   {profile?.rol || 'USER'}
                 </span>
                 <span className="hidden sm:inline text-[9px] text-slate-500 font-bold tracking-wider">{APP_VERSION}</span>
               </div>
               <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className={`w-2 h-2 rounded-full bg-gradient-to-r ${temaActual.gradient} animate-pulse`} />
                 {profile?.nombre || session.user.email}
               </p>
             </div>
@@ -1067,7 +1105,7 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowHelpModal(true)}
-              className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-emerald-400 hover:bg-slate-800 transition-all"
+              className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-slate-300 hover:text-white transition-all"
               title="Guía de uso"
             >
               <HelpCircle className="w-4 h-4" />
@@ -1076,8 +1114,8 @@ export default function App() {
               onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
               className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 ring-1 transition-all ${
                 currentView === 'perfil'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 ring-emerald-400 shadow-lg shadow-emerald-500/20'
-                  : 'bg-slate-900/90 text-slate-200 ring-white/10 hover:ring-emerald-500/40'
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 ring-white/50 shadow-lg`
+                  : 'bg-slate-900/90 text-slate-200 ring-white/10 hover:ring-white/30'
               }`}
             >
               <Settings className="w-4 h-4" />
@@ -1104,7 +1142,7 @@ export default function App() {
 }
 
 // ----------------------------------------------------
-// PERFIL DE USUARIO Y SELECTOR DE TEMAS DE COLOR
+// PERFIL Y SELECTOR DE TEMAS
 // ----------------------------------------------------
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
@@ -1118,6 +1156,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [temaColor, setTemaColor] = useState(profile?.tema_color || 'emerald');
   const [nuevaClave, setNuevaClave] = useState('');
 
+  const temaActual = TEMAS[temaColor] || TEMAS.emerald;
   const avataresDisponibles = ['💪', '🔥', '⚡', '🏋️‍♂️', '🥊', '🏆', '🚀', '🎯', '👑', '🧊', '🦾', '🦁'];
 
   const guardarPerfil = async (e) => {
@@ -1147,17 +1186,17 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
-      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-emerald-500/40 transition-all">
-        <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
+      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-white/30 transition-all">
+        <ArrowLeft className={`w-4 h-4 ${temaActual.textPrimary}`} /> Volver al Panel
       </button>
 
-      <div className="bg-gradient-to-r from-emerald-500/15 via-slate-900 to-cyan-500/10 ring-1 ring-emerald-500/35 rounded-3xl p-6 flex items-center gap-5 shadow-2xl">
-        <div className="w-20 h-20 bg-slate-950 ring-2 ring-emerald-500/40 rounded-3xl flex items-center justify-center text-4xl shrink-0">
+      <div className={`bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 flex items-center gap-5 shadow-2xl`}>
+        <div className="w-20 h-20 bg-slate-950 ring-2 ring-white/20 rounded-3xl flex items-center justify-center text-4xl shrink-0">
           {avatar}
         </div>
         <div className="min-w-0">
           <h2 className="text-xl font-black text-white truncate">{nombre}</h2>
-          <p className="text-xs text-emerald-400 font-semibold mt-1">{emailInput || session.user.email}</p>
+          <p className={`text-xs ${temaActual.textPrimary} font-semibold mt-1`}>{emailInput || session.user.email}</p>
         </div>
       </div>
 
@@ -1171,24 +1210,24 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
               key={t.id}
               type="button"
               onClick={() => setTemaColor(t.id)}
-              className={`p-3.5 rounded-2xl ring-1 text-left flex items-center justify-between transition-all ${temaColor === t.id ? 'bg-white/10 ring-emerald-400 shadow-md' : 'bg-slate-950/60 ring-white/5 text-slate-400 hover:text-white'}`}
+              className={`p-3.5 rounded-2xl ring-1 text-left flex items-center justify-between transition-all ${temaColor === t.id ? 'bg-white/10 ring-white/40 shadow-md' : 'bg-slate-950/60 ring-white/5 text-slate-400 hover:text-white'}`}
             >
               <div className="flex items-center gap-3">
                 <span className="w-5 h-5 rounded-full shrink-0 shadow-sm" style={{ backgroundColor: t.primary }} />
                 <span className="text-xs font-bold text-white">{t.nombre}</span>
               </div>
-              {temaColor === t.id && <Check className="w-4 h-4 text-emerald-400" />}
+              {temaColor === t.id && <Check className="w-4 h-4 text-white" />}
             </button>
           ))}
         </div>
       </div>
 
       <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-5 shadow-xl">
-        <h3 className="font-black text-base flex items-center gap-2 text-white"><User className="w-5 h-5 text-emerald-400" /> Datos Personales y Ficha Deportiva</h3>
+        <h3 className="font-black text-base flex items-center gap-2 text-white"><User className={`w-5 h-5 ${temaActual.textPrimary}`} /> Datos Personales y Ficha Deportiva</h3>
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
             {avataresDisponibles.map((em) => (
-              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center ring-1 transition-all active:scale-95 ${avatar === em ? 'bg-emerald-500/20 ring-emerald-400 scale-105' : 'bg-slate-950 ring-white/5'}`}>
+              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center ring-1 transition-all active:scale-95 ${avatar === em ? 'bg-white/10 ring-white/50 scale-105' : 'bg-slate-950 ring-white/5'}`}>
                 {em}
               </button>
             ))}
@@ -1215,7 +1254,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Objetivo Principal</label>
-            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima, Recomposición corporal" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <div>
@@ -1228,7 +1267,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
             <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos sobre tu experiencia previa..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
-          <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-emerald-500/20">Guardar Ficha y Preferencias</button>
+          <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>Guardar Ficha y Preferencias</button>
         </form>
       </div>
 
@@ -1244,9 +1283,9 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DIRECTORIO DE ATLETAS (Vista Coach)
+// DIRECTORIO DE ATLETAS
 // ----------------------------------------------------
-function CoachAlumnosView({ alumnos = [], onBack }) {
+function CoachAlumnosView({ alumnos = [], tema, onBack }) {
   const [busqueda, setBusqueda] = useState('');
   const [alumnoSeleccionadoDetalle, setAlumnoSeleccionadoDetalle] = useState(null);
 
@@ -1258,8 +1297,8 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-emerald-500/40">
-          <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
+        <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-white/30">
+          <ArrowLeft className={`w-4 h-4 ${tema.textPrimary}`} /> Volver al Panel
         </button>
         <div className="relative flex-1 max-w-xs">
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1274,15 +1313,15 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
       </div>
 
       {alumnoSeleccionadoDetalle ? (
-        <div className="bg-slate-900/75 backdrop-blur-2xl ring-1 ring-emerald-500/40 rounded-3xl p-6 sm:p-7 space-y-6 shadow-2xl animate-fadeIn">
+        <div className="bg-slate-900/75 backdrop-blur-2xl ring-1 ring-white/20 rounded-3xl p-6 sm:p-7 space-y-6 shadow-2xl animate-fadeIn">
           <div className="flex items-center justify-between border-b border-white/10 pb-5">
             <div className="flex items-center gap-4">
-              <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/10 ring-1 ring-emerald-400/50 flex items-center justify-center text-3xl">
+              <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 ring-1 ring-white/20 flex items-center justify-center text-3xl">
                 {alumnoSeleccionadoDetalle.avatar || '💪'}
               </span>
               <div>
                 <h2 className="text-xl font-black text-white tracking-tight">{alumnoSeleccionadoDetalle.nombre}</h2>
-                <p className="text-xs text-emerald-400 font-semibold">{alumnoSeleccionadoDetalle.email}</p>
+                <p className={`text-xs ${tema.textPrimary} font-semibold`}>{alumnoSeleccionadoDetalle.email}</p>
               </div>
             </div>
             <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition-all">Cerrar Ficha</button>
@@ -1321,7 +1360,7 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
       ) : (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <h3 className="text-lg font-black text-white flex items-center gap-2">
-            <Users className="w-5 h-5 text-emerald-400" /> Directorio de Atletas ({alumnos.length})
+            <Users className={`w-5 h-5 ${tema.textPrimary}`} /> Directorio de Atletas ({alumnos.length})
           </h3>
 
           {alumnosFiltrados.length === 0 ? (
@@ -1335,20 +1374,20 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
                 <div
                   key={al.id}
                   onClick={() => setAlumnoSeleccionadoDetalle(al)}
-                  className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-emerald-500/50 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
+                  className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
                 >
-                  <div className="w-12 h-12 bg-emerald-500/15 ring-1 ring-emerald-500/30 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="w-12 h-12 bg-white/5 ring-1 ring-white/10 rounded-2xl flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform">
                     {al.avatar || '💪'}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="font-black text-white text-sm truncate group-hover:text-emerald-400 transition-colors">{al.nombre}</p>
+                      <p className="font-black text-white text-sm truncate group-hover:text-slate-200 transition-colors">{al.nombre}</p>
                       {al.lesiones && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" title="Tiene observaciones médicas" />}
                     </div>
                     <p className="text-xs text-slate-400 truncate">{al.email || 'Sin correo'}</p>
-                    <p className="text-[11px] text-emerald-400/90 font-semibold truncate mt-1">🎯 {al.objetivo || 'Ver ficha completa'}</p>
+                    <p className={`text-[11px] ${tema.textPrimary} font-semibold truncate mt-1`}>🎯 {al.objetivo || 'Ver ficha completa'}</p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 transition-colors" />
+                  <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white transition-colors" />
                 </div>
               ))}
             </div>
@@ -1360,9 +1399,9 @@ function CoachAlumnosView({ alumnos = [], onBack }) {
 }
 
 // ----------------------------------------------------
-// CARGA DE EXCEL MASIVA
+// CARGA EXCEL
 // ----------------------------------------------------
-function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
+function CoachCargaExcelView({ alumnos = [], tema, notify, onBack }) {
   const [archivo, setArchivo] = useState(null);
   const [cargando, setCargando] = useState(false);
 
@@ -1414,7 +1453,7 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
   return (
     <div className="space-y-6">
       <button onClick={onBack} className="px-4 py-2.5 bg-slate-900 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200">
-        <ArrowLeft className="w-4 h-4 text-emerald-400" /> Volver al Panel
+        <ArrowLeft className={`w-4 h-4 ${tema.textPrimary}`} /> Volver al Panel
       </button>
 
       <div className="bg-slate-900/70 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-5 max-w-xl mx-auto shadow-2xl">
@@ -1440,7 +1479,7 @@ function CoachCargaExcelView({ alumnos = [], notify, onBack }) {
           <button
             type="submit"
             disabled={cargando || !archivo}
-            className="w-full bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-lg shadow-cyan-500/20"
+            className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-lg`}
           >
             {cargando ? 'Procesando Planilla...' : 'Sincronizar Registros'}
           </button>
@@ -1463,6 +1502,8 @@ function CoachDashboard({ session, profile, notify }) {
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
+  const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
+
   const [filtroAgenda, setFiltroAgenda] = useState('proximas');
   const [recInicioFecha, setRecInicioFecha] = useState('');
   const [recFinFecha, setRecFinFecha] = useState('');
@@ -1474,7 +1515,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [recModalidad, setRecModalidad] = useState('Presencial');
   const [recCuposMax, setRecCuposMax] = useState(1);
 
-  // Estados para Asignación Directa 1 a 1 (Sin requerir bloques previos)
   const [dirAlumnoId, setDirAlumnoId] = useState('');
   const [dirFecha, setDirFecha] = useState('');
   const [dirHoraInicio, setDirHoraInicio] = useState('09:00');
@@ -1596,7 +1636,6 @@ function CoachDashboard({ session, profile, notify }) {
     else { notify(`¡${nuevosBloques.length} horarios publicados!`); fetchCoachData(); }
   };
 
-  // ASIGNACIÓN DIRECTA 1 A 1 (Crea el bloque y lo asigna al instante)
   const asignarClaseDirectaCoach = async (e) => {
     e.preventDefault();
     if (!dirAlumnoId || !dirFecha || !dirHoraInicio || !dirHoraFin) {
@@ -1846,16 +1885,15 @@ function CoachDashboard({ session, profile, notify }) {
   ];
 
   if (subView === 'alumnos') {
-    return <CoachAlumnosView alumnos={alumnos} onBack={() => setSubView(null)} />;
+    return <CoachAlumnosView alumnos={alumnos} tema={temaActual} onBack={() => setSubView(null)} />;
   }
 
   if (subView === 'excel') {
-    return <CoachCargaExcelView alumnos={alumnos} notify={notify} onBack={() => setSubView(null)} />;
+    return <CoachCargaExcelView alumnos={alumnos} tema={temaActual} notify={notify} onBack={() => setSubView(null)} />;
   }
 
   return (
     <div className="space-y-6">
-      {/* MODAL DE CANCELACIÓN CON MOTIVO */}
       {cancelModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
           <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
@@ -1925,35 +1963,35 @@ function CoachDashboard({ session, profile, notify }) {
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <div
           onClick={() => setSubView('alumnos')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-emerald-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-500/15 rounded-2xl text-emerald-400 group-hover:scale-110 transition-transform"><Users className="w-5 h-5" /></div>
+            <div className={`p-2.5 bg-white/5 rounded-2xl ${temaActual.textPrimary} group-hover:scale-110 transition-transform`}><Users className="w-5 h-5" /></div>
             <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Atletas</p><p className="text-xl font-black text-white">{alumnos.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 hidden sm:block" />
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
         </div>
 
         <div
           onClick={() => setActiveTab('agenda')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-cyan-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-cyan-500/15 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-5 h-5" /></div>
+            <div className="p-2.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-5 h-5" /></div>
             <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-xl font-black text-white">{reservas.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-cyan-400 hidden sm:block" />
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
         </div>
 
         <div
           onClick={() => setActiveTab('guias')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-amber-500/50 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-500/15 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-5 h-5" /></div>
+            <div className="p-2.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-5 h-5" /></div>
             <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-xl font-black text-white">{ejercicios.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-amber-400 hidden sm:block" />
+          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
         </div>
       </div>
 
@@ -1963,7 +2001,7 @@ function CoachDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
@@ -1975,7 +2013,7 @@ function CoachDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? `${temaActual.textPrimary} bg-white/5` : 'text-slate-500'}`}>
               <Icon className="w-4 h-4 mb-0.5" /><span className="text-[9px] font-bold">{t.label}</span>
             </button>
           );
@@ -1991,12 +2029,12 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-black text-white">Clases Agendadas</h2>
             <div className="flex items-center gap-2">
-              <button onClick={exportarReporteCoach} className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 ring-1 ring-emerald-500/30 rounded-xl text-xs font-bold text-emerald-400 flex items-center gap-1.5 active:scale-95 transition-all">
+              <button onClick={exportarReporteCoach} className={`px-3.5 py-2 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-xs font-bold ${temaActual.textPrimary} flex items-center gap-1.5 active:scale-95 transition-all`}>
                 <FileText className="w-3.5 h-3.5" /> Exportar Reporte
               </button>
               <div className="flex gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                 {[{ id: 'hoy', label: 'Hoy' }, { id: 'proximas', label: 'Próximas' }, { id: 'todas', label: 'Todas' }].map((f) => (
-                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}>
+                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'text-slate-400'}`}>
                     {f.label}
                   </button>
                 ))}
@@ -2014,12 +2052,12 @@ function CoachDashboard({ session, profile, notify }) {
               {reservasFiltradas.map((r) => (
                 <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <span className="w-11 h-11 rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-500/30 flex items-center justify-center text-2xl shrink-0">
+                    <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
                       {r.profiles?.avatar || '👤'}
                     </span>
                     <div className="min-w-0">
                       <p className="font-black text-white truncate">{r.profiles?.nombre}</p>
-                      <p className="text-xs text-emerald-400 font-semibold mt-0.5">
+                      <p className={`text-xs ${temaActual.textPrimary} font-semibold mt-0.5`}>
                         📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}
                         <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-white/5 text-slate-300">
                           {r.disponibilidad?.modalidad || 'Presencial'}
@@ -2050,7 +2088,7 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {diasSemanaLabels.map((d) => (
-                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-emerald-500/20 ring-emerald-400 text-emerald-300' : 'bg-slate-950 ring-white/5 text-slate-500'}`}>
+                    <button key={d.num} type="button" onClick={() => toggleDiaRecurrente(d.num)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${recDias.includes(d.num) ? 'bg-white/15 ring-white/40 text-white' : 'bg-slate-950 ring-white/5 text-slate-500'}`}>
                       {d.label}
                     </button>
                   ))}
@@ -2071,12 +2109,12 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
                 <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-emerald-500/20">Publicar Semana</button>
+                <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>Publicar Semana</button>
               </form>
             </div>
 
             {/* ASIGNACIÓN DIRECTA 1 A 1 (Independiente y Optimizada) */}
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-cyan-500/30 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa 1 a 1 (Sin Bloques Previos)
               </h3>
@@ -2140,7 +2178,7 @@ function CoachDashboard({ session, profile, notify }) {
                 <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
-                    <p className="text-[11px] text-emerald-400 font-semibold mt-0.5">{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} cupos</p>
+                    <p className={`text-[11px] ${temaActual.textPrimary} font-semibold mt-0.5`}>{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} cupos</p>
                   </div>
                   <button onClick={() => cancelarBloqueCoach(d.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl active:scale-95 transition-all">Borrar</button>
                 </div>
@@ -2153,14 +2191,14 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-cyan-500/30 rounded-3xl p-5 flex items-center justify-between shadow-xl">
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
                 <h2 className="text-base font-black text-white">Importar Planilla Excel</h2>
                 <p className="text-xs text-slate-400">Carga masiva de levantamientos</p>
               </div>
               <button
                 onClick={() => setSubView('excel')}
-                className="px-4 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all shadow-lg shadow-cyan-500/20"
+                className={`px-4 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all shadow-lg`}
               >
                 <Upload className="w-4 h-4" /> Subir Excel
               </button>
@@ -2180,7 +2218,7 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-                <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-emerald-500/20">
+                <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
                   Guardar Levantamiento
                 </button>
               </form>
@@ -2189,7 +2227,7 @@ function CoachDashboard({ session, profile, notify }) {
           </div>
 
           <div className="space-y-4">
-            {historialAlumno.length > 0 && <ProgressChart records={historialAlumno} />}
+            {historialAlumno.length > 0 && <ProgressChart records={historialAlumno} tema={temaActual} />}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
               <h2 className="text-base font-black mb-3 text-white">Historial y Sensaciones del Atleta</h2>
               {!alumnoSeleccionado ? (
@@ -2202,7 +2240,7 @@ function CoachDashboard({ session, profile, notify }) {
                     <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 space-y-1.5">
                       <div className="flex justify-between items-center">
                         <div>
-                          <p className="text-sm font-black text-emerald-400">{h.ejercicio}</p>
+                          <p className={`text-sm font-black ${temaActual.textPrimary}`}>{h.ejercicio}</p>
                           <p className="text-[11px] text-slate-400">{h.fecha} • {h.series}x{h.repeticiones}</p>
                         </div>
                         <span className="text-base font-black text-white">{h.peso_kg} kg</span>
@@ -2238,14 +2276,14 @@ function CoachDashboard({ session, profile, notify }) {
               </select>
               <textarea rows="3" required placeholder="Indicaciones biomecánicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <input type="url" placeholder="Link YouTube (Opcional)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all">Publicar Guía</button>
+              <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all shadow-lg`}>Publicar Guía</button>
             </form>
           </div>
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
             <h2 className="text-lg font-black text-white">Biblioteca ({ejercicios.length})</h2>
             {ejercicios.map((ex) => (
               <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between items-center">
-                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className="text-xs text-emerald-400 font-semibold">{ex.categoria}</p></div>
+                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className={`text-xs ${temaActual.textPrimary} font-semibold`}>{ex.categoria}</p></div>
                 <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
             ))}
@@ -2264,7 +2302,7 @@ function CoachDashboard({ session, profile, notify }) {
               </select>
               <input type="text" required placeholder="Título del aviso" value={tituloNota} onChange={(e) => setTituloNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
               <textarea rows="4" required placeholder="Mensaje..." value={contenidoNota} onChange={(e) => setContenidoNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all">Enviar Aviso</button>
+              <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all shadow-lg`}>Enviar Aviso</button>
             </form>
           </div>
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
@@ -2292,6 +2330,8 @@ function StudentDashboard({ session, profile, notify }) {
   const [miHistorial, setMiHistorial] = useState([]);
   const [misNotas, setMisNotas] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
+
+  const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
   const [busquedaGuia, setBusquedaGuia] = useState('');
   const [catFiltro, setCatFiltro] = useState('Todas');
@@ -2467,15 +2507,15 @@ function StudentDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/20 via-slate-900 to-cyan-500/15 ring-1 ring-emerald-500/35 rounded-3xl p-6 sm:p-7 shadow-2xl">
+      <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-[10px] font-black uppercase tracking-widest text-emerald-400">
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-[10px] font-black uppercase tracking-widest ${temaActual.textPrimary}`}>
               <Flame className="w-3.5 h-3.5" /> CC ATHLETICS • ATLETA
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Atleta'}!</h2>
             {proximaClase ? (
-              <p className="text-xs text-emerald-300 font-bold flex items-center gap-1.5">
+              <p className={`text-xs ${temaActual.textPrimary} font-bold flex items-center gap-1.5`}>
                 <Bell className="w-3.5 h-3.5 animate-bounce" />
                 Próxima sesión: <span className="capitalize">{formatFechaBonita(proximaClase.disponibilidad?.fecha)}</span> a las {proximaClase.disponibilidad?.hora_inicio?.slice(0, 5)}
               </p>
@@ -2491,7 +2531,7 @@ function StudentDashboard({ session, profile, notify }) {
             </div>
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tope Kg</p>
-              <p className="text-xl font-black text-emerald-400 mt-0.5">{maxPesoTotal} kg</p>
+              <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{maxPesoTotal} kg</p>
             </div>
           </div>
         </div>
@@ -2502,7 +2542,7 @@ function StudentDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-white'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-400 hover:text-white'}`}>
               <Icon className="w-4 h-4" /><span>{t.label}</span>
             </button>
           );
@@ -2514,7 +2554,7 @@ function StudentDashboard({ session, profile, notify }) {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}>
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${active ? `${temaActual.textPrimary} bg-white/5` : 'text-slate-500'}`}>
               <Icon className="w-4 h-4 mb-0.5" /><span className="text-[9px] font-bold">{t.label}</span>
             </button>
           );
@@ -2536,10 +2576,10 @@ function StudentDashboard({ session, profile, notify }) {
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
               {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-emerald-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
+                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-bold text-emerald-400 capitalize text-sm">{formatFechaBonita(d.fecha)}</p>
+                      <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
                       <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
                         {d.modalidad || 'Presencial'}
                       </span>
@@ -2547,7 +2587,7 @@ function StudentDashboard({ session, profile, notify }) {
                     <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
                     <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {d.ubicacion}</p>
                   </div>
-                  <button onClick={() => reservarClase(d.id)} className="mt-4 w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md shadow-emerald-500/20">
+                  <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
                     Reservar Cupo
                   </button>
                 </div>
@@ -2585,7 +2625,7 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'progreso' && (
         <div className="space-y-5">
-          {miHistorial.length > 0 && <ProgressChart records={miHistorial} />}
+          {miHistorial.length > 0 && <ProgressChart records={miHistorial} tema={temaActual} />}
           <PlateCalculator />
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
             <h3 className="text-lg font-black mb-4 text-white">Mi Historial de Levantamientos</h3>
@@ -2597,7 +2637,7 @@ function StudentDashboard({ session, profile, notify }) {
                   <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
                     <div className="flex justify-between items-center">
                       <div>
-                        <p className="font-black text-emerald-400">{h.ejercicio}</p>
+                        <p className={`font-black ${temaActual.textPrimary}`}>{h.ejercicio}</p>
                         <p className="text-xs text-slate-400">{h.fecha} • {h.series}x{h.repeticiones} • RPE {h.rpe}</p>
                       </div>
                       <span className="text-lg font-black text-white">{h.peso_kg} kg</span>
@@ -2618,7 +2658,7 @@ function StudentDashboard({ session, profile, notify }) {
                     ) : (
                       <div className="flex justify-between items-center pt-2 border-t border-white/5">
                         <p className="text-xs text-cyan-300">{h.feedback_alumno ? `💬 Mi nota: "${h.feedback_alumno}"` : 'Sin comentario'}</p>
-                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextFeedback(h.feedback_alumno || ''); }} className="text-xs font-bold text-emerald-400 flex items-center gap-1 active:scale-95 transition-all">
+                        <button onClick={() => { setEditandoFeedbackId(h.id); setTextFeedback(h.feedback_alumno || ''); }} className={`text-xs font-bold ${temaActual.textPrimary} flex items-center gap-1 active:scale-95 transition-all`}>
                           <MessageSquarePlus className="w-3.5 h-3.5" /> {h.feedback_alumno ? 'Editar' : 'Añadir nota'}
                         </button>
                       </div>
@@ -2637,13 +2677,13 @@ function StudentDashboard({ session, profile, notify }) {
           <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none focus:ring-emerald-500" />
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {['Todas', 'Pecho', 'Espalda', 'Cuádriceps', 'Glúteos'].map((c) => (
-              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{c}</button>
+              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'bg-slate-950 text-slate-400'}`}>{c}</button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {guiasFiltradas.map((ex) => (
               <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
-                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">{ex.categoria}</span>
+                <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${temaActual.badge}`}>{ex.categoria}</span>
                 <h4 className="font-black text-white">{ex.nombre}</h4>
                 <p className="text-xs text-slate-300 leading-relaxed">{ex.descripcion}</p>
               </div>
