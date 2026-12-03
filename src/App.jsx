@@ -2966,12 +2966,22 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const iniciarCancelacionReservaCoach = (r) => {
+    if (esClaseEnCurso(r, new Date())) {
+      alert('No se puede cancelar una clase mientras está en curso.');
+      return;
+    }
     setReservaACancelar(r);
     setCancelModalOpen(true);
   };
 
   const confirmarCancelacionReservaCoach = async (motivo, reposicion) => {
     if (!reservaACancelar) return;
+    if (esClaseEnCurso(reservaACancelar, new Date())) {
+      alert('No se puede cancelar una clase mientras está en curso.');
+      setCancelModalOpen(false);
+      setReservaACancelar(null);
+      return;
+    }
 
     const correoAlumno = reservaACancelar.profiles?.email;
     const fechaClase = reservaACancelar.disponibilidad?.fecha;
@@ -3256,18 +3266,19 @@ function CoachDashboard({ session, profile, notify }) {
     return fin !== null && fin > fechaActual;
   }), [reservas, fechaActual]);
 
+  const esClaseEnCurso = (reserva, ahora = fechaActual) => {
+    const inicio = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_inicio);
+    const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
+    return inicio !== null && fin !== null && inicio <= ahora && ahora < fin;
+  };
+
   const proximaReservaCoach = useMemo(() => [...reservasActivas].sort((a, b) => {
     const inicioA = fechaHoraClase(a.disponibilidad?.fecha, a.disponibilidad?.hora_inicio)?.getTime() || 0;
     const inicioB = fechaHoraClase(b.disponibilidad?.fecha, b.disponibilidad?.hora_inicio)?.getTime() || 0;
     return inicioA - inicioB;
   })[0] || null, [reservasActivas]);
 
-  const proximaReservaEnCurso = useMemo(() => {
-    if (!proximaReservaCoach) return false;
-    const inicio = fechaHoraClase(proximaReservaCoach.disponibilidad?.fecha, proximaReservaCoach.disponibilidad?.hora_inicio);
-    const fin = fechaHoraClase(proximaReservaCoach.disponibilidad?.fecha, proximaReservaCoach.disponibilidad?.hora_fin);
-    return inicio !== null && fin !== null && inicio <= fechaActual && fechaActual < fin;
-  }, [proximaReservaCoach, fechaActual]);
+  const proximaReservaEnCurso = proximaReservaCoach !== null && esClaseEnCurso(proximaReservaCoach);
 
   const esClaseFinalizada = (reserva) => {
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
@@ -3386,8 +3397,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const renderReservaAgenda = (r) => {
     const finalizada = esClaseFinalizada(r);
-    const inicio = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_inicio);
-    const enCurso = !finalizada && inicio !== null && inicio <= fechaActual;
+    const enCurso = esClaseEnCurso(r);
     const bloque = r.disponibilidad;
     return (
       <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -3436,12 +3446,14 @@ function CoachDashboard({ session, profile, notify }) {
                 Editar bloque
               </button>
             )}
-            <button
-              onClick={() => iniciarCancelacionReservaCoach(r)}
-              className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all"
-            >
-              Cancelar clase
-            </button>
+            {!enCurso && (
+              <button
+                onClick={() => iniciarCancelacionReservaCoach(r)}
+                className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all"
+              >
+                Cancelar clase
+              </button>
+            )}
           </div>
         )}
       </div>
