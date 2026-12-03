@@ -2566,18 +2566,72 @@ function CoachDashboard({ session, profile, notify }) {
     if (!dirFecha || !dirHoraInicio || !dirHoraFin) {
       return alert('Selecciona la fecha y el horario antes de agregar la clase.');
     }
+    if (dirFecha < fechaLocalString()) {
+      return alert('No puedes agregar clases en fechas pasadas.');
+    }
     if (dirHoraFin <= dirHoraInicio) {
       return alert('La hora de término debe ser posterior a la hora de inicio.');
     }
-    setDirFechas((prev) => {
-      if (prev.some((s) => s.fecha === dirFecha && s.hora_inicio === dirHoraInicio)) {
-        alert('Esa fecha y hora ya está en la lista.');
-        return prev;
-      }
-      return [...prev, { fecha: dirFecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }]
-        .sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`));
-    });
+    if (dirFechas.some((s) => s.fecha === dirFecha && s.hora_inicio === dirHoraInicio)) {
+      return alert('Esa fecha y hora ya está en la lista.');
+    }
+    setDirFechas((prev) => [...prev, { fecha: dirFecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }]
+      .sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`)));
     setDirFecha('');
+  };
+
+  const agregarRangoFechasAsignacion = () => {
+    if (!dirFechaInicio || !dirFechaFin || dirDias.length === 0 || !dirHoraInicio || !dirHoraFin) {
+      return alert('Selecciona un período, al menos un día y un horario.');
+    }
+    if (dirFechaInicio < fechaLocalString()) {
+      return alert('No puedes agregar clases en fechas pasadas.');
+    }
+    if (dirFechaFin < dirFechaInicio) {
+      return alert('La fecha de término debe ser posterior a la fecha de inicio.');
+    }
+    if (dirHoraFin <= dirHoraInicio) {
+      return alert('La hora de término debe ser posterior a la hora de inicio.');
+    }
+
+    const nuevasFechas = [];
+    const cursor = new Date(`${dirFechaInicio}T12:00:00`);
+    const limite = new Date(`${dirFechaFin}T12:00:00`);
+    while (cursor <= limite) {
+      if (dirDias.includes(cursor.getDay())) {
+        nuevasFechas.push({
+          fecha: fechaLocalString(cursor),
+          hora_inicio: dirHoraInicio,
+          hora_fin: dirHoraFin
+        });
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    if (nuevasFechas.length === 0) {
+      return alert('No hay fechas del período que coincidan con los días seleccionados.');
+    }
+
+    const conflicto = nuevasFechas.find((nueva) =>
+      dirFechas.some((existente) =>
+        existente.fecha === nueva.fecha &&
+        existente.hora_inicio === nueva.hora_inicio &&
+        existente.hora_fin !== nueva.hora_fin
+      )
+    );
+    if (conflicto) {
+      return alert(`Ya agregaste el ${conflicto.fecha} a las ${conflicto.hora_inicio} con otra hora de término.`);
+    }
+
+    const existentes = new Set(dirFechas.map((sesion) => `${sesion.fecha}_${sesion.hora_inicio}`));
+    const fechasNuevas = nuevasFechas.filter((sesion) =>
+      !existentes.has(`${sesion.fecha}_${sesion.hora_inicio}`)
+    );
+    if (fechasNuevas.length === 0) {
+      return notify('Todas las fechas de ese período ya estaban agregadas.');
+    }
+    setDirFechas((prev) => [...prev, ...fechasNuevas]
+      .sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`)));
+    notify(`Se agregaron ${fechasNuevas.length} ${fechasNuevas.length === 1 ? 'fecha' : 'fechas'} del período.`);
   };
 
   const generarBloquesRecurrentes = async (e) => {
@@ -4043,7 +4097,7 @@ function CoachDashboard({ session, profile, notify }) {
 
       {activeTab === 'horarios' && (
         <div ref={horariosSectionRef} id="coach-horarios" className="scroll-mt-24 grid gap-6 md:grid-cols-2">
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
@@ -4094,7 +4148,7 @@ function CoachDashboard({ session, profile, notify }) {
               </h3>
               <p className="text-xs text-slate-400">Agenda una clase, una repetición semanal o varias fechas para un alumno o un cliente externo.</p>
 
-              <form onSubmit={asignarClaseDirectaCoach} className="space-y-3">
+              <form onSubmit={asignarClaseDirectaCoach} className="min-w-0 space-y-3">
                 <select value={dirAlumnoId} onChange={(e) => setDirAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
                   <option value="" className="bg-slate-950 text-white">-- Alumno o cliente --</option>
                   {alumnos.map(a => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
@@ -4128,12 +4182,12 @@ function CoachDashboard({ session, profile, notify }) {
 
                 {dirModo === 'semanal' ? (
                   <>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-[10px] text-slate-400">Desde
-                        <input type="date" min={fechaLocalString()} required value={dirFechaInicio} onChange={(e) => setDirFechaInicio(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                    <div className="grid min-w-0 grid-cols-2 gap-2">
+                      <label className="min-w-0 text-[10px] text-slate-400">Desde
+                        <input type="date" min={fechaLocalString()} required value={dirFechaInicio} onChange={(e) => setDirFechaInicio(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
                       </label>
-                      <label className="text-[10px] text-slate-400">Hasta
-                        <input type="date" min={dirFechaInicio || fechaLocalString()} required value={dirFechaFin} onChange={(e) => setDirFechaFin(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                      <label className="min-w-0 text-[10px] text-slate-400">Hasta
+                        <input type="date" min={dirFechaInicio || fechaLocalString()} required value={dirFechaFin} onChange={(e) => setDirFechaFin(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
                       </label>
                     </div>
                     <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
@@ -4142,23 +4196,25 @@ function CoachDashboard({ session, profile, notify }) {
                           key={dia.num}
                           type="button"
                           onClick={() => toggleDiaAsignacion(dia.num)}
-                          className={`py-2 rounded-lg text-[10px] font-black ${dirDias.includes(dia.num) ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                          aria-pressed={dirDias.includes(dia.num)}
+                          className={`min-w-0 py-2.5 rounded-lg text-[10px] font-black ${dirDias.includes(dia.num) ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
                         >
                           {dia.label}
                         </button>
                       ))}
                     </div>
                   </>
-                ) : (
+                ) : dirModo === 'unica' ? (
                   <input
                     type="date"
                     min={fechaLocalString()}
-                    required={dirModo === 'unica'}
+                    required
                     value={dirFecha}
                     onChange={(e) => setDirFecha(e.target.value)}
-                    className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                    aria-label="Fecha de la clase"
+                    className="min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3"
                   />
-                )}
+                ) : null}
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-[10px] text-slate-400">Hora de inicio
@@ -4170,21 +4226,63 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
 
                 {dirModo === 'fechas' && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-[1fr_auto] gap-2">
-                      <input type="date" min={fechaLocalString()} value={dirFecha} onChange={(e) => setDirFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                      <button type="button" onClick={agregarFechaAsignacion} className="px-3 bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30 rounded-xl text-xs font-bold">Agregar fecha</button>
+                  <div className="min-w-0 space-y-3 rounded-2xl bg-slate-950/60 p-3 ring-1 ring-white/10 sm:p-4">
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-200">Añadir una fecha puntual</p>
+                      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <input type="date" min={fechaLocalString()} value={dirFecha} onChange={(e) => setDirFecha(e.target.value)} aria-label="Fecha puntual para agregar" className="min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
+                        <button type="button" onClick={agregarFechaAsignacion} className="min-h-11 w-full sm:w-auto px-4 bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30 rounded-xl text-xs font-bold">Agregar fecha</button>
+                      </div>
                     </div>
-                    {dirFechas.length > 0 && (
-                      <ul className="space-y-1.5">
-                        {dirFechas.map((sesion) => (
-                          <li key={`${sesion.fecha}_${sesion.hora_inicio}`} className="flex items-center justify-between bg-slate-950 rounded-lg px-3 py-2 text-[11px] text-slate-300">
-                            <span>{formatFechaBonita(sesion.fecha)} • {sesion.hora_inicio} - {sesion.hora_fin}</span>
-                            <button type="button" onClick={() => setDirFechas((prev) => prev.filter((s) => s.fecha !== sesion.fecha || s.hora_inicio !== sesion.hora_inicio))} className="text-rose-400 font-bold">Quitar</button>
-                          </li>
+
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-200">Añadir por período</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Elige el rango y los días para agregar varias clases de una vez.</p>
+                      </div>
+                      <div className="grid min-w-0 grid-cols-2 gap-2">
+                        <label className="min-w-0 text-[10px] text-slate-400">Desde
+                          <input type="date" min={fechaLocalString()} value={dirFechaInicio} onChange={(e) => setDirFechaInicio(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
+                        </label>
+                        <label className="min-w-0 text-[10px] text-slate-400">Hasta
+                          <input type="date" min={dirFechaInicio || fechaLocalString()} value={dirFechaFin} onChange={(e) => setDirFechaFin(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1 rounded-xl bg-slate-950 p-1 ring-1 ring-white/10">
+                        {diasSemanaLabels.map((dia) => (
+                          <button
+                            key={dia.num}
+                            type="button"
+                            onClick={() => toggleDiaAsignacion(dia.num)}
+                            aria-pressed={dirDias.includes(dia.num)}
+                            className={`min-w-0 rounded-lg py-2.5 text-[10px] font-black ${dirDias.includes(dia.num) ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                          >
+                            {dia.label}
+                          </button>
                         ))}
-                      </ul>
-                    )}
+                      </div>
+                      <button type="button" onClick={agregarRangoFechasAsignacion} className="min-h-11 w-full rounded-xl bg-cyan-500/15 px-4 text-xs font-bold text-cyan-300 ring-1 ring-cyan-500/30">
+                        Agregar días seleccionados del período
+                      </button>
+                    </div>
+
+                    <div className="border-t border-white/10 pt-3">
+                      <p className="mb-2 text-xs font-bold text-slate-200" aria-live="polite">
+                        Fechas seleccionadas · {dirFechas.length}
+                      </p>
+                      {dirFechas.length > 0 ? (
+                        <ul className="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+                          {dirFechas.map((sesion) => (
+                            <li key={`${sesion.fecha}_${sesion.hora_inicio}`} className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-slate-950 px-3 py-2.5 text-[11px] text-slate-300">
+                              <span className="min-w-0 break-words">{formatFechaBonita(sesion.fecha)} · {sesion.hora_inicio} - {sesion.hora_fin}</span>
+                              <button type="button" aria-label={`Quitar fecha ${formatFechaBonita(sesion.fecha)}`} onClick={() => setDirFechas((prev) => prev.filter((s) => s.fecha !== sesion.fecha || s.hora_inicio !== sesion.hora_inicio))} className="shrink-0 rounded-lg px-2 py-1 text-rose-400 font-bold">Quitar</button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] text-slate-400">Agrega fechas puntuales o selecciona un período para continuar.</p>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -4196,8 +4294,10 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="text" required value={dirUbicacion} onChange={(e) => setDirUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
 
-                <button type="submit" className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20">
-                  Agendar {dirModo === 'semanal' ? 'clases semanales' : dirModo === 'fechas' ? `${dirFechas.length} clases` : 'clase'} y Notificar
+                <button type="submit" disabled={dirModo === 'fechas' && dirFechas.length === 0} className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+                  {dirModo === 'fechas' && dirFechas.length === 0
+                    ? 'Agrega fechas para continuar'
+                    : `Agendar ${dirModo === 'semanal' ? 'clases semanales' : dirModo === 'fechas' ? `${dirFechas.length} clases` : 'clase'} y Notificar`}
                 </button>
               </form>
             </div>
