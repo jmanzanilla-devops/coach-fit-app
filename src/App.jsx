@@ -63,7 +63,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.8.0 PRO';
+const APP_VERSION = 'v3.9.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -514,11 +514,11 @@ function HelpModal({ isOpen, onClose }) {
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas Post-Clase</h4>
-            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado.</p>
+            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado, asegurando reseñas reales y antifraude.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🏆 Clases Agendadas y del Mes</h4>
-            <p>Controla tus reservas y observa cuántas clases reales completaste este mes.</p>
+            <h4 className="font-bold text-white text-sm">🏆 Clases Completadas del Mes</h4>
+            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -2123,7 +2123,7 @@ function CoachDashboard({ session, profile, notify }) {
           className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-7 h-7" /></div>
+            <div className={`p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform`}><Flame className="w-7 h-7" /></div>
             <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-2xl font-black text-white">{reservas.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
@@ -2134,7 +2134,7 @@ function CoachDashboard({ session, profile, notify }) {
           className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-7 h-7" /></div>
+            <div className={`p-3.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform`}><BookOpen className="w-7 h-7" /></div>
             <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-2xl font-black text-white">{ejercicios.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
