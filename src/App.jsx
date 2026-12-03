@@ -63,7 +63,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.3.0 PRO';
+const APP_VERSION = 'v3.4.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -516,8 +516,8 @@ function HelpModal({ isOpen, onClose }) {
             <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado, asegurando reseñas reales y antifraude.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">📍 Ubicación en Tarjetas</h4>
-            <p>Cada horario disponible cuenta con acceso directo a Google Maps para guiarte de forma exacta al centro de entrenamiento.</p>
+            <h4 className="font-bold text-white text-sm">🏆 Clases Completadas del Mes</h4>
+            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo, ideal para el seguimiento de constancia.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -536,10 +536,9 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
 
   if (!isOpen || !reserva) return null;
 
-  // Validación robusta: verificar si la clase ya finalizó
   const ahora = new Date();
-  const fechaClase = reserva.disponibilidad?.fecha; // YYYY-MM-DD
-  const horaFinClase = reserva.disponibilidad?.hora_fin || '23:59'; // HH:MM
+  const fechaClase = reserva.disponibilidad?.fecha;
+  const horaFinClase = reserva.disponibilidad?.hora_fin || '23:59';
   const datetimeFin = new Date(`${fechaClase}T${horaFinClase}:00`);
   const claseFinalizada = ahora >= datetimeFin;
 
@@ -2463,7 +2462,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Ubicación Integrada por Tarjeta y Antifraude Temporal)
+// DASHBOARD DEL ATLETA
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2633,14 +2632,24 @@ function StudentDashboard({ session, profile, notify }) {
     else { notify('💬 Sensación enviada'); setEditandoFeedbackId(null); setTextoFeedback(''); fetchStudentData(); }
   };
 
+  // CÁLCULO ESTRICTO DE CLASES REALIZADAS DEL MES (Solo cuenta si la fecha/hora de fin ya pasó)
   const clasesDelMes = useMemo(() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth();
+    const ahora = new Date();
+    const currentYear = ahora.getFullYear();
+    const currentMonth = ahora.getMonth();
+
     return misReservas.filter(r => {
       if (!r.disponibilidad?.fecha) return false;
-      const [y, m] = r.disponibilidad.fecha.split('-').map(Number);
-      return y === currentYear && (m - 1) === currentMonth;
+      const fechaClase = r.disponibilidad.fecha; // YYYY-MM-DD
+      const horaFin = r.disponibilidad.hora_fin || '23:59';
+      const datetimeFin = new Date(`${fechaClase}T${horaFin}:00`);
+
+      // Validar que la clase sea del mes actual Y que ya haya finalizado
+      const [y, m] = fechaClase.split('-').map(Number);
+      const esDelMes = y === currentYear && (m - 1) === currentMonth;
+      const yaFinalizo = ahora >= datetimeFin;
+
+      return esDelMes && yaFinalizo;
     }).length;
   }, [misReservas]);
 
@@ -2687,6 +2696,7 @@ function StudentDashboard({ session, profile, notify }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Clases</p>
               <p className="text-xl font-black text-white mt-0.5">{misReservas.length}</p>
             </div>
+            {/* CONTADOR ESTRICTO DE CLASES REALIZADAS DEL MES */}
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Award className="w-3 h-3 text-amber-400" /> Clases del Mes</p>
               <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
@@ -2741,7 +2751,7 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'reservar' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-          <h3 className="text-lg font-black text-white">Horarios Disponibles y Ubicación</h3>
+          <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles y Ubicación</h3>
           {disponibilidad.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
@@ -2760,7 +2770,6 @@ function StudentDashboard({ session, profile, notify }) {
                     </div>
                     <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
                     
-                    {/* UBICACIÓN INTEGRADA CON ACCESO A MAPA */}
                     <div className="mt-2 flex items-center justify-between">
                       <p className="text-xs text-slate-400 flex items-center gap-1.5 truncate">
                         <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" /> {d.ubicacion}
