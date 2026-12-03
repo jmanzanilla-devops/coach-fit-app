@@ -672,7 +672,7 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify, onSubmitted }) {
       }
     } else {
       notify('⭐ ¡Gracias por tu valoración!');
-      onSubmitted?.(reserva.id);
+      onSubmitted?.(reserva.id, { estrellas, comentario: comentario.trim() || null });
       onClose();
     }
     setEnviando(false);
@@ -734,6 +734,85 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify, onSubmitted }) {
             </button>
           </form>
         )}
+      </div>
+    </div>
+  );
+}
+
+function StudentClassHistoryModal({ reserva, valoracion, onClose }) {
+  if (!reserva) return null;
+
+  const disponibilidad = reserva.disponibilidad || {};
+  const fechaReserva = reserva.created_at ? new Date(reserva.created_at) : null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div role="dialog" aria-modal="true" aria-labelledby="class-history-title" className="w-full max-w-lg space-y-5 rounded-3xl bg-slate-900 p-6 shadow-2xl ring-1 ring-white/20">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h3 id="class-history-title" className="text-base font-black text-white">Historial de clase</h3>
+            <p className="mt-1 text-xs text-slate-400">Información de tu clase finalizada</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar historial" className="rounded-xl bg-white/5 p-1.5 text-slate-400 hover:text-white">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3 rounded-2xl bg-slate-950/80 p-4 ring-1 ring-white/5">
+          <div className="flex items-start gap-3">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fecha y horario</p>
+              <p className="mt-1 text-sm font-bold text-white">
+                {formatFechaBonita(disponibilidad.fecha)} • {disponibilidad.hora_inicio?.slice(0, 5)} - {disponibilidad.hora_fin?.slice(0, 5)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ubicación</p>
+              <p className="mt-1 text-sm text-slate-200">{disponibilidad.ubicacion || 'Sin ubicación registrada'}</p>
+              <p className="mt-1 text-xs text-slate-400">Modalidad: {disponibilidad.modalidad || 'Presencial'}</p>
+              {disponibilidad.ubicacion && (
+                <a
+                  href={getGoogleMapsUrl(disponibilidad.ubicacion)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-cyan-300 hover:text-cyan-200"
+                >
+                  Abrir ubicación en mapa <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+          </div>
+          {fechaReserva && Number.isFinite(fechaReserva.getTime()) && (
+            <p className="border-t border-white/10 pt-3 text-xs text-slate-400">
+              Reserva registrada: {fechaReserva.toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-2xl bg-slate-950/80 p-4 ring-1 ring-white/5">
+          <h4 className="text-sm font-bold text-white">Tu valoración</h4>
+          {valoracion ? (
+            <>
+              <div className="mt-2 flex items-center gap-1" aria-label={`${valoracion.estrellas} de 5 estrellas`}>
+                {[1, 2, 3, 4, 5].map((estrella) => (
+                  <Star key={estrella} className={`h-4 w-4 ${estrella <= valoracion.estrellas ? 'fill-amber-400 text-amber-400' : 'text-slate-700'}`} />
+                ))}
+                <span className="ml-1 text-xs text-slate-300">{valoracion.estrellas}/5</span>
+              </div>
+              <p className="mt-2 text-sm text-slate-300">{valoracion.comentario || 'Sin comentario.'}</p>
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-slate-400">No registraste una valoración para esta clase.</p>
+          )}
+        </div>
+
+        <button type="button" onClick={onClose} className="w-full rounded-xl bg-slate-800 py-3 text-xs font-bold text-white hover:bg-slate-700">
+          Cerrar
+        </button>
       </div>
     </div>
   );
@@ -3765,6 +3844,8 @@ function StudentDashboard({ session, profile, notify }) {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reservaParaResena, setReservaParaResena] = useState(null);
   const [resenasEnviadas, setResenasEnviadas] = useState([]);
+  const [resenasClases, setResenasClases] = useState([]);
+  const [claseHistorialSeleccionada, setClaseHistorialSeleccionada] = useState(null);
 
   // Estado para el Temporizador en Vivo (Countdown)
   const [tiempoRestante, setTiempoRestante] = useState(null);
@@ -3828,8 +3909,11 @@ function StudentDashboard({ session, profile, notify }) {
     const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false });
     if (res) setMisReservas(res);
 
-    const { data: resenas } = await supabase.from('resenas_clases').select('reserva_id').eq('alumno_id', session.user.id);
-    if (resenas) setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
+    const { data: resenas } = await supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id);
+    if (resenas) {
+      setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
+      setResenasClases(resenas);
+    }
 
     const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
     if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
@@ -3996,7 +4080,18 @@ function StudentDashboard({ session, profile, notify }) {
         reserva={reservaParaResena}
         tema={temaActual}
         notify={notify}
-        onSubmitted={(reservaId) => setResenasEnviadas((prev) => [...new Set([...prev, reservaId])])}
+        onSubmitted={(reservaId, valoracion) => {
+          setResenasEnviadas((prev) => [...new Set([...prev, reservaId])]);
+          setResenasClases((prev) => [
+            ...prev.filter((resena) => resena.reserva_id !== reservaId),
+            { reserva_id: reservaId, ...valoracion }
+          ]);
+        }}
+      />
+      <StudentClassHistoryModal
+        reserva={claseHistorialSeleccionada}
+        valoracion={resenasClases.find((resena) => resena.reserva_id === claseHistorialSeleccionada?.id)}
+        onClose={() => setClaseHistorialSeleccionada(null)}
       />
       {planACompletar && (
         <WorkoutResultModal
@@ -4148,13 +4243,22 @@ function StudentDashboard({ session, profile, notify }) {
                             )}
                           </p>
                         </div>
-                        {yaReseno ? (
-                          <span className="px-3.5 py-2 text-emerald-300 text-xs font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Valoración enviada</span>
-                        ) : (
-                          <button onClick={() => { setReservaParaResena(r); setReviewModalOpen(true); }} className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold rounded-xl ring-1 ring-amber-500/30 flex items-center gap-1.5 active:scale-95 transition-all">
-                            <Star className="w-3.5 h-3.5 fill-amber-300" /> Dejar valoración
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setClaseHistorialSeleccionada(r)}
+                            className="px-3.5 py-2 rounded-xl bg-cyan-500/10 text-cyan-300 ring-1 ring-cyan-500/30 text-xs font-bold hover:bg-cyan-500/20"
+                          >
+                            Ver historial
                           </button>
-                        )}
+                          {yaReseno ? (
+                            <span className="px-3.5 py-2 text-emerald-300 text-xs font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Valoración enviada</span>
+                          ) : (
+                            <button onClick={() => { setReservaParaResena(r); setReviewModalOpen(true); }} className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold rounded-xl ring-1 ring-amber-500/30 flex items-center gap-1.5 active:scale-95 transition-all">
+                              <Star className="w-3.5 h-3.5 fill-amber-300" /> Dejar valoración
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
