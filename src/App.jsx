@@ -63,7 +63,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.5.0 PRO';
+const APP_VERSION = 'v3.8.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -514,11 +514,11 @@ function HelpModal({ isOpen, onClose }) {
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas Post-Clase</h4>
-            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado, asegurando reseñas reales y antifraude.</p>
+            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🏆 Clases Completadas del Mes</h4>
-            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo.</p>
+            <h4 className="font-bold text-white text-sm">🏆 Clases Agendadas y del Mes</h4>
+            <p>Controla tus reservas y observa cuántas clases reales completaste este mes.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -2105,44 +2105,44 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* KPI CARDS INTERACTIVAS */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      {/* KPI CARDS INTERACTIVAS - ICONOS AMPLIADOS */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div
           onClick={() => setSubView('alumnos')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
-          <div className="flex items-center gap-3">
-            <div className={`p-2.5 bg-white/5 rounded-2xl ${temaActual.textPrimary} group-hover:scale-110 transition-transform`}><Users className="w-5 h-5" /></div>
-            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Atletas</p><p className="text-xl font-black text-white">{alumnos.length}</p></div>
+          <div className="flex items-center gap-4">
+            <div className={`p-3.5 bg-white/5 rounded-2xl ${temaActual.textPrimary} group-hover:scale-110 transition-transform`}><Users className="w-7 h-7" /></div>
+            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Atletas</p><p className="text-2xl font-black text-white">{alumnos.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
+          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
 
         <div
           onClick={() => setActiveTab('agenda')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-5 h-5" /></div>
-            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-xl font-black text-white">{reservas.length}</p></div>
+          <div className="flex items-center gap-4">
+            <div className="p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform"><Flame className="w-7 h-7" /></div>
+            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Reservas</p><p className="text-2xl font-black text-white">{reservas.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
+          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
 
         <div
           onClick={() => setActiveTab('guias')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-lg"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-5 h-5" /></div>
-            <div><p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-xl font-black text-white">{ejercicios.length}</p></div>
+          <div className="flex items-center gap-4">
+            <div className="p-3.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform"><BookOpen className="w-7 h-7" /></div>
+            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-2xl font-black text-white">{ejercicios.length}</p></div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-white hidden sm:block" />
+          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
       </div>
 
-      {/* BARRA DE NAVEGACIÓN FLOTANTE */}
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2150,20 +2150,20 @@ function CoachDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
+              className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
                   ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
                   : 'text-slate-200 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-5 h-5" />
               <span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2171,12 +2171,12 @@ function CoachDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${
+              className={`flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 ${
                 active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
               }`}
             >
-              <Icon className="w-4 h-4 mb-0.5" />
-              <span className="text-[9px] font-bold">{t.label}</span>
+              <Icon className="w-5 h-5 mb-1" />
+              <span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
         })}
@@ -2212,7 +2212,7 @@ function CoachDashboard({ session, profile, notify }) {
           ) : (
             <div className="space-y-3">
               {reservasFiltradas.map((r) => (
-                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
                       {r.profiles?.avatar || '👤'}
@@ -2225,9 +2225,24 @@ function CoachDashboard({ session, profile, notify }) {
                           {r.disponibilidad?.modalidad || 'Presencial'}
                         </span>
                       </p>
+                      {/* UBICACIÓN INTEGRADA PARA EL COACH */}
+                      {r.disponibilidad?.ubicacion && (
+                        <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                          <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <span>{r.disponibilidad.ubicacion}</span>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.disponibilidad.ubicacion)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 ml-1"
+                          >
+                            Ver Mapa <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
+                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all shrink-0">
                     Cancelar
                   </button>
                 </div>
@@ -2333,11 +2348,11 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
             <h2 className="text-lg font-black mb-4 text-white">Bloques Activos ({disponibilidad.length})</h2>
             <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
-              {disponibilidad.main?.map((d) => null) || disponibilidad.map((d) => (
+              {disponibilidad.map((d) => (
                 <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
-                    <p className={`text-[11px] ${temaActual.textPrimary} font-semibold mt-0.5`}>{d.modalidad || 'Presencial'} • Máx: {d.cupos_max || 1} cupos</p>
+                    <p className={`text-[11px] ${temaActual.textPrimary} font-semibold mt-0.5`}>{d.modalidad || 'Presencial'} • Ubicación: {d.ubicacion} • Máx: {d.cupos_max || 1}</p>
                   </div>
                   <button onClick={() => cancelarBloqueCoach(d.id)} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl active:scale-95 transition-all">Borrar</button>
                 </div>
@@ -2662,7 +2677,6 @@ function StudentDashboard({ session, profile, notify }) {
       const horaFin = r.disponibilidad.hora_fin || '23:59';
       const datetimeFin = new Date(`${fechaClase}T${horaFin}:00`);
 
-      // Validar que la clase sea del mes actual Y que ya haya finalizado
       const [y, m] = fechaClase.split('-').map(Number);
       const esDelMes = y === currentYear && (m - 1) === currentMonth;
       const yaFinalizo = ahora >= datetimeFin;
@@ -2672,6 +2686,21 @@ function StudentDashboard({ session, profile, notify }) {
   }, [misReservas]);
 
   const proximaClase = misReservas.length > 0 ? misReservas[0] : null;
+
+  // Lógica inteligente para el recordatorio de la campanita
+  const mensajeCampanita = useMemo(() => {
+    if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas. ¡Asegura tu cupo hoy!';
+    
+    const hoyStr = new Date().toISOString().split('T')[0];
+    const fechaClase = proximaClase.disponibilidad.fecha;
+    const horaInicio = proximaClase.disponibilidad.hora_inicio?.slice(0, 5) || '';
+
+    if (fechaClase === hoyStr) {
+      return `¡Hoy es el entrenamiento a las ${horaInicio}!`;
+    } else {
+      return `Próxima sesión: ${formatFechaBonita(fechaClase)} a las ${horaInicio}`;
+    }
+  }, [proximaClase]);
 
   const guiasFiltradas = ejercicios.filter((ex) => {
     const matchCat = catFiltro === 'Todas' || ex.categoria?.includes(catFiltro);
@@ -2692,6 +2721,7 @@ function StudentDashboard({ session, profile, notify }) {
     <div className="space-y-6">
       <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
 
+      {/* HERO CARD DE ATLETA - ICONOS AMPLIADOS Y ETIQUETA CLASES AGENDADAS */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2699,22 +2729,17 @@ function StudentDashboard({ session, profile, notify }) {
               <Flame className="w-3.5 h-3.5" /> CC ATHLETICS • ATLETA
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Atleta'}!</h2>
-            {proximaClase ? (
-              <p className={`text-xs ${temaActual.textPrimary} font-bold flex items-center gap-1.5`}>
-                <Bell className="w-3.5 h-3.5 animate-bounce" />
-                Próxima sesión: <span className="capitalize">{formatFechaBonita(proximaClase.disponibilidad?.fecha)}</span> a las {proximaClase.disponibilidad?.hora_inicio?.slice(0, 5)}
-              </p>
-            ) : (
-              <p className="text-xs text-slate-300">No tienes clases agendadas. ¡Asegura tu cupo hoy!</p>
-            )}
+            <p className={`text-xs ${temaActual.textPrimary} font-bold flex items-center gap-1.5`}>
+              <Bell className="w-3.5 h-3.5 animate-bounce shrink-0" />
+              <span>{mensajeCampanita}</span>
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 shrink-0">
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Clases</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Clases Agendadas</p>
               <p className="text-xl font-black text-white mt-0.5">{misReservas.length}</p>
             </div>
-            {/* CONTADOR ESTRICTO DE CLASES REALIZADAS DEL MES */}
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Award className="w-3 h-3 text-amber-400" /> Clases del Mes</p>
               <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
@@ -2723,7 +2748,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2731,20 +2756,20 @@ function StudentDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`py-2.5 px-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
+              className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
                   ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
                   : 'text-slate-200 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-5 h-5" />
               <span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-1.5 py-2 grid grid-cols-6 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-6 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2752,12 +2777,12 @@ function StudentDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all active:scale-95 ${
+              className={`flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 ${
                 active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
               }`}
             >
-              <Icon className="w-4 h-4 mb-0.5" />
-              <span className="text-[9px] font-bold">{t.label}</span>
+              <Icon className="w-5 h-5 mb-1" />
+              <span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
         })}
