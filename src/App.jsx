@@ -1295,14 +1295,14 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#03060c] flex items-center justify-center p-4 text-slate-100 font-sans relative overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[450px] h-[450px] bg-emerald-500/15 rounded-full blur-[130px] pointer-events-none" />
-        <div className="absolute -bottom-36 -right-32 w-[450px] h-[450px] bg-cyan-500/15 rounded-full blur-[130px] pointer-events-none" />
+      <div className="min-h-screen bg-[#05080b] flex items-center justify-center px-4 py-6 sm:p-8 text-slate-100 font-sans relative overflow-hidden">
+        <div className="absolute -top-40 -left-28 w-[460px] h-[460px] bg-lime-400/10 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute -bottom-40 -right-28 w-[480px] h-[480px] bg-orange-500/10 rounded-full blur-[140px] pointer-events-none" />
 
-        <div className="max-w-md w-full space-y-4 relative z-10">
+        <div className="relative z-10 w-full max-w-6xl grid md:grid-cols-[1.05fr_0.95fr] gap-5 lg:gap-7 items-stretch">
           {logoutFarewell && (
-            <div className="bg-slate-900/90 backdrop-blur-xl ring-1 ring-emerald-500/40 rounded-2xl p-4 shadow-xl flex items-start gap-3 animate-fadeIn">
-              <div className="p-2 bg-emerald-500/15 rounded-xl text-emerald-400 shrink-0 mt-0.5">
+            <div className="md:col-span-2 bg-slate-900/90 backdrop-blur-xl ring-1 ring-lime-400/30 rounded-2xl p-4 shadow-xl flex items-start gap-3 animate-fadeIn">
+              <div className="p-2 bg-lime-400/10 rounded-xl text-lime-300 shrink-0 mt-0.5">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="flex-1">
@@ -1313,178 +1313,213 @@ export default function App() {
             </div>
           )}
 
-          <div className="bg-slate-900/70 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl p-7 sm:p-8 shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="relative inline-flex mb-4">
-                <div className="absolute inset-0 bg-emerald-500/30 rounded-3xl blur-xl" />
-                <div className="relative p-4 bg-gradient-to-br from-emerald-500/25 via-slate-900 to-cyan-500/15 ring-1 ring-emerald-400/40 rounded-3xl text-emerald-400 shadow-inner">
-                  <Dumbbell className="w-9 h-9" />
-                </div>
+          <section
+            className="relative min-h-[260px] md:min-h-[610px] overflow-hidden rounded-[2rem] ring-1 ring-lime-300/20 bg-slate-950 shadow-2xl shadow-black/40"
+            style={{
+              backgroundImage: 'radial-gradient(circle at 82% 18%, rgba(163,230,53,.2), transparent 28%), radial-gradient(circle at 4% 92%, rgba(249,115,22,.14), transparent 34%), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0px, rgba(255,255,255,.025) 1px, transparent 1px, transparent 14px), linear-gradient(145deg, #121a1d, #070a0d 62%)'
+            }}
+          >
+            <div className="absolute -right-8 -bottom-10 text-lime-300/[0.07] rotate-[-18deg] pointer-events-none">
+              <Dumbbell className="w-64 h-64 sm:w-80 sm:h-80" strokeWidth={1.2} />
+            </div>
+            <div className="absolute right-10 top-20 w-40 h-40 rounded-full border border-lime-200/10 pointer-events-none" />
+            <div className="absolute right-16 top-26 w-28 h-28 rounded-full border border-orange-200/10 pointer-events-none" />
+            <div className="relative z-10 min-h-[260px] md:min-h-[610px] p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-8">
+              <div className="inline-flex items-center gap-2 self-start rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-lime-200">
+                <Dumbbell className="w-4 h-4" /> CC Athletics · Performance
               </div>
-
-              <h1 className="text-3xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-200 to-cyan-200 bg-clip-text text-transparent">
-                CC Athletics
-              </h1>
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-400 mt-1">
-                Carlos Curinao • Performance ({APP_VERSION})
-              </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-1.5 mt-4">
-                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
-                  <Calendar className="w-3 h-3 text-emerald-400" /> Agenda 24/7
+              <div className="max-w-lg">
+                <p className="text-xs font-black uppercase tracking-[0.24em] text-orange-300">Tu entrenamiento, con propósito</p>
+                <h1 className="mt-3 text-4xl sm:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight text-white">
+                  Fuerte hoy.
+                  <br />
+                  <span className="text-lime-300">Más fuerte mañana.</span>
+                </h1>
+                <p className="mt-4 max-w-md text-sm sm:text-base leading-relaxed text-slate-300">
+                  Organiza tus clases, sigue tus cargas y celebra cada avance desde un solo lugar.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                  <Calendar className="w-4 h-4 text-lime-300" /> Agenda 24/7
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-white/5 ring-1 ring-white/10 text-[10px] font-semibold text-slate-300 flex items-center gap-1">
-                  <TrendingUp className="w-3 h-3 text-cyan-400" /> Curva PRs
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                  <TrendingUp className="w-4 h-4 text-orange-300" /> Progreso y PRs
                 </span>
               </div>
             </div>
+          </section>
 
-            {authMode !== 'forgot' && (
-              <div className="grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl ring-1 ring-white/10 mb-6">
-                <button
-                  type="button"
-                  onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
-                  className={`py-2.5 rounded-xl text-xs font-black transition-all ${
-                    authMode === 'login' ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Iniciar Sesión
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
-                  className={`py-2.5 rounded-xl text-xs font-black transition-all ${
-                    authMode === 'signup' ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Crear Cuenta
-                </button>
-              </div>
-            )}
-
-            {authError && (
-              <div className="mb-4 p-3.5 bg-rose-500/10 ring-1 ring-rose-500/25 text-rose-300 text-xs rounded-2xl flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            {authMessage && (
-              <div className="mb-4 p-3.5 bg-emerald-500/10 ring-1 ring-emerald-500/25 text-emerald-300 text-xs rounded-2xl flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" />
-                <span>{authMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleAuth} className="space-y-4">
-              {authMode === 'signup' && (
-                <>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Nombre Completo</label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        value={nombre}
-                        onChange={(e) => setNombre(e.target.value)}
-                        placeholder="Ej. Andrés Manzanilla"
-                        className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">WhatsApp (Opcional)</label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="tel"
-                        value={telefono}
-                        onChange={(e) => setTelefono(e.target.value)}
-                        placeholder="+56 9 1234 5678"
-                        className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Correo Electrónico</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="atleta@correo.com"
-                    className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
-                  />
+          <div className="flex items-center">
+            <div className="w-full bg-slate-900/85 backdrop-blur-2xl ring-1 ring-white/10 rounded-[2rem] p-6 sm:p-8 shadow-2xl">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2.5 rounded-2xl bg-lime-400/10 ring-1 ring-lime-300/20 text-lime-300">
+                  <Dumbbell className="w-6 h-6" />
                 </div>
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-lime-200">CC Athletics</p>
+                  <p className="text-[10px] font-bold text-slate-400 mt-0.5">Carlos Curinao · Performance</p>
+                </div>
+              </div>
+              <div className="mb-6">
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                  {authMode === 'login' ? 'Bienvenido de vuelta' : authMode === 'signup' ? 'Comienza tu progreso' : 'Recupera tu acceso'}
+                </h2>
+                <p className="text-sm text-slate-300 mt-1.5">
+                  {authMode === 'login' ? 'Inicia sesión y vuelve a tu entrenamiento.' : authMode === 'signup' ? 'Crea tu cuenta para entrenar con seguimiento.' : 'Te enviaremos un enlace para restablecer tu clave.'}
+                </p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mt-2">{APP_VERSION}</p>
               </div>
 
               {authMode !== 'forgot' && (
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Contraseña</label>
-                    {authMode === 'login' && (
-                      <button
-                        type="button"
-                        onClick={() => { setAuthMode('forgot'); setAuthError(null); setAuthMessage(null); }}
-                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
-                      >
-                        ¿Olvidaste tu clave?
-                      </button>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl pl-10 pr-11 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+                <div className="grid grid-cols-2 gap-1.5 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10 mb-6">
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
+                    className={`py-3 rounded-xl text-sm font-black transition-all ${
+                      authMode === 'login' ? 'bg-gradient-to-r from-lime-300 to-emerald-400 text-slate-950 shadow-lg shadow-lime-500/15' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Iniciar sesión
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
+                    className={`py-3 rounded-xl text-sm font-black transition-all ${
+                      authMode === 'signup' ? 'bg-gradient-to-r from-lime-300 to-emerald-400 text-slate-950 shadow-lg shadow-lime-500/15' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Crear cuenta
+                  </button>
                 </div>
               )}
 
-              <button
-                type="submit"
-                className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black py-3.5 rounded-2xl transition-all shadow-lg shadow-emerald-500/25 active:scale-[0.98] flex items-center justify-center gap-2 mt-2"
-              >
-                {authMode === 'login' && (
+              {authError && (
+                <div className="mb-4 p-3.5 bg-rose-500/10 ring-1 ring-rose-500/25 text-rose-200 text-sm rounded-2xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              {authMessage && (
+                <div className="mb-4 p-3.5 bg-emerald-500/10 ring-1 ring-emerald-500/25 text-emerald-200 text-sm rounded-2xl flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" />
+                  <span>{authMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleAuth} className="space-y-4">
+                {authMode === 'signup' && (
                   <>
-                    <span>Entrar a Entrenar</span>
-                    <ChevronRight className="w-4 h-4 stroke-[3]" />
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Nombre completo</label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          required
+                          value={nombre}
+                          onChange={(e) => setNombre(e.target.value)}
+                          placeholder="Ej. Andrés Manzanilla"
+                          className="w-full bg-slate-950/90 ring-1 ring-white/15 rounded-2xl pl-10 pr-4 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-lime-300/70"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">WhatsApp (opcional)</label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          value={telefono}
+                          onChange={(e) => setTelefono(e.target.value)}
+                          placeholder="+56 9 1234 5678"
+                          className="w-full bg-slate-950/90 ring-1 ring-white/15 rounded-2xl pl-10 pr-4 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-lime-300/70"
+                        />
+                      </div>
+                    </div>
                   </>
                 )}
-                {authMode === 'signup' && 'Crear cuenta de alumno'}
-                {authMode === 'forgot' && 'Enviar Enlace de Recuperación'}
-              </button>
-            </form>
 
-            {authMode === 'forgot' && (
-              <div className="text-center mt-5 pt-4 border-t border-white/5">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Correo electrónico</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="atleta@correo.com"
+                      className="w-full bg-slate-950/90 ring-1 ring-white/15 rounded-2xl pl-10 pr-4 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-lime-300/70"
+                    />
+                  </div>
+                </div>
+
+                {authMode !== 'forgot' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">Contraseña</label>
+                      {authMode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => { setAuthMode('forgot'); setAuthError(null); setAuthMessage(null); }}
+                          className="text-xs font-bold text-lime-300 hover:text-lime-200"
+                        >
+                          ¿Olvidaste tu clave?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-slate-950/90 ring-1 ring-white/15 rounded-2xl pl-10 pr-11 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-lime-300/70"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-lime-200"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
-                  onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
-                  className="text-xs font-bold text-slate-400 hover:text-emerald-400"
+                  type="submit"
+                  className="group w-full min-h-12 bg-gradient-to-r from-lime-300 via-emerald-400 to-lime-300 bg-[length:200%_100%] bg-left hover:bg-right text-slate-950 font-black py-3.5 rounded-2xl transition-all shadow-lg shadow-lime-500/20 hover:shadow-xl hover:shadow-lime-500/30 active:scale-[0.98] flex items-center justify-center gap-2 mt-2"
                 >
-                  ← Volver a Iniciar Sesión
+                  {authMode === 'login' && (
+                    <>
+                      <span>Entrar a entrenar</span>
+                      <ChevronRight className="w-4 h-4 stroke-[3] transition-transform group-hover:translate-x-1" />
+                    </>
+                  )}
+                  {authMode === 'signup' && 'Crear cuenta de alumno'}
+                  {authMode === 'forgot' && 'Enviar enlace de recuperación'}
                 </button>
-              </div>
-            )}
+              </form>
+
+              {authMode === 'forgot' && (
+                <div className="text-center mt-5 pt-4 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
+                    className="text-sm font-bold text-slate-300 hover:text-lime-200"
+                  >
+                    ← Volver a iniciar sesión
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
