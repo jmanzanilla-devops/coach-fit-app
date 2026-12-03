@@ -3372,6 +3372,8 @@ function CoachDashboard({ session, profile, notify }) {
 
   const renderReservaAgenda = (r) => {
     const finalizada = esClaseFinalizada(r);
+    const inicio = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_inicio);
+    const enCurso = !finalizada && inicio !== null && inicio <= fechaActual;
     const bloque = r.disponibilidad;
     return (
       <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -3389,8 +3391,8 @@ function CoachDashboard({ session, profile, notify }) {
               <span className="px-2 py-0.5 rounded-full text-xs bg-white/5 text-slate-200">
                 {bloque?.modalidad || 'Presencial'}
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-xs ${finalizada ? 'bg-slate-700/60 text-slate-200' : 'bg-emerald-500/10 text-emerald-300'}`}>
-                {finalizada ? 'Finalizada' : 'Próxima'}
+              <span className={`px-2 py-0.5 rounded-full text-xs ${finalizada ? 'bg-slate-700/60 text-slate-200' : enCurso ? 'bg-emerald-500/10 text-emerald-300' : 'bg-cyan-500/10 text-cyan-300'}`}>
+                {finalizada ? 'Finalizada' : enCurso ? 'En curso' : 'Próxima'}
               </span>
             </div>
             {bloque?.ubicacion && (
