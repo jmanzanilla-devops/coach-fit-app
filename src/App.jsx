@@ -55,14 +55,15 @@ import {
   Target,
   Palette,
   Star,
-  Navigation
+  Navigation,
+  ExternalLink
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.2.0 PRO';
+const APP_VERSION = 'v3.3.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -511,12 +512,12 @@ function HelpModal({ isOpen, onClose }) {
         </div>
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas (Antifraude)</h4>
-            <p>Puedes dejar tu puntuación de 1 a 5 estrellas solo en las clases a las que hayas asistido previamente.</p>
+            <h4 className="font-bold text-white text-sm">⭐ Reseñas Validadas Post-Clase</h4>
+            <p>El botón de valoración se habilitará únicamente cuando la clase programada haya finalizado, asegurando reseñas reales y antifraude.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">🏆 Contador de Clases del Mes</h4>
-            <p>En tu pantalla principal verás las clases acumuladas este mes para medir tu constancia rumbo a futuros rankings y competencias.</p>
+            <h4 className="font-bold text-white text-sm">📍 Ubicación en Tarjetas</h4>
+            <p>Cada horario disponible cuenta con acceso directo a Google Maps para guiarte de forma exacta al centro de entrenamiento.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -526,7 +527,7 @@ function HelpModal({ isOpen, onClose }) {
 }
 
 // ----------------------------------------------------
-// MODAL DE RESEÑA ANTIFRAUDE (1 a 5 Estrellas)
+// MODAL DE RESEÑA ANTIFRAUDE (Validando que la clase haya finalizado)
 // ----------------------------------------------------
 function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
   const [estrellas, setEstrellas] = useState(5);
@@ -535,8 +536,20 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
 
   if (!isOpen || !reserva) return null;
 
+  // Validación robusta: verificar si la clase ya finalizó
+  const ahora = new Date();
+  const fechaClase = reserva.disponibilidad?.fecha; // YYYY-MM-DD
+  const horaFinClase = reserva.disponibilidad?.hora_fin || '23:59'; // HH:MM
+  const datetimeFin = new Date(`${fechaClase}T${horaFinClase}:00`);
+  const claseFinalizada = ahora >= datetimeFin;
+
   const enviarResena = async (e) => {
     e.preventDefault();
+    if (!claseFinalizada) {
+      alert('⚠️ No puedes valorar una clase que aún no ha finalizado.');
+      return;
+    }
+
     setEnviando(true);
     const { error } = await supabase.from('resenas_clases').insert([{
       reserva_id: reserva.id,
@@ -569,42 +582,51 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
         </div>
 
         <div className="bg-slate-950/80 ring-1 ring-white/5 rounded-2xl p-3 text-xs text-slate-300">
-          <p className="font-bold text-white">📅 {formatFechaBonita(reserva.disponibilidad?.fecha)} • {reserva.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+          <p className="font-bold text-white">📅 {formatFechaBonita(reserva.disponibilidad?.fecha)} • {reserva.disponibilidad?.hora_inicio?.slice(0, 5)} - {reserva.disponibilidad?.hora_fin?.slice(0, 5)}</p>
           <p className="text-slate-400 mt-0.5">📍 {reserva.disponibilidad?.ubicacion}</p>
         </div>
 
-        <form onSubmit={enviarResena} className="space-y-4">
-          <div className="text-center space-y-2">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Puntuación general</label>
-            <div className="flex justify-center gap-2">
-              {[1, 2, 3, 4, 5].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setEstrellas(num)}
-                  className={`p-2 rounded-xl transition-transform active:scale-95 ${estrellas >= num ? 'text-amber-400 fill-amber-400 scale-110' : 'text-slate-600'}`}
-                >
-                  <Star className="w-7 h-7 fill-current" />
-                </button>
-              ))}
+        {!claseFinalizada ? (
+          <div className="bg-amber-500/10 ring-1 ring-amber-500/30 rounded-2xl p-4 text-center space-y-2">
+            <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto animate-pulse" />
+            <p className="text-xs font-bold text-amber-300">Esta clase aún no ha finalizado</p>
+            <p className="text-[11px] text-slate-400">Podrás dejar tu reseña y estrellas una vez que concluya el horario programado.</p>
+            <button onClick={onClose} className="mt-2 w-full bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs">Entendido</button>
+          </div>
+        ) : (
+          <form onSubmit={enviarResena} className="space-y-4">
+            <div className="text-center space-y-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Puntuación general</label>
+              <div className="flex justify-center gap-2">
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setEstrellas(num)}
+                    className={`p-2 rounded-xl transition-transform active:scale-95 ${estrellas >= num ? 'text-amber-400 fill-amber-400 scale-110' : 'text-slate-600'}`}
+                  >
+                    <Star className="w-7 h-7 fill-current" />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Comentario o Feedback (Opcional)</label>
-            <textarea
-              rows="3"
-              value={comentario}
-              onChange={(e) => setComentario(e.target.value)}
-              placeholder="¿Qué tal estuvo el ritmo, las cargas o la guía del coach?"
-              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl p-3 text-xs text-white focus:outline-none focus:ring-emerald-500"
-            />
-          </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Comentario o Feedback (Opcional)</label>
+              <textarea
+                rows="3"
+                value={comentario}
+                onChange={(e) => setComentario(e.target.value)}
+                placeholder="¿Qué tal estuvo el ritmo, las cargas o la guía del coach?"
+                className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl p-3 text-xs text-white focus:outline-none focus:ring-emerald-500"
+              />
+            </div>
 
-          <button type="submit" disabled={enviando} className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>
-            Enviar Valoración
-          </button>
-        </form>
+            <button type="submit" disabled={enviando} className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>
+              Enviar Valoración
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -1233,7 +1255,7 @@ export default function App() {
 }
 
 // ----------------------------------------------------
-// PERFIL Y SELECTOR DE TEMAS (Incluye el Tope KG)
+// PERFIL Y SELECTOR DE TEMAS
 // ----------------------------------------------------
 function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
   const [nombre, setNombre] = useState(profile?.nombre || '');
@@ -1302,14 +1324,12 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
           </div>
         </div>
 
-        {/* Tarjeta de Tope KG reubicada aquí en el perfil */}
         <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-5 py-3 text-center shrink-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Trophy className="w-3.5 h-3.5 text-amber-400" /> Tope de Fuerza</p>
           <p className={`text-2xl font-black ${temaActual.textPrimary} mt-0.5`}>{topeKgPerfil} kg</p>
         </div>
       </div>
 
-      {/* SELECTOR DE TEMA VISUAL */}
       <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4 shadow-xl">
         <h3 className="font-black text-base flex items-center gap-2 text-white"><Palette className="w-5 h-5 text-cyan-400" /> Personalización Visual de la App</h3>
         <p className="text-xs text-slate-400">Elige la paleta de colores para darle identidad propia a tu portal.</p>
@@ -2237,7 +2257,6 @@ function CoachDashboard({ session, profile, notify }) {
               </form>
             </div>
 
-            {/* ASIGNACIÓN DIRECTA 1 A 1 */}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa 1 a 1 (Sin Bloques Previos)
@@ -2271,7 +2290,6 @@ function CoachDashboard({ session, profile, notify }) {
               </form>
             </div>
 
-            {/* CANCELACIÓN MASIVA */}
             <div className="bg-slate-900/60 ring-1 ring-rose-500/25 rounded-3xl p-5 space-y-3">
               <h3 className="font-bold text-sm text-rose-400">Cancelación Masiva</h3>
               <form onSubmit={cancelarHorariosMasivo} className="space-y-3">
@@ -2445,7 +2463,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Contador de Clases del Mes y Geolocalización)
+// DASHBOARD DEL ATLETA (Con Ubicación Integrada por Tarjeta y Antifraude Temporal)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2454,10 +2472,6 @@ function StudentDashboard({ session, profile, notify }) {
   const [miHistorial, setMiHistorial] = useState([]);
   const [misNotas, setMisNotas] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
-
-  // Estados para Geolocalización y Dirección real
-  const [direccionUser, setDireccionUser] = useState(null);
-  const [cargandoUbicacion, setCargandoUbicacion] = useState(false);
 
   // Estados para Modal de Reseñas Antifraude
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -2472,40 +2486,6 @@ function StudentDashboard({ session, profile, notify }) {
   const [textoFeedback, setTextoFeedback] = useState('');
 
   useEffect(() => { fetchStudentData(); }, []);
-
-  const solicitarYTraducirUbicacion = () => {
-    if (!navigator.geolocation) {
-      alert('Tu navegador no soporta geolocalización.');
-      return;
-    }
-    setCargandoUbicacion(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-          const data = await res.json();
-          if (data && data.display_name) {
-            setDireccionUser(data.display_name);
-            notify('📍 Ubicación geocodificada con éxito');
-          } else {
-            setDireccionUser(`Lat: ${lat.toFixed(3)}, Lng: ${lng.toFixed(3)}`);
-          }
-        } catch (err) {
-          setDireccionUser(`Lat: ${lat.toFixed(3)}, Lng: ${lng.toFixed(3)}`);
-        } finally {
-          setCargandoUbicacion(false);
-        }
-      },
-      (error) => {
-        setCargandoUbicacion(false);
-        alert('No se pudo obtener la ubicación. Verifica los permisos.');
-      },
-      { enableHighAccuracy: true }
-    );
-  };
 
   const fetchStudentData = async () => {
     const ahora = new Date();
@@ -2653,7 +2633,6 @@ function StudentDashboard({ session, profile, notify }) {
     else { notify('💬 Sensación enviada'); setEditandoFeedbackId(null); setTextoFeedback(''); fetchStudentData(); }
   };
 
-  // CÁLCULO DEL CONTADOR DE CLASES REALIZADAS EN EL MES ACTUAL
   const clasesDelMes = useMemo(() => {
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -2686,7 +2665,6 @@ function StudentDashboard({ session, profile, notify }) {
     <div className="space-y-6">
       <ReviewModal isOpen={reviewModalOpen} onClose={() => setReviewModalOpen(false)} reserva={reservaParaResena} tema={temaActual} notify={notify} />
 
-      {/* HERO CARD CON EL CONTADOR DE CLASES DEL MES */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
@@ -2709,7 +2687,6 @@ function StudentDashboard({ session, profile, notify }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Clases</p>
               <p className="text-xl font-black text-white mt-0.5">{misReservas.length}</p>
             </div>
-            {/* NUEVO CONTADOR DE CLASES DEL MES (Ideal para futuros rankings) */}
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Award className="w-3 h-3 text-amber-400" /> Clases del Mes</p>
               <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
@@ -2763,51 +2740,48 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'reservar' && (
-        <div className="space-y-4">
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Navigation className="w-5 h-5" /></div>
-              <div>
-                <h4 className="text-sm font-black text-white">Radar de Entrenamiento</h4>
-                <p className="text-xs text-slate-400">
-                  {cargandoUbicacion ? 'Buscando dirección exacta...' : (direccionUser || 'Haz clic para geolocalizar tu posición actual.')}
-                </p>
-              </div>
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+          <h3 className="text-lg font-black text-white">Horarios Disponibles y Ubicación</h3>
+          {disponibilidad.length === 0 ? (
+            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
+              <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
+              <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
             </div>
-            <button onClick={solicitarYTraducirUbicacion} disabled={cargandoUbicacion} className="px-4 py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 ring-1 ring-cyan-500/40 rounded-xl text-xs font-black active:scale-95 transition-all">
-              {cargandoUbicacion ? 'Localizando...' : '📍 Obtener mi Dirección'}
-            </button>
-          </div>
-
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
-            <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles</h3>
-            {disponibilidad.length === 0 ? (
-              <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
-                <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-400">No hay horarios publicados para hoy o futuro</p>
-              </div>
-            ) : (
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                {disponibilidad.map((d) => (
-                  <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
-                        <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
-                          {d.modalidad || 'Presencial'}
-                        </span>
-                      </div>
-                      <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                      <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {d.ubicacion}</p>
+          ) : (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {disponibilidad.map((d) => (
+                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
+                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
+                        {d.modalidad || 'Presencial'}
+                      </span>
                     </div>
-                    <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
-                      Reservar Cupo
-                    </button>
+                    <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
+                    
+                    {/* UBICACIÓN INTEGRADA CON ACCESO A MAPA */}
+                    <div className="mt-2 flex items-center justify-between">
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" /> {d.ubicacion}
+                      </p>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.ubicacion)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 shrink-0 ml-2"
+                      >
+                        Ver Mapa <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
+                    Reservar Cupo
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
