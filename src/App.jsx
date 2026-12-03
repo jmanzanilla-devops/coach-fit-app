@@ -82,6 +82,15 @@ function escapeHtml(value = '') {
   })[character]);
 }
 
+function getGoogleMapsUrl(location) {
+  const value = String(location || '').trim();
+  if (!value) return '';
+  if (/^https:\/\/(?:maps\.app\.goo\.gl\/|maps\.google\.com\/|goo\.gl\/maps\/|www\.google\.(?:com|cl)\/maps(?:[/?#]|$))/i.test(value)) {
+    return value;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value)}`;
+}
+
 async function subirFotoPerfil(file, userId) {
   const allowedTypes = {
     'image/jpeg': 'jpg',
@@ -896,7 +905,30 @@ function CoachAvailabilityEditModal({ block, tema, onClose, onSave }) {
             </select>
             <input type="number" min="1" max="50" required value={cupos} onChange={(e) => setCupos(e.target.value)} placeholder="Cupos máximos" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
           </div>
-          <input type="text" required value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10" />
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-bold uppercase text-slate-400">
+              Ubicación de la clase
+              <input
+                type="text"
+                required
+                value={ubicacion}
+                onChange={(e) => setUbicacion(e.target.value)}
+                placeholder="Escribe una dirección o pega un enlace de Google Maps"
+                className="mt-1 w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10"
+              />
+            </label>
+            <p className="text-[11px] text-slate-400">Puedes indicar la dirección o pegar un enlace compartido de Google Maps.</p>
+            {ubicacion.trim() && (
+              <a
+                href={getGoogleMapsUrl(ubicacion)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300 hover:text-cyan-200"
+              >
+                Verificar ubicación en Google Maps <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
           <div className="flex gap-2 pt-2">
             <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-slate-800 py-3 text-xs font-bold text-white">Cancelar</button>
             <button type="submit" className={`flex-1 rounded-xl bg-gradient-to-r ${tema.gradient} py-3 text-xs font-black text-slate-950`}>Guardar cambios</button>
@@ -3197,7 +3229,7 @@ function CoachDashboard({ session, profile, notify }) {
                           <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           <span>{r.disponibilidad.ubicacion}</span>
                           <a
-                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.disponibilidad.ubicacion)}`}
+                            href={getGoogleMapsUrl(r.disponibilidad.ubicacion)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 ml-1"
@@ -4072,7 +4104,19 @@ function StudentDashboard({ session, profile, notify }) {
                   <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]
+                        {r.disponibilidad?.ubicacion && (
+                          <a
+                            href={getGoogleMapsUrl(r.disponibilidad.ubicacion)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-2 font-bold text-cyan-300 hover:text-cyan-200"
+                          >
+                            Ver mapa
+                          </a>
+                        )}
+                      </p>
                     </div>
                     <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
                       Cancelar
@@ -4090,7 +4134,19 @@ function StudentDashboard({ session, profile, notify }) {
                       <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                          <p className="text-xs text-slate-400 mt-0.5">📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]</p>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]
+                            {r.disponibilidad?.ubicacion && (
+                              <a
+                                href={getGoogleMapsUrl(r.disponibilidad.ubicacion)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-2 font-bold text-cyan-300 hover:text-cyan-200"
+                              >
+                                Ver mapa
+                              </a>
+                            )}
+                          </p>
                         </div>
                         {yaReseno ? (
                           <span className="px-3.5 py-2 text-emerald-300 text-xs font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Valoración enviada</span>
