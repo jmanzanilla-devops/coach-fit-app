@@ -62,7 +62,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.0.0 PRO';
+const APP_VERSION = 'v3.1.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -515,8 +515,8 @@ function HelpModal({ isOpen, onClose }) {
             <p>Puedes dejar tu puntuación de 1 a 5 estrellas solo en las clases a las que hayas asistido previamente, evitando valoraciones falsas.</p>
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
-            <h4 className="font-bold text-white text-sm">📍 Mapa y Geolocalización</h4>
-            <p>Utiliza el botón de ubicación en tu panel para calcular tu posición y ver la ruta hacia el centro de entrenamiento.</p>
+            <h4 className="font-bold text-white text-sm">📍 Mapa y Geolocalización en Dirección</h4>
+            <p>Utiliza el botón de ubicación en tu panel para convertir tus coordenadas GPS en una dirección exacta y abrir Google Maps.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -537,7 +537,7 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
 
   const enviarResena = async (e) => {
     e.preventDefault();
-    setCargando(true);
+    setEnviando(true);
     const { error } = await supabase.from('resenas_clases').insert([{
       reserva_id: reserva.id,
       alumno_id: reserva.alumno_id,
@@ -555,7 +555,7 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
       notify('⭐ ¡Gracias por tu valoración!');
       onClose();
     }
-    setCargando(false);
+    setEnviando(false);
   };
 
   return (
@@ -1291,7 +1291,6 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         </div>
       </div>
 
-      {/* SELECTOR DE TEMA VISUAL */}
       <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4 shadow-xl">
         <h3 className="font-black text-base flex items-center gap-2 text-white"><Palette className="w-5 h-5 text-cyan-400" /> Personalización Visual de la App</h3>
         <p className="text-xs text-slate-400">Elige la paleta de colores para darle identidad propia a tu portal.</p>
@@ -2086,7 +2085,7 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      {/* BARRA DE NAVEGACIÓN FLOTANTE (CORREGIDA CON TEXTO BLANCO/CLARO Y VISIBILIDAD TOTAL) */}
+      {/* BARRA DE NAVEGACIÓN FLOTANTE */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -2185,7 +2184,6 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'horarios' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
-            {/* PUBLICAR BLOQUES */}
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
@@ -2428,7 +2426,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Geolocalización y Reseñas)
+// DASHBOARD DEL ATLETA (Con Geolocalización Geocodificada y Reseñas)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('reservar');
@@ -2438,9 +2436,9 @@ function StudentDashboard({ session, profile, notify }) {
   const [misNotas, setMisNotas] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
-  // Estados para Geolocalización y Mapa
-  const [userCoords, setUserCoords] = useState(null);
-  const [ubicacionError, setUbicacionError] = useState(null);
+  // Estados para Geolocalización y Dirección real
+  const [direccionUser, setDireccionUser] = useState(null);
+  const [cargandoUbicacion, setCargandoUbicacion] = useState(false);
 
   // Estados para Modal de Reseñas Antifraude
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -2456,23 +2454,39 @@ function StudentDashboard({ session, profile, notify }) {
 
   useEffect(() => { fetchStudentData(); }, []);
 
-  const solicitarUbicacion = () => {
+  // Función para obtener lat/lng y traducirlas a Dirección Real mediante Nominatim
+  const solicitarYTraducirUbicacion = () => {
     if (!navigator.geolocation) {
-      setUbicacionError('Tu navegador no soporta geolocalización.');
+      alert('Tu navegador no soporta geolocalización.');
       return;
     }
+    setCargandoUbicacion(true);
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserCoords({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        });
-        setUbicacionError(null);
-        notify('📍 Ubicación obtenida con éxito');
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        try {
+          // Llamada a API pública de OpenStreetMap (Geocodificación inversa)
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+          const data = await res.json();
+          if (data && data.display_name) {
+            setDireccionUser(data.display_name);
+            notify('📍 Ubicación geocodificada con éxito');
+          } else {
+            setDireccionUser(`Lat: ${lat.toFixed(3)}, Lng: ${lng.toFixed(3)}`);
+          }
+        } catch (err) {
+          setDireccionUser(`Lat: ${lat.toFixed(3)}, Lng: ${lng.toFixed(3)}`);
+        } finally {
+          setCargandoUbicacion(false);
+        }
       },
       (error) => {
-        setUbicacionError('No se pudo obtener la ubicación. Verifica los permisos.');
-      }
+        setCargandoUbicacion(false);
+        alert('No se pudo obtener la ubicación. Verifica los permisos de tu dispositivo.');
+      },
+      { enableHighAccuracy: true }
     );
   };
 
@@ -2674,6 +2688,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
+      {/* MENÚ DE PESTAÑAS (CORREGIDO CON CONTRASTE Y VISIBILIDAD TOTAL) */}
       <div className="hidden sm:grid grid-cols-6 gap-2 bg-slate-900/90 backdrop-blur-xl p-1.5 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -2720,19 +2735,19 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'reservar' && (
         <div className="space-y-4">
-          {/* BOTÓN DE GEOLOCALIZACIÓN Y MAPA */}
+          {/* RADAR DE ENTRENAMIENTO (CON GEOCODIFICACIÓN INVERSA A DIRECCIÓN REAL) */}
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Navigation className="w-5 h-5" /></div>
               <div>
                 <h4 className="text-sm font-black text-white">Radar de Entrenamiento</h4>
                 <p className="text-xs text-slate-400">
-                  {userCoords ? `Lat: ${userCoords.lat.toFixed(3)}, Lng: ${userCoords.lng.toFixed(3)}` : 'Obtén tu ubicación para calcular cercanía a los centros.'}
+                  {cargandoUbicacion ? 'Buscando dirección exacta...' : (direccionUser || 'Haz clic para geolocalizar tu posición actual.')}
                 </p>
               </div>
             </div>
-            <button onClick={solicitarUbicacion} className="px-4 py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 ring-1 ring-cyan-500/40 rounded-xl text-xs font-black active:scale-95 transition-all">
-              📍 Obtener mi Ubicación
+            <button onClick={solicitarYTraducirUbicacion} disabled={cargandoUbicacion} className="px-4 py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 ring-1 ring-cyan-500/40 rounded-xl text-xs font-black active:scale-95 transition-all">
+              {cargandoUbicacion ? 'Localizando...' : '📍 Obtener mi Dirección'}
             </button>
           </div>
 
