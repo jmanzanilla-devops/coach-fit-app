@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import {
@@ -89,6 +89,12 @@ function getGoogleMapsUrl(location) {
     return value;
   }
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value)}`;
+}
+
+function getAgendaAssistantKey(reserva) {
+  if (reserva.alumno_id) return `alumno:${reserva.alumno_id}`;
+  const email = reserva.profiles?.email || reserva.email;
+  return `externo:${String(email || reserva.id).toLowerCase()}`;
 }
 
 async function subirFotoPerfil(file, userId) {
@@ -336,7 +342,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
 
     if (!error) {
       setChatActivo(nuevoEstado);
-      notify(nuevoEstado ? '🟢 Canal de chat abierto para atletas' : '🔴 Canal de chat cerrado (Offline)');
+      notify(nuevoEstado ? '🟢 Canal de chat abierto para alumnos' : '🔴 Canal de chat cerrado (Offline)');
     }
   };
 
@@ -447,7 +453,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                   {chatActivo ? 'ONLINE' : 'OFFLINE'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">Controla cuándo tus atletas pueden enviarte consultas directas.</p>
+              <p className="text-sm text-slate-300 mt-1">Controla cuándo tus alumnos pueden enviarte consultas directas.</p>
             </div>
           </div>
           <button
@@ -486,7 +492,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
 
             {isCoach ? (
               alumnos.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">Sin atletas registrados.</p>
+                <p className="text-sm text-slate-400 py-4 text-center">Sin alumnos registrados.</p>
               ) : (
                 <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-[420px] pb-1">
                   {alumnos.map((al) => {
@@ -507,7 +513,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-black truncate">{al.nombre}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{al.objetivo || 'Atleta CC Athletics'}</p>
+                          <p className="text-xs text-slate-300 truncate">{al.objetivo || 'Alumno CC Athletics'}</p>
                         </div>
                       </button>
                     );
@@ -896,7 +902,7 @@ function CoachCancelModal({ isOpen, onClose, reserva, onConfirm }) {
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
       <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
         <h3 className="text-lg font-black text-white flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Sesión de Atleta
+          <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar sesión de alumno
         </h3>
         <p className="text-xs text-slate-300">
           Redacta el motivo y la nota de reposición para <strong className="text-white">{reserva.profiles?.nombre}</strong>.
@@ -1235,7 +1241,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    const userName = profile?.nombre?.split(' ')[0] || 'Atleta';
+    const userName = profile?.nombre?.split(' ')[0] || 'Alumno';
     await supabase.auth.signOut();
     setCurrentView('app');
     setAuthMode('login');
@@ -1464,7 +1470,7 @@ export default function App() {
                     <ChevronRight className="w-4 h-4 stroke-[3]" />
                   </>
                 )}
-                {authMode === 'signup' && 'Crear Cuenta de Atleta'}
+                {authMode === 'signup' && 'Crear cuenta de alumno'}
                 {authMode === 'forgot' && 'Enviar Enlace de Recuperación'}
               </button>
             </form>
@@ -2128,6 +2134,15 @@ function CoachDashboard({ session, profile, notify }) {
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
   const [filtroAgenda, setFiltroAgenda] = useState('proximas');
+  const [filtroFeedbackAgenda, setFiltroFeedbackAgenda] = useState('todas');
+  const [agendaVista, setAgendaVista] = useState('semana');
+  const [semanaAgenda, setSemanaAgenda] = useState(() => new Date());
+  const [filtroAgendaAlumno, setFiltroAgendaAlumno] = useState('todos');
+  const [filtroAgendaTexto, setFiltroAgendaTexto] = useState('');
+  const [resenasReservasIds, setResenasReservasIds] = useState(null);
+  const [alumnosConPlanIds, setAlumnosConPlanIds] = useState(null);
+  const [errorResenasAgenda, setErrorResenasAgenda] = useState(false);
+  const [errorPlanesAgenda, setErrorPlanesAgenda] = useState(false);
   const [fechaActual, setFechaActual] = useState(() => new Date());
   const [recInicioFecha, setRecInicioFecha] = useState('');
   const [recFinFecha, setRecFinFecha] = useState('');
@@ -2181,24 +2196,40 @@ function CoachDashboard({ session, profile, notify }) {
   const [reservaACancelar, setReservaACancelar] = useState(null);
   const [bloqueEditando, setBloqueEditando] = useState(null);
 
-  useEffect(() => { fetchCoachData(); }, []);
-
   useEffect(() => {
     const interval = setInterval(() => setFechaActual(new Date()), 30000);
     return () => clearInterval(interval);
   }, []);
 
-  const fetchCoachData = async () => {
+  const fetchCoachData = useCallback(async () => {
     const { data: disp } = await supabase.from('disponibilidad').select('*').order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
     if (disp) setDisponibilidad(disp);
 
-    const [reservasResponse, externasResponse] = await Promise.all([
+    const [reservasResponse, externasResponse, resenasResponse, planesResponse] = await Promise.all([
       supabase.from('reservas').select('*, disponibilidad(*), profiles(nombre, telefono, email, avatar)').order('created_at', { ascending: false }),
-      supabase.from('reservas_externas').select('*, disponibilidad(*)').order('created_at', { ascending: false })
+      supabase.from('reservas_externas').select('*, disponibilidad(*)').order('created_at', { ascending: false }),
+      supabase.from('resenas_clases').select('reserva_id'),
+      supabase.from('entrenamientos_asignados').select('alumno_id').eq('coach_id', session.user.id)
     ]);
     if (reservasResponse.error) alert('No se pudieron cargar las clases agendadas: ' + reservasResponse.error.message);
     if (externasResponse.error) {
       alert('No se pudieron cargar los clientes externos. Aplica la migración local de agenda externa: ' + externasResponse.error.message);
+    }
+    if (resenasResponse.error) {
+      setResenasReservasIds(null);
+      setErrorResenasAgenda(true);
+      alert('No se pudieron consultar las valoraciones de clases: ' + resenasResponse.error.message);
+    } else {
+      setResenasReservasIds((resenasResponse.data || []).map((resena) => resena.reserva_id));
+      setErrorResenasAgenda(false);
+    }
+    if (planesResponse.error) {
+      setAlumnosConPlanIds(null);
+      setErrorPlanesAgenda(true);
+      alert('No se pudieron consultar los entrenamientos asignados: ' + planesResponse.error.message);
+    } else {
+      setAlumnosConPlanIds([...new Set((planesResponse.data || []).map((plan) => plan.alumno_id))]);
+      setErrorPlanesAgenda(false);
     }
     const externas = (externasResponse.data || []).map((reserva) => ({
       ...reserva,
@@ -2219,7 +2250,9 @@ function CoachDashboard({ session, profile, notify }) {
     const { data: coms } = await supabase.from('comunicados').select('*, profiles(nombre)').order('created_at', { ascending: false });
     if (coms) setComunicados(coms);
 
-  };
+  }, [session.user.id]);
+
+  useEffect(() => { fetchCoachData(); }, [fetchCoachData]);
 
   const obtenerAsistentesBloques = async (bloqueIds) => {
     if (bloqueIds.length === 0) return [];
@@ -2617,7 +2650,7 @@ function CoachDashboard({ session, profile, notify }) {
       [atletaObj?.email, profile?.email || session.user.email],
       {
         subject: 'Clases programadas por tu coach • CC Athletics',
-        titulo: `¡Hola ${escapeHtml(atletaObj?.nombre?.split(' ')[0] || 'Atleta')}, tienes ${sesiones.length === 1 ? 'una sesión' : `${sesiones.length} sesiones`} agendada${sesiones.length === 1 ? '' : 's'}!`,
+        titulo: `¡Hola ${escapeHtml(atletaObj?.nombre?.split(' ')[0] || 'alumno')}, tienes ${sesiones.length === 1 ? 'una sesión' : `${sesiones.length} sesiones`} agendada${sesiones.length === 1 ? '' : 's'}!`,
         cuerpoHtml: `
           <p>El coach te ha programado ${sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
           <ul>${listaSesionesHtml}</ul>
@@ -3030,7 +3063,7 @@ function CoachDashboard({ session, profile, notify }) {
 
     const destinatarioObj = destinatarioNota === 'global' ? null : alumnos.find((a) => a.id === destinatarioNota);
     const correoDestino = destinatarioObj?.email || session.user.email;
-    const nombreDestino = destinatarioNota === 'global' ? 'Todos los alumnos' : (destinatarioObj?.nombre || 'Atleta');
+    const nombreDestino = destinatarioNota === 'global' ? 'Todos los alumnos' : (destinatarioObj?.nombre || 'Alumno');
 
     await enviarNotificacionCorreo({
       to: correoDestino,
@@ -3057,7 +3090,7 @@ function CoachDashboard({ session, profile, notify }) {
       Hora: r.disponibilidad?.hora_inicio?.slice(0, 5),
       Ubicacion: r.disponibilidad?.ubicacion,
       Modalidad: r.disponibilidad?.modalidad || 'Presencial',
-      Atleta: r.profiles?.nombre,
+      Alumno: r.profiles?.nombre,
       WhatsApp: r.profiles?.telefono || 'No registrado',
       Estado: r.estado
     }));
@@ -3067,7 +3100,7 @@ function CoachDashboard({ session, profile, notify }) {
     XLSX.writeFile(wb, `Reporte_CC_Athletics_${new Date().toISOString().split('T')[0]}.xlsx`);
 
     const filasHtml = dataReporte.slice(0, 15).map(
-      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Atleta} [${item.Modalidad}]</li>`
+      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Alumno} [${item.Modalidad}]</li>`
     ).join('');
 
     await enviarNotificacionCorreo({
@@ -3087,27 +3120,123 @@ function CoachDashboard({ session, profile, notify }) {
     return fin !== null && fin <= fechaActual;
   }), [reservas, fechaActual]);
 
+  const clasesFeedbackPendiente = useMemo(() => {
+    if (!Array.isArray(resenasReservasIds)) return [];
+    const idsConFeedback = new Set(resenasReservasIds);
+    return clasesFinalizadas.filter((reserva) =>
+      reserva.tipo_reserva !== 'externa' && reserva.alumno_id && !idsConFeedback.has(reserva.id)
+    );
+  }, [clasesFinalizadas, resenasReservasIds]);
+
+  const alumnosSinPlan = useMemo(() => {
+    if (!Array.isArray(alumnosConPlanIds)) return [];
+    const idsConPlan = new Set(alumnosConPlanIds);
+    return alumnos.filter((alumno) => !idsConPlan.has(alumno.id));
+  }, [alumnos, alumnosConPlanIds]);
+
   const reservasActivas = useMemo(() => reservas.filter((r) => {
     const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
     return fin !== null && fin > fechaActual;
   }), [reservas, fechaActual]);
+
+  const proximaReservaCoach = useMemo(() => [...reservasActivas].sort((a, b) => {
+    const inicioA = fechaHoraClase(a.disponibilidad?.fecha, a.disponibilidad?.hora_inicio)?.getTime() || 0;
+    const inicioB = fechaHoraClase(b.disponibilidad?.fecha, b.disponibilidad?.hora_inicio)?.getTime() || 0;
+    return inicioA - inicioB;
+  })[0] || null, [reservasActivas]);
 
   const esClaseFinalizada = (reserva) => {
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
     return fin !== null && fin <= fechaActual;
   };
 
+  const personasAgenda = useMemo(() => {
+    const personas = new Map();
+    reservas.forEach((reserva) => {
+      const clave = getAgendaAssistantKey(reserva);
+      if (!personas.has(clave)) {
+        personas.set(clave, {
+          clave,
+          nombre: reserva.profiles?.nombre || 'Alumno sin nombre'
+        });
+      }
+    });
+    return [...personas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }, [reservas]);
+
+  const inicioSemanaAgenda = useMemo(() => {
+    const inicio = new Date(semanaAgenda);
+    inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+    inicio.setHours(0, 0, 0, 0);
+    return inicio;
+  }, [semanaAgenda]);
+
+  const finSemanaAgenda = useMemo(() => {
+    const fin = new Date(inicioSemanaAgenda);
+    fin.setDate(fin.getDate() + 6);
+    return fin;
+  }, [inicioSemanaAgenda]);
+
+  const semanaAgendaActual = useMemo(() => {
+    const inicio = new Date(fechaActual);
+    inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+    return fechaLocalString(inicio);
+  }, [fechaActual]);
+
   const reservasFiltradas = useMemo(() => {
     const hoy = fechaLocalString(fechaActual);
+    const inicioSemana = fechaLocalString(inicioSemanaAgenda);
+    const finSemana = fechaLocalString(finSemanaAgenda);
+    const busqueda = filtroAgendaTexto.trim().toLocaleLowerCase('es');
     return reservas.filter((r) => {
       const f = r.disponibilidad?.fecha || '';
       const fin = fechaHoraClase(f, r.disponibilidad?.hora_fin);
-      if (filtroAgenda === 'hoy') return f === hoy;
-      if (filtroAgenda === 'proximas') return fin !== null && fin > fechaActual;
-      if (filtroAgenda === 'finalizadas') return fin !== null && fin <= fechaActual;
+      if (filtroAgenda === 'hoy' && f !== hoy) return false;
+      if (filtroAgenda === 'proximas' && (fin === null || fin <= fechaActual)) return false;
+      if (filtroAgenda === 'finalizadas' && (fin === null || fin > fechaActual)) return false;
+      if (filtroFeedbackAgenda === 'pendientes' &&
+        (!Array.isArray(resenasReservasIds) || resenasReservasIds.includes(r.id) || fin === null || fin > fechaActual)) return false;
+      if (agendaVista === 'semana' && (f < inicioSemana || f > finSemana)) return false;
+      if (filtroAgendaAlumno !== 'todos' && getAgendaAssistantKey(r) !== filtroAgendaAlumno) return false;
+      if (busqueda) {
+        const contenido = [
+          r.profiles?.nombre,
+          r.profiles?.email || r.email,
+          r.disponibilidad?.ubicacion,
+          r.disponibilidad?.modalidad
+        ].filter(Boolean).join(' ').toLocaleLowerCase('es');
+        if (!contenido.includes(busqueda)) return false;
+      }
       return true;
     });
-  }, [reservas, filtroAgenda, fechaActual]);
+  }, [
+    reservas,
+    filtroAgenda,
+    filtroFeedbackAgenda,
+    resenasReservasIds,
+    fechaActual,
+    agendaVista,
+    inicioSemanaAgenda,
+    finSemanaAgenda,
+    filtroAgendaAlumno,
+    filtroAgendaTexto
+  ]);
+
+  const reservasOrdenadas = useMemo(() => [...reservasFiltradas].sort((a, b) => {
+    const inicioA = fechaHoraClase(a.disponibilidad?.fecha, a.disponibilidad?.hora_inicio)?.getTime() || 0;
+    const inicioB = fechaHoraClase(b.disponibilidad?.fecha, b.disponibilidad?.hora_inicio)?.getTime() || 0;
+    return inicioA - inicioB;
+  }), [reservasFiltradas]);
+
+  const reservasAgrupadasPorDia = useMemo(() => {
+    const grupos = new Map();
+    reservasOrdenadas.forEach((reserva) => {
+      const fecha = reserva.disponibilidad?.fecha || 'sin-fecha';
+      if (!grupos.has(fecha)) grupos.set(fecha, []);
+      grupos.get(fecha).push(reserva);
+    });
+    return [...grupos.entries()];
+  }, [reservasOrdenadas]);
 
   const agendaVacia = disponibilidad.length === 0;
 
@@ -3122,6 +3251,76 @@ function CoachDashboard({ session, profile, notify }) {
     { id: 'cargas', label: 'Cargas', icon: Dumbbell },
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
+
+  const cambiarSemanaAgenda = (cantidad) => {
+    setSemanaAgenda((actual) => {
+      const siguiente = new Date(actual);
+      siguiente.setDate(siguiente.getDate() + (cantidad * 7));
+      return siguiente;
+    });
+  };
+
+  const renderReservaAgenda = (r) => {
+    const finalizada = esClaseFinalizada(r);
+    const bloque = r.disponibilidad;
+    return (
+      <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
+            <ProfileAvatar value={r.profiles?.avatar || '👤'} />
+          </span>
+          <div className="min-w-0">
+            <p className="font-black text-white text-sm sm:text-base truncate">{r.profiles?.nombre || 'Alumno sin nombre'}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              <span className={`font-semibold ${temaActual.textPrimary}`}>
+                {bloque?.hora_inicio?.slice(0, 5) || 'Hora pendiente'}
+                {bloque?.hora_fin && ` – ${bloque.hora_fin.slice(0, 5)}`}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-xs bg-white/5 text-slate-200">
+                {bloque?.modalidad || 'Presencial'}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-xs ${finalizada ? 'bg-slate-700/60 text-slate-200' : 'bg-emerald-500/10 text-emerald-300'}`}>
+                {finalizada ? 'Finalizada' : 'Próxima'}
+              </span>
+            </div>
+            {bloque?.ubicacion && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="break-words">{bloque.ubicacion}</span>
+                <a
+                  href={getGoogleMapsUrl(bloque.ubicacion)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1"
+                >
+                  Ver mapa <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+        {!finalizada && (
+          <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
+            {bloque && (
+              <button
+                title="Edita el bloque completo para todas las reservas; los asistentes recibirán un aviso."
+                onClick={() => setBloqueEditando(bloque)}
+                className="px-3.5 py-2 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-sm font-bold rounded-xl ring-1 ring-cyan-500/30 active:scale-95 transition-all"
+              >
+                Editar bloque
+              </button>
+            )}
+            <button
+              onClick={() => iniciarCancelacionReservaCoach(r)}
+              className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all"
+            >
+              Cancelar clase
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   if (subView === 'alumnos') {
     return <CoachAlumnosView alumnos={alumnos} tema={temaActual} onBack={() => setSubView(null)} onUpdated={fetchCoachData} />;
@@ -3167,7 +3366,7 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
             <div>
               <h3 className="text-base font-black text-white">Sin horarios publicados</h3>
-              <p className="text-xs text-amber-200/80 mt-0.5">Tus atletas no podrán reservar hasta que cargues disponibilidad.</p>
+              <p className="text-sm text-amber-100/90 mt-1">Tus alumnos no podrán reservar hasta que cargues disponibilidad.</p>
             </div>
           </div>
           <button
@@ -3179,31 +3378,180 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {/* KPI CARDS INTERACTIVAS - ICONOS AMPLIADOS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div
           onClick={() => setSubView('alumnos')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
           <div className="flex items-center gap-4">
             <div className={`p-3.5 bg-white/5 rounded-2xl ${temaActual.textPrimary} group-hover:scale-110 transition-transform`}><Users className="w-7 h-7" /></div>
-            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Alumnos</p><p className="text-2xl font-black text-white">{alumnos.length}</p></div>
+            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Alumnos</p><p className="text-2xl font-black text-white mt-0.5">{alumnos.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
 
         <div
-          onClick={() => setActiveTab('agenda')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+          onClick={() => {
+            setFiltroAgenda('proximas');
+            setAgendaVista('semana');
+            setSemanaAgenda(new Date());
+            setActiveTab('agenda');
+          }}
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
         >
           <div className="flex items-center gap-4">
             <div className={`p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform`}><Flame className="w-7 h-7" /></div>
-            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Reservas activas</p><p className="text-2xl font-black text-white">{reservasActivas.length}</p></div>
+            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases próximas</p><p className="text-2xl font-black text-white mt-0.5">{reservasActivas.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
 
+        <div
+          onClick={() => {
+            setFiltroAgenda('finalizadas');
+            setAgendaVista('lista');
+            setActiveTab('agenda');
+          }}
+          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+        >
+          <div className="flex items-center gap-4">
+            <div className="p-3.5 bg-white/5 rounded-2xl text-amber-300 group-hover:scale-110 transition-transform"><CheckCircle2 className="w-7 h-7" /></div>
+            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases finalizadas</p><p className="text-2xl font-black text-white mt-0.5">{clasesFinalizadas.length}</p></div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
+        </div>
       </div>
+
+      <section className="bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-slate-900/70 ring-1 ring-cyan-400/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="p-3 bg-cyan-400/10 rounded-2xl text-cyan-300 shrink-0"><Calendar className="w-6 h-6" /></div>
+          <div className="min-w-0">
+            <h2 className="text-base font-black text-white">Próxima clase</h2>
+            {proximaReservaCoach ? (
+              <>
+                <p className="text-sm sm:text-base font-bold text-cyan-100 mt-1">
+                  {proximaReservaCoach.profiles?.nombre || 'Alumno'}
+                  {' · '}
+                  {formatFechaBonita(proximaReservaCoach.disponibilidad?.fecha)}
+                  {' · '}
+                  {proximaReservaCoach.disponibilidad?.hora_inicio?.slice(0, 5)}
+                </p>
+                <p className="text-sm text-slate-300 mt-1">
+                  {proximaReservaCoach.disponibilidad?.modalidad || 'Presencial'}
+                  {proximaReservaCoach.disponibilidad?.ubicacion ? ` · ${proximaReservaCoach.disponibilidad.ubicacion}` : ''}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-slate-300 mt-1">No hay clases futuras. Puedes agendar una clase o publicar horarios.</p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('agenda')}
+            className="px-4 py-2.5 rounded-xl bg-white/5 ring-1 ring-white/15 text-sm font-bold text-white hover:bg-white/10"
+          >
+            Ver agenda
+          </button>
+          {!proximaReservaCoach && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('horarios')}
+              className={`px-4 py-2.5 rounded-xl bg-gradient-to-r ${temaActual.gradient} text-sm font-black text-slate-950`}
+            >
+              Agendar clase
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2" aria-label="Pendientes de gestión">
+        <div className="bg-slate-900/60 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-300"><MessageSquarePlus className="w-5 h-5" /></div>
+              <div>
+                <h3 className="text-base font-black text-white">Feedback pendiente</h3>
+                <p className="text-sm text-slate-300 mt-1">Clases finalizadas sin valoración del alumno.</p>
+              </div>
+            </div>
+            <span className="text-xl font-black text-amber-200">
+              {Array.isArray(resenasReservasIds) ? clasesFeedbackPendiente.length : '—'}
+            </span>
+          </div>
+          {clasesFeedbackPendiente.length > 0 ? (
+            <ul className="space-y-2">
+              {clasesFeedbackPendiente.slice(0, 2).map((reserva) => (
+                <li key={reserva.id} className="flex justify-between gap-3 text-sm">
+                  <span className="font-semibold text-slate-100 truncate">{reserva.profiles?.nombre || 'Alumno'}</span>
+                  <span className="text-slate-300 whitespace-nowrap">{formatFechaBonita(reserva.disponibilidad?.fecha)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-400">
+              {errorResenasAgenda ? 'No se pudo cargar el estado de las valoraciones.' : 'No hay clases con feedback pendiente.'}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!Array.isArray(resenasReservasIds) || clasesFeedbackPendiente.length === 0}
+            onClick={() => {
+              setFiltroAgenda('finalizadas');
+              setFiltroFeedbackAgenda('pendientes');
+              setAgendaVista('lista');
+              setActiveTab('agenda');
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/10 ring-1 ring-amber-400/25 text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Revisar clases pendientes
+          </button>
+        </div>
+
+        <div className="bg-slate-900/60 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-300"><Dumbbell className="w-5 h-5" /></div>
+              <div>
+                <h3 className="text-base font-black text-white">Alumnos sin planificación</h3>
+                <p className="text-sm text-slate-300 mt-1">Alumnos que aún no tienen entrenamientos asignados.</p>
+              </div>
+            </div>
+            <span className="text-xl font-black text-cyan-200">
+              {Array.isArray(alumnosConPlanIds) ? alumnosSinPlan.length : '—'}
+            </span>
+          </div>
+          {alumnosSinPlan.length > 0 ? (
+            <ul className="space-y-2">
+              {alumnosSinPlan.slice(0, 2).map((alumno) => (
+                <li key={alumno.id} className="text-sm font-semibold text-slate-100 truncate">{alumno.nombre || 'Alumno'}</li>
+              ))}
+              {alumnosSinPlan.length > 2 && (
+                <li className="text-xs text-slate-400">y {alumnosSinPlan.length - 2} más</li>
+              )}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-400">
+              {errorPlanesAgenda ? 'No se pudo cargar el estado de los entrenamientos.' : 'Todos los alumnos tienen un plan asignado.'}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!Array.isArray(alumnosConPlanIds) || alumnosSinPlan.length === 0}
+            onClick={() => {
+              const alumno = alumnosSinPlan[0];
+              limpiarFormularioEntrenamiento();
+              setAlumnoSeleccionado(alumno.id);
+              fetchHistorialAlumno(alumno.id);
+              setActiveTab('cargas');
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-cyan-500/10 ring-1 ring-cyan-400/25 text-sm font-bold text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Asignar entrenamiento
+          </button>
+        </div>
+      </section>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
       <div className="hidden sm:grid grid-cols-4 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
@@ -3251,82 +3599,178 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'agenda' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-black text-white">
-              {filtroAgenda === 'finalizadas' ? 'Clases Finalizadas' : 'Clases Agendadas'}
-            </h2>
-            <div className="flex items-center gap-2">
-              <button onClick={exportarReporteCoach} className={`px-3.5 py-2 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-xs font-bold ${temaActual.textPrimary} flex items-center gap-1.5 active:scale-95 transition-all`}>
-                <FileText className="w-3.5 h-3.5" /> Exportar Reporte
+            <div>
+              <h2 className="text-xl font-black text-white">
+                {filtroAgenda === 'finalizadas' ? 'Clases finalizadas' : 'Agenda de clases'}
+              </h2>
+              <p className="text-sm text-slate-300 mt-1">
+                {reservasFiltradas.length} {reservasFiltradas.length === 1 ? 'clase' : 'clases'} en la vista actual
+              </p>
+            </div>
+            <button onClick={exportarReporteCoach} className={`px-3.5 py-2.5 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-sm font-bold ${temaActual.textPrimary} flex items-center gap-2 active:scale-95 transition-all`}>
+              <FileText className="w-4 h-4" /> Exportar reporte
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clases por estado">
+            {[
+              { id: 'hoy', label: 'Hoy' },
+              { id: 'proximas', label: 'Próximas', count: reservasActivas.length },
+              { id: 'finalizadas', label: 'Finalizadas', count: clasesFinalizadas.length },
+              { id: 'todas', label: 'Todas' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                onClick={() => {
+                  setFiltroAgenda(f.id);
+                  if (f.id === 'hoy') setSemanaAgenda(new Date(fechaActual));
+                  if (f.id !== 'finalizadas') setFiltroFeedbackAgenda('todas');
+                }}
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all ring-1 ${
+                  filtroAgenda === f.id
+                    ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 ring-transparent`
+                    : 'bg-slate-950 text-slate-200 ring-white/10 hover:bg-white/10'
+                }`}
+              >
+                {f.label}{f.count !== undefined ? ` (${f.count})` : ''}
               </button>
-              <div className="flex gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
-                {[
-                  { id: 'hoy', label: 'Hoy' },
-                  { id: 'proximas', label: 'Próximas' },
-                  { id: 'finalizadas', label: 'Finalizadas', count: clasesFinalizadas.length },
-                  { id: 'todas', label: 'Todas' }
-                ].map((f) => (
-                  <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'text-slate-300 hover:text-white'}`}>
-                    {f.label}{f.count !== undefined ? ` (${f.count})` : ''}
+            ))}
+          </div>
+          {filtroFeedbackAgenda === 'pendientes' && (
+            <button
+              type="button"
+              onClick={() => setFiltroFeedbackAgenda('todas')}
+              className="px-3 py-1.5 rounded-lg text-sm font-bold bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/25"
+            >
+              Solo sin feedback · Quitar filtro
+            </button>
+          )}
+
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]">
+            <label className="relative block">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={filtroAgendaTexto}
+                onChange={(e) => setFiltroAgendaTexto(e.target.value)}
+                placeholder="Buscar alumno, correo o ubicación"
+                aria-label="Buscar en la agenda"
+                className="w-full bg-slate-950 ring-1 ring-white/15 focus:ring-cyan-400/60 rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder:text-slate-400 outline-none"
+              />
+            </label>
+            <select
+              value={filtroAgendaAlumno}
+              onChange={(e) => setFiltroAgendaAlumno(e.target.value)}
+              aria-label="Filtrar agenda por alumno"
+              className="w-full bg-slate-950 ring-1 ring-white/15 focus:ring-cyan-400/60 rounded-xl px-3.5 py-3 text-sm text-white outline-none"
+            >
+              <option value="todos">Todos los alumnos</option>
+              {personasAgenda.map((persona) => (
+                <option key={persona.clave} value={persona.clave}>{persona.nombre}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-y border-white/10 py-3">
+            {agendaVista === 'semana' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => cambiarSemanaAgenda(-1)}
+                  aria-label="Semana anterior"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-950 ring-1 ring-white/10 text-slate-200 hover:text-white hover:bg-white/10"
+                >
+                  <ChevronRight className="w-5 h-5 rotate-180" />
+                </button>
+                <p className="min-w-[180px] text-sm font-bold text-white text-center">
+                  {inicioSemanaAgenda.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}
+                  {' – '}
+                  {finSemanaAgenda.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => cambiarSemanaAgenda(1)}
+                  aria-label="Semana siguiente"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-950 ring-1 ring-white/10 text-slate-200 hover:text-white hover:bg-white/10"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+                {fechaLocalString(inicioSemanaAgenda) !== semanaAgendaActual && (
+                  <button
+                    type="button"
+                    onClick={() => setSemanaAgenda(new Date(fechaActual))}
+                    className="px-3 py-2 rounded-xl text-sm font-bold text-cyan-300 hover:bg-cyan-500/10"
+                  >
+                    Esta semana
                   </button>
-                ))}
+                )}
               </div>
+            ) : <p className="text-sm text-slate-300">Vista de lista · orden cronológico</p>}
+            <div className="flex items-center gap-1 self-start sm:self-auto bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
+              {[
+                { id: 'semana', label: 'Semana' },
+                { id: 'lista', label: 'Lista' }
+              ].map((vista) => (
+                <button
+                  key={vista.id}
+                  type="button"
+                  onClick={() => setAgendaVista(vista.id)}
+                  className={`px-3.5 py-2 rounded-lg text-sm font-bold transition-colors ${
+                    agendaVista === vista.id ? 'bg-white/15 text-white' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {vista.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {reservasFiltradas.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-2xl ring-1 ring-white/5">
-              <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
-              <p className="text-sm font-bold text-slate-300 mt-2">
-                {filtroAgenda === 'finalizadas' ? 'Aún no hay clases finalizadas' : 'Sin reservas en este filtro'}
+            <div className="text-center py-12 px-4 bg-slate-950/60 rounded-2xl ring-1 ring-white/5">
+              <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
+              <p className="text-base font-bold text-slate-200 mt-3">
+                {agendaVista === 'semana'
+                  ? 'No hay clases que coincidan esta semana'
+                  : filtroAgenda === 'finalizadas' ? 'Aún no hay clases finalizadas' : 'No hay clases que coincidan'}
               </p>
+              <p className="text-sm text-slate-400 mt-1">Prueba otra semana o ajusta los filtros.</p>
+              {(filtroAgendaAlumno !== 'todos' || filtroAgendaTexto) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFiltroAgendaAlumno('todos');
+                    setFiltroAgendaTexto('');
+                  }}
+                  className="mt-3 text-sm font-bold text-cyan-300 hover:text-cyan-200"
+                >
+                  Limpiar búsqueda y alumno
+                </button>
+              )}
             </div>
-          ) : (
-            <div className="space-y-3">
-              {reservasFiltradas.map((r) => (
-                <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
-                      <ProfileAvatar value={r.profiles?.avatar || '👤'} />
+          ) : agendaVista === 'semana' ? (
+            <div className="space-y-5">
+              {reservasAgrupadasPorDia.map(([fecha, reservasDelDia]) => (
+                <section key={fecha} className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-base font-black text-white capitalize">
+                      {new Date(`${fecha}T00:00:00`).toLocaleDateString('es-CL', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long'
+                      })}
+                    </h3>
+                    <span className="text-sm font-semibold text-slate-300">
+                      {reservasDelDia.length} {reservasDelDia.length === 1 ? 'clase' : 'clases'}
                     </span>
-                    <div className="min-w-0">
-                      <p className="font-black text-white truncate">{r.profiles?.nombre}</p>
-                      <p className={`text-xs ${temaActual.textPrimary} font-semibold mt-0.5`}>
-                        📅 {formatFechaBonita(r.disponibilidad?.fecha)} • 🕒 {r.disponibilidad?.hora_inicio?.slice(0, 5)}
-                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-white/5 text-slate-300">
-                          {r.disponibilidad?.modalidad || 'Presencial'}
-                        </span>
-                        {esClaseFinalizada(r) && (
-                          <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-slate-700/60 text-slate-300">
-                            Finalizada
-                          </span>
-                        )}
-                      </p>
-                      {r.disponibilidad?.ubicacion && (
-                        <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
-                          <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                          <span>{r.disponibilidad.ubicacion}</span>
-                          <a
-                            href={getGoogleMapsUrl(r.disponibilidad.ubicacion)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 ml-1"
-                          >
-                            Ver Mapa <ExternalLink className="w-3 h-3" />
-                          </a>
-                        </div>
-                      )}
-                    </div>
                   </div>
-                  {!esClaseFinalizada(r) && (
-                    <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all shrink-0">
-                      Cancelar
-                    </button>
-                  )}
-                </div>
+                  <div className="space-y-3">{reservasDelDia.map(renderReservaAgenda)}</div>
+                </section>
               ))}
             </div>
+          ) : (
+            <div className="space-y-3">{reservasOrdenadas.map(renderReservaAgenda)}</div>
           )}
         </div>
       )}
@@ -3831,7 +4275,7 @@ function CoachDashboard({ session, profile, notify }) {
 }
 
 // ----------------------------------------------------
-// DASHBOARD DEL ATLETA (Con Timer y Ocultamiento de Clases Directas)
+// DASHBOARD DEL ALUMNO (Con temporizador y clases asignadas)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
   const [activeTab, setActiveTab] = useState('mis-reservas');
@@ -3946,7 +4390,7 @@ function StudentDashboard({ session, profile, notify }) {
     const fechaClase = reservaObj?.disponibilidad?.fecha;
     const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
     const correoAlumno = profile?.email || session.user.email;
-    const nombreAlumno = profile?.nombre || 'Atleta';
+    const nombreAlumno = profile?.nombre || 'Alumno';
 
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) {
@@ -3966,7 +4410,7 @@ function StudentDashboard({ session, profile, notify }) {
         subject: 'Reserva cancelada • CC Athletics',
         titulo: `${nombreAlumno} canceló su asistencia`,
         cuerpoHtml: `
-          <p>👤 <b>Atleta:</b> ${escapeHtml(nombreAlumno)}<br/>
+          <p>👤 <b>Alumno:</b> ${escapeHtml(nombreAlumno)}<br/>
           📅 <b>Fecha:</b> ${escapeHtml(formatFechaBonita(fechaClase))}<br/>
           🕒 <b>Horario:</b> ${escapeHtml(horaClase || '')}</p>
         `,
@@ -4198,16 +4642,16 @@ function StudentDashboard({ session, profile, notify }) {
         />
       )}
 
-      {/* HERO CARD DE ATLETA - TEMPORIZADOR Y RECORDATORIOS */}
+      {/* HERO DEL ALUMNO: TEMPORIZADOR Y RECORDATORIOS */}
       <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2">
-            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-[10px] font-black uppercase tracking-widest ${temaActual.textPrimary}`}>
-              <Flame className="w-3.5 h-3.5" /> CC ATHLETICS • ATLETA
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-xs font-black uppercase tracking-widest ${temaActual.textPrimary}`}>
+              <Flame className="w-4 h-4" /> CC ATHLETICS • ALUMNO
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Atleta'}!</h2>
-            <p className={`text-xs ${temaActual.textPrimary} font-bold flex items-center gap-1.5`}>
-              <Bell className="w-3.5 h-3.5 animate-bounce shrink-0" />
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Alumno'}!</h2>
+            <p className={`text-sm ${temaActual.textPrimary} font-bold flex items-center gap-2`}>
+              <Bell className="w-4 h-4 animate-bounce shrink-0" />
               <span>{mensajeCampanita}</span>
             </p>
             {tiempoRestante && (
@@ -4220,11 +4664,11 @@ function StudentDashboard({ session, profile, notify }) {
 
           <div className="grid grid-cols-2 gap-3 shrink-0">
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Clases Agendadas</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-300">Clases agendadas</p>
               <p className="text-xl font-black text-white mt-0.5">{reservasProximas.length}</p>
             </div>
             <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Award className="w-3 h-3 text-amber-400" /> Clases del Mes</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-center gap-1"><Award className="w-3.5 h-3.5 text-amber-400" /> Clases del mes</p>
               <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
             </div>
           </div>
@@ -4281,7 +4725,7 @@ function StudentDashboard({ session, profile, notify }) {
           {reservasProximas.length === 0 && reservasFinalizadas.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
               <Calendar className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-400">No tienes clases agendadas</p>
+              <p className="text-sm font-bold text-slate-300">No tienes clases agendadas</p>
             </div>
           ) : (
             <div className="space-y-6">
@@ -4292,8 +4736,8 @@ function StudentDashboard({ session, profile, notify }) {
                 ) : reservasProximas.map((r) => (
                   <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
+                      <p className="font-black text-white capitalize text-base">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+                      <p className="text-sm text-slate-300 mt-1">
                         📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]
                         {r.disponibilidad?.ubicacion && (
                           <a
@@ -4307,7 +4751,7 @@ function StudentDashboard({ session, profile, notify }) {
                         )}
                       </p>
                     </div>
-                    <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
+                    <button onClick={() => cancelarMiReserva(r.id)} className="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all">
                       Cancelar
                     </button>
                   </div>
@@ -4322,8 +4766,8 @@ function StudentDashboard({ session, profile, notify }) {
                     return (
                       <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                          <p className="font-black text-white capitalize text-sm">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
-                          <p className="text-xs text-slate-400 mt-0.5">
+                          <p className="font-black text-white capitalize text-base">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+                          <p className="text-sm text-slate-300 mt-1">
                             📍 {r.disponibilidad?.ubicacion} [{r.disponibilidad?.modalidad || 'Presencial'}]
                             {r.disponibilidad?.ubicacion && (
                               <a
@@ -4341,14 +4785,14 @@ function StudentDashboard({ session, profile, notify }) {
                           <button
                             type="button"
                             onClick={() => setClaseHistorialSeleccionada(r)}
-                            className="px-3.5 py-2 rounded-xl bg-cyan-500/10 text-cyan-300 ring-1 ring-cyan-500/30 text-xs font-bold hover:bg-cyan-500/20"
+                            className="px-3.5 py-2.5 rounded-xl bg-cyan-500/10 text-cyan-200 ring-1 ring-cyan-500/30 text-sm font-bold hover:bg-cyan-500/20"
                           >
                             Ver historial
                           </button>
                           {yaReseno ? (
-                            <span className="px-3.5 py-2 text-emerald-300 text-xs font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Valoración enviada</span>
+                            <span className="px-3.5 py-2.5 text-emerald-200 text-sm font-bold rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/20">Valoración enviada</span>
                           ) : (
-                            <button onClick={() => { setReservaParaResena(r); setReviewModalOpen(true); }} className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold rounded-xl ring-1 ring-amber-500/30 flex items-center gap-1.5 active:scale-95 transition-all">
+                            <button onClick={() => { setReservaParaResena(r); setReviewModalOpen(true); }} className="px-3.5 py-2.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-sm font-bold rounded-xl ring-1 ring-amber-500/30 flex items-center gap-2 active:scale-95 transition-all">
                               <Star className="w-3.5 h-3.5 fill-amber-300" /> Dejar valoración
                             </button>
                           )}
