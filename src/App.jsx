@@ -1314,7 +1314,7 @@ export default function App() {
           )}
 
           <section
-            className="auth-panel-enter relative min-h-[260px] md:min-h-[610px] overflow-hidden rounded-[2rem] ring-1 ring-lime-300/20 bg-slate-950 shadow-2xl shadow-black/40"
+            className="auth-panel-enter auth-panel-shine relative min-h-[260px] md:min-h-[610px] overflow-hidden rounded-[2rem] ring-1 ring-lime-300/20 bg-slate-950 shadow-2xl shadow-black/40"
             style={{
               backgroundImage: 'radial-gradient(circle at 82% 18%, rgba(163,230,53,.2), transparent 28%), radial-gradient(circle at 4% 92%, rgba(249,115,22,.14), transparent 34%), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0px, rgba(255,255,255,.025) 1px, transparent 1px, transparent 14px), linear-gradient(145deg, #121a1d, #070a0d 62%)'
             }}
@@ -1353,7 +1353,7 @@ export default function App() {
           <div className="flex items-center">
             <div className="auth-panel-enter auth-panel-delay w-full bg-slate-900/85 backdrop-blur-2xl ring-1 ring-white/10 rounded-[2rem] p-6 sm:p-8 shadow-2xl">
               <div className="auth-intro-item auth-intro-delay-1 flex items-center gap-3 mb-6">
-                <div className="p-2.5 rounded-2xl bg-lime-400/10 ring-1 ring-lime-300/20 text-lime-300">
+                <div className="auth-brand-icon p-2.5 rounded-2xl bg-lime-400/10 ring-1 ring-lime-300/20 text-lime-300">
                   <Dumbbell className="w-6 h-6" />
                 </div>
                 <div>
