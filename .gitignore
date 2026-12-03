@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Supabase code and SQL are deployed separately from this repository
+/supabase/functions/
+/supabase/migrations/
+/supabase/setup_class_reminders.sql
+/supabase/.temp/

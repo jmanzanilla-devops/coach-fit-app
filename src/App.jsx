@@ -2086,6 +2086,7 @@ function CoachDashboard({ session, profile, notify }) {
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
   const [filtroAgenda, setFiltroAgenda] = useState('proximas');
+  const [fechaActual, setFechaActual] = useState(() => new Date());
   const [recInicioFecha, setRecInicioFecha] = useState('');
   const [recFinFecha, setRecFinFecha] = useState('');
   const [recDias, setRecDias] = useState([1, 3, 5]);
@@ -2145,6 +2146,11 @@ function CoachDashboard({ session, profile, notify }) {
   const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
 
   useEffect(() => { fetchCoachData(); }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => setFechaActual(new Date()), 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const fetchCoachData = async () => {
     const { data: disp } = await supabase.from('disponibilidad').select('*').order('fecha', { ascending: true }).order('hora_inicio', { ascending: true });
@@ -2953,15 +2959,27 @@ function CoachDashboard({ session, profile, notify }) {
     notify('📊 Reporte Excel generado y enviado');
   };
 
+  const clasesFinalizadas = useMemo(() => reservas.filter((r) => {
+    const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
+    return fin !== null && fin <= fechaActual;
+  }), [reservas, fechaActual]);
+
+  const esClaseFinalizada = (reserva) => {
+    const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
+    return fin !== null && fin <= fechaActual;
+  };
+
   const reservasFiltradas = useMemo(() => {
-    const hoy = new Date().toISOString().split('T')[0];
+    const hoy = fechaLocalString(fechaActual);
     return reservas.filter((r) => {
       const f = r.disponibilidad?.fecha || '';
+      const fin = fechaHoraClase(f, r.disponibilidad?.hora_fin);
       if (filtroAgenda === 'hoy') return f === hoy;
-      if (filtroAgenda === 'proximas') return f >= hoy;
+      if (filtroAgenda === 'proximas') return fin !== null && fin > fechaActual;
+      if (filtroAgenda === 'finalizadas') return fin !== null && fin <= fechaActual;
       return true;
     });
-  }, [reservas, filtroAgenda]);
+  }, [reservas, filtroAgenda, fechaActual]);
 
   const agendaVacia = disponibilidad.length === 0;
 
@@ -3118,15 +3136,22 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'agenda' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-black text-white">Clases Agendadas</h2>
+            <h2 className="text-lg font-black text-white">
+              {filtroAgenda === 'finalizadas' ? 'Clases Finalizadas' : 'Clases Agendadas'}
+            </h2>
             <div className="flex items-center gap-2">
               <button onClick={exportarReporteCoach} className={`px-3.5 py-2 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-xs font-bold ${temaActual.textPrimary} flex items-center gap-1.5 active:scale-95 transition-all`}>
                 <FileText className="w-3.5 h-3.5" /> Exportar Reporte
               </button>
               <div className="flex gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
-                {[{ id: 'hoy', label: 'Hoy' }, { id: 'proximas', label: 'Próximas' }, { id: 'todas', label: 'Todas' }].map((f) => (
+                {[
+                  { id: 'hoy', label: 'Hoy' },
+                  { id: 'proximas', label: 'Próximas' },
+                  { id: 'finalizadas', label: 'Finalizadas', count: clasesFinalizadas.length },
+                  { id: 'todas', label: 'Todas' }
+                ].map((f) => (
                   <button key={f.id} onClick={() => setFiltroAgenda(f.id)} className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${filtroAgenda === f.id ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'text-slate-300 hover:text-white'}`}>
-                    {f.label}
+                    {f.label}{f.count !== undefined ? ` (${f.count})` : ''}
                   </button>
                 ))}
               </div>
@@ -3136,7 +3161,9 @@ function CoachDashboard({ session, profile, notify }) {
           {reservasFiltradas.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/60 rounded-2xl ring-1 ring-white/5">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
-              <p className="text-sm font-bold text-slate-300 mt-2">Sin reservas en este filtro</p>
+              <p className="text-sm font-bold text-slate-300 mt-2">
+                {filtroAgenda === 'finalizadas' ? 'Aún no hay clases finalizadas' : 'Sin reservas en este filtro'}
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -3153,6 +3180,11 @@ function CoachDashboard({ session, profile, notify }) {
                         <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-white/5 text-slate-300">
                           {r.disponibilidad?.modalidad || 'Presencial'}
                         </span>
+                        {esClaseFinalizada(r) && (
+                          <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-slate-700/60 text-slate-300">
+                            Finalizada
+                          </span>
+                        )}
                       </p>
                       {r.disponibilidad?.ubicacion && (
                         <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
