@@ -3424,11 +3424,11 @@ function CoachDashboard({ session, profile, notify }) {
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
                 <h2 className="text-base font-black text-white">Importar agenda y entrenamientos</h2>
-                <p className="text-xs text-slate-400">Carga clases y planes desde Excel/CSV</p>
+                <p className="text-sm text-slate-300">Carga clases y planes desde Excel/CSV</p>
               </div>
               <button
                 onClick={() => setSubView('excel')}
-                className={`px-4 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all shadow-lg`}
+                className={`px-4 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black rounded-xl text-sm flex items-center gap-2 active:scale-95 transition-all shadow-lg`}
               >
                 <Upload className="w-4 h-4" /> Importar
               </button>
@@ -3458,22 +3458,30 @@ function CoachDashboard({ session, profile, notify }) {
                 </select>
                 <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="text-[10px] font-bold uppercase text-slate-400">Fecha indicada
-                    <input type="date" required min={fechaLocalString()} value={fechaEntrenamiento} onChange={(e) => setFechaEntrenamiento(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  <label className="text-xs font-bold uppercase tracking-wide text-slate-300">Fecha indicada
+                    <input type="date" required min={fechaLocalString()} value={fechaEntrenamiento} onChange={(e) => setFechaEntrenamiento(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-sm text-white" />
                   </label>
-                  <label className="text-[10px] font-bold uppercase text-slate-400">RPE objetivo
-                    <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <label className="text-xs font-bold uppercase tracking-wide text-slate-300">RPE objetivo
+                    <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
                   </label>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <input type="number" min="1" step="1" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" min="1" step="1" required aria-label="Repeticiones mínimas" placeholder="Reps mín." value={repeticionesMin} onChange={(e) => setRepeticionesMin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" min="1" step="1" required aria-label="Repeticiones máximas" placeholder="Reps máx." value={repeticionesMax} onChange={(e) => setRepeticionesMax(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" min="0" step="0.5" placeholder="Kg objetivo (opcional)" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Series
+                    <input type="number" min="1" step="1" required value={series} onChange={(e) => setSeries(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                  </label>
+                  <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Reps. desde
+                    <input type="number" min="1" step="1" required aria-label="Repeticiones mínimas" value={repeticionesMin} onChange={(e) => setRepeticionesMin(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                  </label>
+                  <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Reps. hasta
+                    <input type="number" min="1" step="1" required aria-label="Repeticiones máximas" value={repeticionesMax} onChange={(e) => setRepeticionesMax(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                  </label>
+                  <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Peso objetivo (kg)
+                    <input type="number" min="0" step="0.5" placeholder="Opcional" aria-label="Peso objetivo en kilogramos, opcional" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white placeholder:text-slate-400" />
+                  </label>
                 </div>
-                <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+                <input type="text" placeholder="Nota técnica (opcional)" aria-label="Nota técnica, opcional" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder:text-slate-400" />
                 <div className="flex gap-2">
-                  <button type="submit" className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
+                  <button type="submit" className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl text-sm active:scale-[0.98] transition-all shadow-lg`}>
                     {planEditandoId ? 'Guardar cambios' : 'Asignar Entrenamiento'}
                   </button>
                   {planEditandoId && (
