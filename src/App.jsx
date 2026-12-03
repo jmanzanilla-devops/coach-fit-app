@@ -2212,6 +2212,24 @@ function CoachDashboard({ session, profile, notify }) {
   const [comunicados, setComunicados] = useState([]);
 
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
+  const agendaSectionRef = useRef(null);
+  const agendaScrollPendingRef = useRef(false);
+
+  const irAAgenda = () => {
+    if (activeTab === 'agenda') {
+      agendaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    agendaScrollPendingRef.current = true;
+    setActiveTab('agenda');
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'agenda' || !agendaScrollPendingRef.current) return;
+    agendaScrollPendingRef.current = false;
+    agendaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [activeTab]);
 
   const [filtroAgenda, setFiltroAgenda] = useState('proximas');
   const [filtroFeedbackAgenda, setFiltroFeedbackAgenda] = useState('todas');
@@ -3519,7 +3537,7 @@ function CoachDashboard({ session, profile, notify }) {
             setFiltroAgenda('proximas');
             setAgendaVista('semana');
             setSemanaAgenda(new Date());
-            setActiveTab('agenda');
+            irAAgenda();
           }}
           className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
         >
@@ -3536,7 +3554,7 @@ function CoachDashboard({ session, profile, notify }) {
           onClick={() => {
             setFiltroAgenda('finalizadas');
             setAgendaVista('lista');
-            setActiveTab('agenda');
+            irAAgenda();
           }}
           className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
         >
@@ -3575,7 +3593,7 @@ function CoachDashboard({ session, profile, notify }) {
         <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setActiveTab('agenda')}
+            onClick={irAAgenda}
             className="px-4 py-2.5 rounded-xl bg-white/5 ring-1 ring-white/15 text-sm font-bold text-white hover:bg-white/10"
           >
             Ver agenda
@@ -3627,7 +3645,7 @@ function CoachDashboard({ session, profile, notify }) {
               setFiltroAgenda('finalizadas');
               setFiltroFeedbackAgenda('pendientes');
               setAgendaVista('lista');
-              setActiveTab('agenda');
+              irAAgenda();
             }}
             className="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/10 ring-1 ring-amber-400/25 text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -3687,7 +3705,7 @@ function CoachDashboard({ session, profile, notify }) {
           return (
             <button
               key={t.id}
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => (t.id === 'agenda' ? irAAgenda() : setActiveTab(t.id))}
               className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
                   ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg shadow-lime-500/10`
@@ -3709,7 +3727,7 @@ function CoachDashboard({ session, profile, notify }) {
           return (
             <button
               key={t.id}
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => (t.id === 'agenda' ? irAAgenda() : setActiveTab(t.id))}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center rounded-2xl py-2 transition-all ${
                 active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-300'
@@ -3730,7 +3748,7 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'agenda' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+        <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-black text-white">
