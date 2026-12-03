@@ -3485,38 +3485,38 @@ function CoachDashboard({ session, profile, notify }) {
       />
 
       <section
-        className="relative overflow-hidden rounded-[2rem] bg-[#101713] p-6 shadow-2xl shadow-black/25 ring-1 ring-lime-300/15 sm:p-8"
+        className="coach-hero-enter coach-hero-shine relative overflow-hidden rounded-[2rem] bg-[#101713] p-6 shadow-2xl shadow-black/25 ring-1 ring-lime-300/15 sm:p-8"
         style={{
           backgroundImage: 'radial-gradient(circle at 88% 8%, rgba(163,230,53,.16), transparent 30%), radial-gradient(circle at 6% 100%, rgba(249,115,22,.1), transparent 34%), linear-gradient(145deg, #121a16, #080c0a 70%)'
         }}
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -right-8 -bottom-16 rotate-[-18deg] text-lime-300/[0.06]">
+        <div aria-hidden="true" className="coach-hero-mark pointer-events-none absolute -right-8 -bottom-16 rotate-[-18deg] text-lime-300/[0.06]">
           <Dumbbell className="h-56 w-56 sm:h-72 sm:w-72" strokeWidth={1.2} />
         </div>
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-lime-200 sm:text-xs">
+            <span className="coach-hero-item coach-hero-delay-1 inline-flex items-center gap-2 rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-lime-200 sm:text-xs">
               <Dumbbell className="h-4 w-4" /> Coach · CC Athletics
             </span>
-            <h2 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
+            <h2 className="coach-hero-item coach-hero-delay-2 mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
               Hola, {profile?.nombre?.split(' ')[0] || 'Coach'}.
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="coach-hero-item coach-hero-delay-3 mt-2 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
               Tu agenda, tus alumnos y cada entrenamiento bajo control.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
             <button
               type="button"
               onClick={() => setActiveTab('horarios')}
-              className={`inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${temaActual.gradient} px-4 py-3 text-sm font-black text-slate-950 shadow-lg shadow-lime-500/10`}
+              className={`coach-hero-item coach-hero-delay-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${temaActual.gradient} px-4 py-3 text-sm font-black text-slate-950 shadow-lg shadow-lime-500/10 sm:w-auto`}
             >
               <Plus className="h-4 w-4" /> Publicar horarios
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('cargas')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/25 px-4 py-3 text-sm font-bold text-white hover:border-lime-300/30 hover:bg-white/10"
+              className="coach-hero-item coach-hero-delay-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/25 px-4 py-3 text-sm font-bold text-white hover:border-lime-300/30 hover:bg-white/10 sm:w-auto"
             >
               <Dumbbell className="h-4 w-4 text-lime-300" /> Cargar rutina
             </button>
