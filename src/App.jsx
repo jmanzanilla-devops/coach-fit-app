@@ -17,7 +17,6 @@ import {
   Check,
   Calendar,
   Users,
-  BookOpen,
   Video,
   Inbox,
   Clock,
@@ -1640,7 +1639,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 }
 
 // ----------------------------------------------------
-// DIRECTORIO DE ATLETAS
+// DIRECTORIO DE ALUMNOS
 // ----------------------------------------------------
 function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
   const [busqueda, setBusqueda] = useState('');
@@ -1685,7 +1684,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar atleta..."
+            placeholder="Buscar alumno..."
             className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:ring-emerald-500"
           />
         </div>
@@ -1737,20 +1736,20 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
               <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                 <Info className="w-4 h-4" /> Biografía y Antecedentes
               </h4>
-              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.bio || 'El atleta aún no ha completado su biografía deportiva.'}</p>
+              <p className="text-xs text-slate-300 leading-relaxed">{alumnoSeleccionadoDetalle.bio || 'El alumno aún no ha completado su biografía deportiva.'}</p>
             </div>
           </div>
         </div>
       ) : (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <h3 className="text-lg font-black text-white flex items-center gap-2">
-            <Users className={`w-5 h-5 ${tema.textPrimary}`} /> Directorio de Atletas ({alumnos.length})
+            <Users className={`w-5 h-5 ${tema.textPrimary}`} /> Directorio de Alumnos ({alumnos.length})
           </h3>
 
           {alumnosFiltrados.length === 0 ? (
             <div className="text-center py-14 bg-slate-950/50 rounded-2xl ring-1 ring-white/5">
               <Inbox className="w-10 h-10 text-slate-600 mx-auto" />
-              <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron atletas</p>
+              <p className="text-sm font-bold text-slate-300 mt-2">No se encontraron alumnos</p>
             </div>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2">
@@ -2014,7 +2013,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [entrenamientosAlumno, setEntrenamientosAlumno] = useState([]);
   const [resenasAlumno, setResenasAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
-  const [ejercicios, setEjercicios] = useState([]);
 
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
@@ -2064,12 +2062,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [ejerciciosPendientes, setEjerciciosPendientes] = useState([]);
   const [guardandoRutina, setGuardandoRutina] = useState(false);
 
-  const [nuevoNombreEj, setNuevoNombreEj] = useState('');
-  const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior');
-  const [subGrupoMuscular, setSubGrupoMuscular] = useState('Pecho');
-  const [nuevaDescEj, setNuevaDescEj] = useState('');
-  const [nuevoVideoEj, setNuevoVideoEj] = useState('');
-
   const [destinatarioNota, setDestinatarioNota] = useState('global');
   const [tituloNota, setTituloNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
@@ -2077,9 +2069,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
   const [bloqueEditando, setBloqueEditando] = useState(null);
-
-  const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
-  const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
 
   useEffect(() => { fetchCoachData(); }, []);
 
@@ -2119,8 +2108,6 @@ function CoachDashboard({ session, profile, notify }) {
     const { data: coms } = await supabase.from('comunicados').select('*, profiles(nombre)').order('created_at', { ascending: false });
     if (coms) setComunicados(coms);
 
-    const { data: ejer } = await supabase.from('ejercicios').select('*').order('nombre', { ascending: true });
-    if (ejer) setEjercicios(ejer);
   };
 
   const obtenerAsistentesBloques = async (bloqueIds) => {
@@ -2920,20 +2907,6 @@ function CoachDashboard({ session, profile, notify }) {
     }
   };
 
-  const crearEjercicioGuia = async (e) => {
-    e.preventDefault();
-    const categoriaCompuesta = `${trenPrincipal} • ${subGrupoMuscular}`;
-    const { error } = await supabase.from('ejercicios').insert([{ nombre: nuevoNombreEj, categoria: categoriaCompuesta, descripcion: nuevaDescEj, video_url: nuevoVideoEj }]);
-    if (error) alert(error.message);
-    else { notify('¡Guía publicada!'); setNuevoNombreEj(''); setNuevaDescEj(''); setNuevoVideoEj(''); fetchCoachData(); }
-  };
-
-  const eliminarEjercicio = async (id) => {
-    await supabase.from('ejercicios').delete().eq('id', id);
-    notify('Guía eliminada');
-    fetchCoachData();
-  };
-
   const publicarComunicado = async (e) => {
     e.preventDefault();
     const { error } = await supabase.from('comunicados').insert([
@@ -3036,7 +3009,6 @@ function CoachDashboard({ session, profile, notify }) {
     { id: 'agenda', label: 'Agenda', icon: Calendar, badge: reservasFiltradas.length },
     { id: 'horarios', label: 'Horarios', icon: Clock, badge: disponibilidad.length },
     { id: 'cargas', label: 'Cargas', icon: Dumbbell },
-    { id: 'guias', label: 'Guías', icon: BookOpen },
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
 
@@ -3097,7 +3069,7 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {/* KPI CARDS INTERACTIVAS - ICONOS AMPLIADOS */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div
           onClick={() => setSubView('alumnos')}
           className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
@@ -3120,20 +3092,10 @@ function CoachDashboard({ session, profile, notify }) {
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </div>
 
-        <div
-          onClick={() => setActiveTab('guias')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
-        >
-          <div className="flex items-center gap-4">
-            <div className={`p-3.5 bg-white/5 rounded-2xl text-amber-400 group-hover:scale-110 transition-transform`}><BookOpen className="w-7 h-7" /></div>
-            <div><p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Guías</p><p className="text-2xl font-black text-white">{ejercicios.length}</p></div>
-          </div>
-          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
-        </div>
       </div>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
-      <div className="hidden sm:grid grid-cols-5 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-4 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3154,7 +3116,7 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-5 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-4 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3728,38 +3690,6 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      {activeTab === 'guias' && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-            <h2 className="text-lg font-black text-white">Nueva Guía Técnica</h2>
-            <form onSubmit={crearEjercicioGuia} className="space-y-3.5">
-              <input type="text" required placeholder="Nombre del ejercicio" value={nuevoNombreEj} onChange={(e) => setNuevoNombreEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <select value={trenPrincipal} onChange={(e) => { const t = e.target.value; setTrenPrincipal(t); setSubGrupoMuscular(t === 'Tren Superior' ? 'Pecho' : 'Cuádriceps'); }} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
-                <option value="Tren Superior" className="bg-slate-950 text-white">Tren Superior</option>
-                <option value="Tren Inferior" className="bg-slate-950 text-white">Tren Inferior</option>
-              </select>
-              <select value={subGrupoMuscular} onChange={(e) => setSubGrupoMuscular(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
-                {(trenPrincipal === 'Tren Superior' ? subgruposTrenSuperior : subgruposTrenInferior).map((sub) => (
-                  <option key={sub} value={sub} className="bg-slate-950 text-white">{sub}</option>
-                ))}
-              </select>
-              <textarea rows="3" required placeholder="Indicaciones biomecánicas..." value={nuevaDescEj} onChange={(e) => setNuevaDescEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <input type="url" placeholder="Link YouTube (Opcional)" value={nuevoVideoEj} onChange={(e) => setNuevoVideoEj(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
-              <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all shadow-lg`}>Publicar Guía</button>
-            </form>
-          </div>
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
-            <h2 className="text-lg font-black text-white">Biblioteca ({ejercicios.length})</h2>
-            {ejercicios.map((ex) => (
-              <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between items-center">
-                <div><h3 className="font-bold text-white text-sm">{ex.nombre}</h3><p className={`text-xs ${temaActual.textPrimary} font-semibold`}>{ex.categoria}</p></div>
-                <button onClick={() => eliminarEjercicio(ex.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {activeTab === 'notas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
@@ -3798,7 +3728,6 @@ function StudentDashboard({ session, profile, notify }) {
   const [miHistorial, setMiHistorial] = useState([]);
   const [misEntrenamientos, setMisEntrenamientos] = useState([]);
   const [misNotas, setMisNotas] = useState([]);
-  const [ejercicios, setEjercicios] = useState([]);
 
   // Estados para Modal de Reseñas Antifraude
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -3810,9 +3739,6 @@ function StudentDashboard({ session, profile, notify }) {
   const [fechaActual, setFechaActual] = useState(() => new Date());
 
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
-
-  const [busquedaGuia, setBusquedaGuia] = useState('');
-  const [catFiltro, setCatFiltro] = useState('Todas');
 
   const [editandoFeedbackId, setEditandoFeedbackId] = useState(null);
   const [textoFeedback, setTextoFeedback] = useState('');
@@ -3888,8 +3814,6 @@ function StudentDashboard({ session, profile, notify }) {
     const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
     if (notas) setMisNotas(notas);
 
-    const { data: ejer } = await supabase.from('ejercicios').select('*').order('nombre', { ascending: true });
-    if (ejer) setEjercicios(ejer);
   };
 
   const cancelarMiReserva = async (id) => {
@@ -4026,16 +3950,9 @@ function StudentDashboard({ session, profile, notify }) {
     }
   })();
 
-  const guiasFiltradas = ejercicios.filter((ex) => {
-    const matchCat = catFiltro === 'Todas' || ex.categoria?.includes(catFiltro);
-    const matchText = ex.nombre.toLowerCase().includes(busquedaGuia.toLowerCase());
-    return matchCat && matchText;
-  });
-
   const tabs = [
     { id: 'mis-reservas', label: 'Mis Clases', icon: CheckCircle2, badge: reservasProximas.length },
     { id: 'progreso', label: 'Progreso', icon: TrendingUp },
-    { id: 'guias', label: 'Guías', icon: BookOpen },
     { id: 'notas', label: 'Avisos', icon: Bell, badge: misNotas.length }
   ];
 
@@ -4093,7 +4010,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-4 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-3 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4114,7 +4031,7 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-4 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-3 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4266,27 +4183,6 @@ function StudentDashboard({ session, profile, notify }) {
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'guias' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-          <h3 className="text-lg font-black text-white">Biblioteca de Guías Técnicas</h3>
-          <input type="text" value={busquedaGuia} onChange={(e) => setBusquedaGuia(e.target.value)} placeholder="Buscar ejercicio..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none focus:ring-emerald-500" />
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {['Todas', 'Pecho', 'Espalda', 'Cuádriceps', 'Glúteos'].map((c) => (
-              <button key={c} onClick={() => setCatFiltro(c)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${catFiltro === c ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950` : 'bg-slate-950 text-slate-400'}`}>{c}</button>
-            ))}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {guiasFiltradas.map((ex) => (
-              <div key={ex.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
-                <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${temaActual.badge}`}>{ex.categoria}</span>
-                <h4 className="font-black text-white">{ex.nombre}</h4>
-                <p className="text-xs text-slate-300 leading-relaxed">{ex.descripcion}</p>
-              </div>
-            ))}
           </div>
         </div>
       )}
