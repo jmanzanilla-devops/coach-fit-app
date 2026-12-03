@@ -2127,6 +2127,8 @@ function CoachDashboard({ session, profile, notify }) {
   const [fechaEntrenamiento, setFechaEntrenamiento] = useState(fechaLocalString());
   const [notasTecnicas, setNotasTecnicas] = useState('');
   const [planEditandoId, setPlanEditandoId] = useState(null);
+  const [ejerciciosPendientes, setEjerciciosPendientes] = useState([]);
+  const [guardandoRutina, setGuardandoRutina] = useState(false);
 
   const [nuevoNombreEj, setNuevoNombreEj] = useState('');
   const [trenPrincipal, setTrenPrincipal] = useState('Tren Superior');
@@ -2257,6 +2259,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const limpiarFormularioEntrenamiento = () => {
     setPlanEditandoId(null);
+    setEjerciciosPendientes([]);
     setEjercicio('');
     setSeries(4);
     setRepeticionesMin(10);
@@ -2271,6 +2274,7 @@ function CoachDashboard({ session, profile, notify }) {
     if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
       return alert('No se puede editar un entrenamiento que ya tiene un resultado registrado.');
     }
+    setEjerciciosPendientes([]);
     setPlanEditandoId(plan.id);
     setEjercicio(plan.ejercicio);
     setSeries(String(plan.series));
@@ -2821,9 +2825,7 @@ function CoachDashboard({ session, profile, notify }) {
     fetchCoachData();
   };
 
-  const registrarCarga = async (e) => {
-    e.preventDefault();
-    if (!alumnoSeleccionado) return;
+  const crearEjercicioDesdeFormulario = () => {
     const seriesObjetivo = parseInt(series, 10);
     const repeticionesMinObjetivo = parseInt(repeticionesMin, 10);
     const repeticionesMaxObjetivo = parseInt(repeticionesMax, 10);
@@ -2833,14 +2835,15 @@ function CoachDashboard({ session, profile, notify }) {
       !Number.isInteger(seriesObjetivo) || seriesObjetivo < 1 ||
       !Number.isInteger(repeticionesMinObjetivo) || repeticionesMinObjetivo < 1 ||
       !Number.isInteger(repeticionesMaxObjetivo) || repeticionesMaxObjetivo < repeticionesMinObjetivo) {
-      return alert('Completa el ejercicio, la fecha, las series y un rango de repeticiones válido.');
+      alert('Completa el ejercicio, la fecha, las series y un rango de repeticiones válido.');
+      return null;
     }
     if ((pesoObjetivo !== null && (!Number.isFinite(pesoObjetivo) || pesoObjetivo < 0)) ||
       !Number.isInteger(rpeObjetivo) || rpeObjetivo < 1 || rpeObjetivo > 10) {
-      return alert('Revisa el peso objetivo y el RPE (de 1 a 10).');
+      alert('Revisa el peso objetivo y el RPE (de 1 a 10).');
+      return null;
     }
-    const entrenamiento = {
-      alumno_id: alumnoSeleccionado,
+    return {
       ejercicio: ejercicio.trim(),
       series: seriesObjetivo,
       repeticiones: repeticionesMinObjetivo,
@@ -2851,34 +2854,130 @@ function CoachDashboard({ session, profile, notify }) {
       fecha: fechaEntrenamiento,
       notas_tecnicas: notasTecnicas.trim() || null
     };
+  };
 
-    const response = planEditandoId
-      ? await supabase
+  const agregarEjercicioPendiente = () => {
+    if (!alumnoSeleccionado) return alert('Selecciona un alumno antes de agregar ejercicios.');
+    const nuevoEjercicio = crearEjercicioDesdeFormulario();
+    if (!nuevoEjercicio) return;
+
+    setEjerciciosPendientes((actuales) => [...actuales, {
+      ...nuevoEjercicio,
+      borradorId: `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }]);
+    setEjercicio('');
+    setPesoKg('');
+    setNotasTecnicas('');
+  };
+
+  const registrarCarga = async (e) => {
+    e.preventDefault();
+    if (!alumnoSeleccionado) return;
+
+    const ejercicioActual = ejercicio.trim() ? crearEjercicioDesdeFormulario() : null;
+    if (ejercicio.trim() && !ejercicioActual) return;
+
+    if (planEditandoId) {
+      if (!ejercicioActual) return alert('Completa el ejercicio que deseas actualizar.');
+      const { data: guardado, error } = await supabase
         .from('entrenamientos_asignados')
-        .update(entrenamiento)
+        .update({ ...ejercicioActual, alumno_id: alumnoSeleccionado })
         .eq('id', planEditandoId)
         .eq('coach_id', session.user.id)
         .eq('alumno_id', alumnoSeleccionado)
         .select('id')
-        .maybeSingle()
-      : await supabase.from('entrenamientos_asignados')
-        .insert([{ ...entrenamiento, coach_id: session.user.id }])
-        .select('id')
-        .single();
-    const { data: guardado, error } = response;
+        .maybeSingle();
 
-    if (error) {
-      alert(planEditandoId ? 'No se pudo actualizar el entrenamiento: ' + error.message : error.message);
+      if (error) {
+        alert('No se pudo actualizar el entrenamiento: ' + error.message);
+        return;
+      }
+      if (!guardado) {
+        alert('El entrenamiento ya no existe o no tienes permiso para modificarlo.');
+        return;
+      }
+
+      notify('Entrenamiento actualizado');
+      limpiarFormularioEntrenamiento();
+      await fetchHistorialAlumno(alumnoSeleccionado);
       return;
     }
-    if (!guardado) {
-      alert('El entrenamiento ya no existe o no tienes permiso para modificarlo.');
-      return;
-    }
 
-    notify(planEditandoId ? 'Entrenamiento actualizado' : '¡Entrenamiento asignado al alumno!');
-    limpiarFormularioEntrenamiento();
-    await fetchHistorialAlumno(alumnoSeleccionado);
+    const rutina = [
+      ...ejerciciosPendientes,
+      ...(ejercicioActual ? [ejercicioActual] : [])
+    ];
+    if (rutina.length === 0) return alert('Agrega al menos un ejercicio a la rutina.');
+
+    const alumnoAsignado = alumnos.find((alumno) => alumno.id === alumnoSeleccionado);
+    const correoCoach = profile?.email || session.user.email;
+    setGuardandoRutina(true);
+    let rutinaGuardada = false;
+
+    try {
+      const { error } = await supabase.from('entrenamientos_asignados').insert(
+        rutina.map((item) => ({
+          ...item,
+          alumno_id: alumnoSeleccionado,
+          coach_id: session.user.id
+        }))
+      );
+      if (error) {
+        alert('No se pudo asignar la rutina: ' + error.message);
+        return;
+      }
+      rutinaGuardada = true;
+
+      const listaRutinaHtml = rutina.map((item, index) => {
+        const peso = item.peso_objetivo_kg === null ? 'Según indicación' : `${item.peso_objetivo_kg} kg`;
+        const nota = item.notas_tecnicas
+          ? `<br/><b>Nota técnica:</b> ${escapeHtml(item.notas_tecnicas)}`
+          : '';
+        return `<li style="margin-bottom:12px;"><b>${index + 1}. ${escapeHtml(item.ejercicio)}</b><br/>
+          ${item.series} series • ${item.repeticiones_min}-${item.repeticiones_max} repeticiones • RPE ${item.rpe_objetivo}<br/>
+          <b>Fecha:</b> ${escapeHtml(formatFechaBonita(item.fecha))} • <b>Peso:</b> ${escapeHtml(peso)}
+          ${nota}</li>`;
+      }).join('');
+      const nombreAlumno = escapeHtml(alumnoAsignado?.nombre || 'alumno');
+      const nombreCoach = escapeHtml(profile?.nombre || 'tu coach');
+      const asunto = 'Nueva rutina de entrenamiento • CC Athletics';
+
+      const correoAlumnoEnviado = alumnoAsignado?.email
+        ? await enviarNotificacionCorreo({
+          to: alumnoAsignado.email,
+          subject: asunto,
+          titulo: 'Tu coach te asignó una nueva rutina',
+          cuerpoHtml: `<p>Hola ${nombreAlumno}, ${nombreCoach} te asignó ${rutina.length} ejercicio(s) para tu entrenamiento:</p><ol>${listaRutinaHtml}</ol>`
+        })
+        : false;
+      const correoCoachEnviado = correoCoach
+        ? await enviarNotificacionCorreo({
+          to: correoCoach,
+          subject: asunto,
+          titulo: `Rutina asignada a ${nombreAlumno}`,
+          cuerpoHtml: `<p>Se guardó una rutina de ${rutina.length} ejercicio(s) para ${nombreAlumno}.</p><p>Notificación al alumno: <b>${correoAlumnoEnviado ? 'enviada' : 'no enviada; revisa su correo registrado'}</b>.</p><ol>${listaRutinaHtml}</ol>`
+        })
+        : false;
+
+      const correosFallidos = [];
+      if (!correoAlumnoEnviado) {
+        correosFallidos.push(alumnoAsignado?.email || `${alumnoAsignado?.nombre || 'alumno'} (sin correo registrado)`);
+      }
+      if (!correoCoachEnviado) correosFallidos.push(correoCoach || 'coach (sin correo registrado)');
+
+      notify(`Rutina de ${rutina.length} ejercicio(s) asignada`);
+      if (correosFallidos.length) {
+        alert(`La rutina se guardó, pero no se pudo enviar el correo a: ${correosFallidos.join(', ')}`);
+      }
+      limpiarFormularioEntrenamiento();
+      await fetchHistorialAlumno(alumnoSeleccionado);
+    } catch (error) {
+      alert(rutinaGuardada
+        ? `La rutina quedó guardada, pero ocurrió un problema al completar la notificación: ${error.message}`
+        : `No se pudo asignar la rutina: ${error.message}`);
+    } finally {
+      setGuardandoRutina(false);
+    }
   };
 
   const crearEjercicioGuia = async (e) => {
@@ -3448,6 +3547,7 @@ function CoachDashboard({ session, profile, notify }) {
                   value={alumnoSeleccionado}
                   onChange={(e) => {
                     const alumnoId = e.target.value;
+                    limpiarFormularioEntrenamiento();
                     setAlumnoSeleccionado(alumnoId);
                     if (alumnoId) fetchHistorialAlumno(alumnoId);
                     else {
@@ -3457,39 +3557,87 @@ function CoachDashboard({ session, profile, notify }) {
                     }
                   }}
                   required
-                  disabled={Boolean(planEditandoId)}
+                  disabled={Boolean(planEditandoId) || ejerciciosPendientes.length > 0}
                   className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500"
                 >
                   <option value="" className="bg-slate-950 text-white">-- Selecciona un alumno --</option>
                   {alumnos.map((a) => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
                 </select>
-                <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
+                {ejerciciosPendientes.length > 0 && (
+                  <p className="text-xs text-slate-300">
+                    Alumno fijado para esta rutina.
+                    <button type="button" onClick={limpiarFormularioEntrenamiento} className="ml-1 font-bold text-cyan-300 hover:text-cyan-200">
+                      Descartar rutina y cambiar
+                    </button>
+                  </p>
+                )}
+                <input type="text" required={Boolean(planEditandoId)} placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs font-bold uppercase tracking-wide text-slate-300">Fecha indicada
-                    <input type="date" required min={fechaLocalString()} value={fechaEntrenamiento} onChange={(e) => setFechaEntrenamiento(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-sm text-white" />
+                    <input type="date" required={Boolean(planEditandoId || ejercicio.trim())} min={fechaLocalString()} value={fechaEntrenamiento} onChange={(e) => setFechaEntrenamiento(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-sm text-white" />
                   </label>
                   <label className="text-xs font-bold uppercase tracking-wide text-slate-300">RPE objetivo
-                    <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                    <input type="number" min="1" max="10" required={Boolean(planEditandoId || ejercicio.trim())} value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Series
-                    <input type="number" min="1" step="1" required value={series} onChange={(e) => setSeries(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                    <input type="number" min="1" step="1" required={Boolean(planEditandoId || ejercicio.trim())} value={series} onChange={(e) => setSeries(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
                   </label>
                   <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Reps. desde
-                    <input type="number" min="1" step="1" required aria-label="Repeticiones mínimas" value={repeticionesMin} onChange={(e) => setRepeticionesMin(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                    <input type="number" min="1" step="1" required={Boolean(planEditandoId || ejercicio.trim())} aria-label="Repeticiones mínimas" value={repeticionesMin} onChange={(e) => setRepeticionesMin(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
                   </label>
                   <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Reps. hasta
-                    <input type="number" min="1" step="1" required aria-label="Repeticiones máximas" value={repeticionesMax} onChange={(e) => setRepeticionesMax(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
+                    <input type="number" min="1" step="1" required={Boolean(planEditandoId || ejercicio.trim())} aria-label="Repeticiones máximas" value={repeticionesMax} onChange={(e) => setRepeticionesMax(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white" />
                   </label>
                   <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-slate-300">Peso objetivo (kg)
                     <input type="number" min="0" step="0.5" placeholder="Opcional" aria-label="Peso objetivo en kilogramos, opcional" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-3 text-base text-white placeholder:text-slate-400" />
                   </label>
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" aria-label="Nota técnica, opcional" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder:text-slate-400" />
+                {!planEditandoId && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={agregarEjercicioPendiente}
+                      disabled={!alumnoSeleccionado || guardandoRutina}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-500/10 px-4 py-3 text-sm font-bold text-cyan-300 ring-1 ring-cyan-500/30 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Plus className="h-4 w-4" /> Agregar ejercicio a la rutina
+                    </button>
+                    {ejerciciosPendientes.length > 0 && (
+                      <div className="space-y-2 rounded-2xl bg-slate-950/70 p-3 ring-1 ring-white/10">
+                        <p className="text-sm font-bold text-white">Rutina en preparación ({ejerciciosPendientes.length})</p>
+                        <ol className="space-y-2">
+                          {ejerciciosPendientes.map((item, index) => (
+                            <li key={item.borradorId} className="flex items-start justify-between gap-3 rounded-xl bg-white/5 p-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-cyan-200">{index + 1}. {item.ejercicio}</p>
+                                <p className="mt-1 text-xs text-slate-300">
+                                  {item.series} × {item.repeticiones_min}-{item.repeticiones_max} reps • RPE {item.rpe_objetivo}
+                                  {' • '}{item.peso_objetivo_kg === null ? 'Peso libre' : `${item.peso_objetivo_kg} kg`}
+                                  {' • '}{formatFechaBonita(item.fecha)}
+                                </p>
+                                {item.notas_tecnicas && <p className="mt-1 text-xs text-slate-400">{item.notas_tecnicas}</p>}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setEjerciciosPendientes((actuales) => actuales.filter((pendiente) => pendiente.borradorId !== item.borradorId))}
+                                aria-label={`Quitar ${item.ejercicio} de la rutina`}
+                                className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/10"
+                              >
+                                Quitar
+                              </button>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </>
+                )}
                 <div className="flex gap-2">
-                  <button type="submit" className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl text-sm active:scale-[0.98] transition-all shadow-lg`}>
-                    {planEditandoId ? 'Guardar cambios' : 'Asignar Entrenamiento'}
+                  <button type="submit" disabled={guardandoRutina} className={`flex-1 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl text-sm active:scale-[0.98] transition-all shadow-lg disabled:cursor-wait disabled:opacity-60`}>
+                    {planEditandoId ? 'Guardar cambios' : guardandoRutina ? 'Asignando rutina...' : 'Asignar rutina'}
                   </button>
                   {planEditandoId && (
                     <button type="button" onClick={limpiarFormularioEntrenamiento} className="px-4 bg-slate-800 text-white font-bold rounded-2xl text-xs">
