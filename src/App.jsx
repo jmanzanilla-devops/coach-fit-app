@@ -2219,6 +2219,8 @@ function CoachDashboard({ session, profile, notify }) {
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
   const agendaSectionRef = useRef(null);
   const agendaScrollPendingRef = useRef(false);
+  const horariosSectionRef = useRef(null);
+  const horariosScrollPendingRef = useRef(false);
 
   const irAAgenda = () => {
     if (activeTab === 'agenda') {
@@ -2230,10 +2232,26 @@ function CoachDashboard({ session, profile, notify }) {
     setActiveTab('agenda');
   };
 
+  const irAHorarios = () => {
+    if (activeTab === 'horarios') {
+      horariosSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    horariosScrollPendingRef.current = true;
+    setActiveTab('horarios');
+  };
+
   useEffect(() => {
     if (activeTab !== 'agenda' || !agendaScrollPendingRef.current) return;
     agendaScrollPendingRef.current = false;
     agendaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'horarios' || !horariosScrollPendingRef.current) return;
+    horariosScrollPendingRef.current = false;
+    horariosSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [activeTab]);
 
   const [filtroAgenda, setFiltroAgenda] = useState('proximas');
@@ -3520,7 +3538,7 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
             <button
               type="button"
-              onClick={() => setActiveTab('horarios')}
+              onClick={irAHorarios}
               className={`coach-hero-item coach-hero-delay-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${temaActual.gradient} px-4 py-3 text-sm font-black text-slate-950 shadow-lg shadow-lime-500/10 sm:w-auto`}
             >
               <Plus className="h-4 w-4" /> Publicar horarios
@@ -3548,7 +3566,7 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
           </div>
           <button
-            onClick={() => setActiveTab('horarios')}
+            onClick={irAHorarios}
             className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shrink-0 transition-all active:scale-95"
           >
             Publicar Ahora
@@ -3649,7 +3667,7 @@ function CoachDashboard({ session, profile, notify }) {
           {!proximaReservaCoach && (
             <button
               type="button"
-              onClick={() => setActiveTab('horarios')}
+              onClick={irAHorarios}
               className={`px-4 py-2.5 rounded-xl bg-gradient-to-r ${temaActual.gradient} text-sm font-black text-slate-950`}
             >
               Agendar clase
@@ -3753,7 +3771,7 @@ function CoachDashboard({ session, profile, notify }) {
           return (
             <button
               key={t.id}
-              onClick={() => (t.id === 'agenda' ? irAAgenda() : setActiveTab(t.id))}
+              onClick={() => (t.id === 'agenda' ? irAAgenda() : t.id === 'horarios' ? irAHorarios() : setActiveTab(t.id))}
               className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
                   ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg shadow-lime-500/10`
@@ -3775,7 +3793,7 @@ function CoachDashboard({ session, profile, notify }) {
           return (
             <button
               key={t.id}
-              onClick={() => (t.id === 'agenda' ? irAAgenda() : setActiveTab(t.id))}
+              onClick={() => (t.id === 'agenda' ? irAAgenda() : t.id === 'horarios' ? irAHorarios() : setActiveTab(t.id))}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center rounded-2xl py-2 transition-all ${
                 active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-300'
@@ -3973,7 +3991,7 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'horarios' && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div ref={horariosSectionRef} id="coach-horarios" className="scroll-mt-24 grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
