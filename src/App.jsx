@@ -1527,7 +1527,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#03060c] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 relative pb-28 sm:pb-8">
+    <div className="min-h-screen overflow-x-hidden bg-[#05080b] text-slate-100 flex flex-col font-sans selection:bg-lime-400 selection:text-slate-950 relative pb-28 sm:pb-8">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-56 -left-40 h-[480px] w-[480px] rounded-full bg-lime-400/[0.07] blur-[140px]" />
+        <div className="absolute top-[38rem] -right-48 h-[520px] w-[520px] rounded-full bg-orange-500/[0.05] blur-[150px]" />
+      </div>
       {globalToast && (
         <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ring-white/20 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
           <div className={`w-6 h-6 rounded-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 flex items-center justify-center shrink-0`}>
@@ -1552,15 +1556,15 @@ export default function App() {
       <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
 
       {/* HEADER GLASSMORPHISM */}
-      <header className="border-b border-white/10 bg-[#03060c]/85 backdrop-blur-2xl sticky top-0 z-40 px-4 sm:px-6 py-3.5">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div onClick={() => setCurrentView('perfil')} className="flex items-center gap-3.5 cursor-pointer group" title="Ver mi perfil">
+      <header className="sticky top-0 z-40 border-b border-lime-300/10 bg-[#05080b]/85 px-4 py-3 backdrop-blur-2xl sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <button type="button" onClick={() => setCurrentView('perfil')} className="group flex min-w-0 items-center gap-3.5 text-left" title="Ver mi perfil" aria-label="Abrir mi perfil">
             <div className={`w-11 h-11 bg-gradient-to-br from-white/10 to-white/5 ring-1 ${temaActual.ring} rounded-2xl flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-all`}>
               <ProfileAvatar value={profile?.avatar} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-black text-base text-white tracking-tight group-hover:text-emerald-400 transition-colors">CC Athletics</h1>
+                <h1 className="font-black text-base text-white tracking-tight group-hover:text-lime-300 transition-colors">CC Athletics</h1>
                 <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${temaActual.badge}`}>
                   {profile?.rol || 'USER'}
                 </span>
@@ -1571,12 +1575,12 @@ export default function App() {
                 {profile?.nombre || session.user.email}
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => setShowHelpModal(true)}
-              className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-slate-300 hover:text-white transition-all"
+              className="rounded-2xl bg-slate-900/80 p-2.5 text-slate-300 ring-1 ring-white/10 hover:text-white"
               title="Guía de uso"
             >
               <HelpCircle className="w-4 h-4" />
@@ -1585,21 +1589,21 @@ export default function App() {
               onClick={() => setCurrentView(currentView === 'perfil' ? 'app' : 'perfil')}
               className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 ring-1 transition-all ${
                 currentView === 'perfil'
-                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 ring-white/50 shadow-lg`
-                  : 'bg-slate-900/90 text-slate-200 ring-white/10 hover:ring-white/30'
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 ring-white/50 shadow-lg shadow-lime-500/10`
+                  : 'bg-slate-900/80 text-slate-200 ring-white/10 hover:ring-lime-300/25'
               }`}
             >
               <Settings className="w-4 h-4" />
               <span className="hidden sm:inline">Mi Perfil</span>
             </button>
-            <button onClick={handleLogout} className="p-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-slate-400 hover:text-rose-400 transition-all" title="Cerrar Sesión">
+            <button onClick={handleLogout} className="rounded-2xl bg-slate-900/80 p-2.5 text-slate-400 ring-1 ring-white/10 hover:text-rose-400" title="Cerrar Sesión" aria-label="Cerrar sesión">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-6 relative z-10">
+      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 pt-5 sm:px-6 sm:pt-7">
         {currentView === 'perfil' ? (
           <UserProfileSettings session={session} profile={profile} onUpdate={() => fetchProfile(session.user.id)} onBack={() => setCurrentView('app')} notify={notify} />
         ) : profile?.rol === 'coach' ? (
@@ -3434,6 +3438,46 @@ function CoachDashboard({ session, profile, notify }) {
         onSave={guardarEdicionBloque}
       />
 
+      <section
+        className="relative overflow-hidden rounded-[2rem] bg-[#101713] p-6 shadow-2xl shadow-black/25 ring-1 ring-lime-300/15 sm:p-8"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 88% 8%, rgba(163,230,53,.16), transparent 30%), radial-gradient(circle at 6% 100%, rgba(249,115,22,.1), transparent 34%), linear-gradient(145deg, #121a16, #080c0a 70%)'
+        }}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-8 -bottom-16 rotate-[-18deg] text-lime-300/[0.06]">
+          <Dumbbell className="h-56 w-56 sm:h-72 sm:w-72" strokeWidth={1.2} />
+        </div>
+        <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-lime-200 sm:text-xs">
+              <Dumbbell className="h-4 w-4" /> Coach · CC Athletics
+            </span>
+            <h2 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
+              Hola, {profile?.nombre?.split(' ')[0] || 'Coach'}.
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              Tu agenda, tus alumnos y cada entrenamiento bajo control.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('horarios')}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${temaActual.gradient} px-4 py-3 text-sm font-black text-slate-950 shadow-lg shadow-lime-500/10`}
+            >
+              <Plus className="h-4 w-4" /> Publicar horarios
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('cargas')}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/25 px-4 py-3 text-sm font-bold text-white hover:border-lime-300/30 hover:bg-white/10"
+            >
+              <Dumbbell className="h-4 w-4 text-lime-300" /> Cargar rutina
+            </button>
+          </div>
+        </div>
+      </section>
+
       {agendaVacia && (
         <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 ring-1 ring-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3.5">
@@ -3455,57 +3499,63 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
+        <button
+          type="button"
+          aria-label={`Ver directorio de ${alumnos.length} alumnos`}
           onClick={() => setSubView('alumnos')}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
         >
           <div className="flex items-center gap-4">
-            <div className={`p-3.5 bg-white/5 rounded-2xl ${temaActual.textPrimary} group-hover:scale-110 transition-transform`}><Users className="w-7 h-7" /></div>
+            <div className={`rounded-2xl bg-lime-300/10 p-3.5 ${temaActual.textPrimary} transition-transform group-hover:scale-110`}><Users className="h-7 w-7" /></div>
             <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Alumnos</p><p className="text-2xl font-black text-white mt-0.5">{alumnos.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
+          aria-label={`Ver ${reservasActivas.length} clases próximas`}
           onClick={() => {
             setFiltroAgenda('proximas');
             setAgendaVista('semana');
             setSemanaAgenda(new Date());
             setActiveTab('agenda');
           }}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
         >
           <div className="flex items-center gap-4">
-            <div className={`p-3.5 bg-white/5 rounded-2xl text-cyan-400 group-hover:scale-110 transition-transform`}><Flame className="w-7 h-7" /></div>
+            <div className="rounded-2xl bg-orange-400/10 p-3.5 text-orange-300 transition-transform group-hover:scale-110"><Flame className="h-7 w-7" /></div>
             <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases próximas</p><p className="text-2xl font-black text-white mt-0.5">{reservasActivas.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
+          aria-label={`Ver ${clasesFinalizadas.length} clases finalizadas`}
           onClick={() => {
             setFiltroAgenda('finalizadas');
             setAgendaVista('lista');
             setActiveTab('agenda');
           }}
-          className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 hover:ring-white/30 rounded-3xl p-5 flex items-center justify-between cursor-pointer transition-all active:scale-95 group shadow-xl"
+          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
         >
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-white/5 rounded-2xl text-amber-300 group-hover:scale-110 transition-transform"><CheckCircle2 className="w-7 h-7" /></div>
+            <div className="rounded-2xl bg-emerald-400/10 p-3.5 text-emerald-300 transition-transform group-hover:scale-110"><CheckCircle2 className="h-7 w-7" /></div>
             <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases finalizadas</p><p className="text-2xl font-black text-white mt-0.5">{clasesFinalizadas.length}</p></div>
           </div>
           <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
-        </div>
+        </button>
       </div>
 
-      <section className="bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-slate-900/70 ring-1 ring-cyan-400/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+      <section className="bg-gradient-to-r from-lime-950/45 via-slate-900/80 to-slate-900/70 ring-1 ring-lime-300/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className="p-3 bg-cyan-400/10 rounded-2xl text-cyan-300 shrink-0"><Calendar className="w-6 h-6" /></div>
+          <div className="p-3 bg-lime-300/10 rounded-2xl text-lime-300 shrink-0"><Calendar className="w-6 h-6" /></div>
           <div className="min-w-0">
             <h2 className="text-base font-black text-white">Próxima clase</h2>
             {proximaReservaCoach ? (
               <>
-                <p className="text-sm sm:text-base font-bold text-cyan-100 mt-1">
+                <p className="text-sm sm:text-base font-bold text-lime-100 mt-1">
                   {proximaReservaCoach.profiles?.nombre || 'Alumno'}
                   {' · '}
                   {formatFechaBonita(proximaReservaCoach.disponibilidad?.fecha)}
@@ -3630,7 +3680,7 @@ function CoachDashboard({ session, profile, notify }) {
       </section>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
-      <div className="hidden sm:grid grid-cols-4 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-4 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3640,18 +3690,19 @@ function CoachDashboard({ session, profile, notify }) {
               onClick={() => setActiveTab(t.id)}
               className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
-                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
-                  : 'text-slate-200 hover:text-white hover:bg-white/5'
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg shadow-lime-500/10`
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
               }`}
             >
               <Icon className="w-5 h-5" />
               <span>{t.label}</span>
+              {t.badge > 0 && <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-[10px] font-black ${active ? 'bg-black/10 text-slate-950' : 'bg-white/10 text-slate-200'}`}>{t.badge}</span>}
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-4 gap-1">
+      <nav aria-label="Navegación principal del coach" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3659,11 +3710,15 @@ function CoachDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 ${
-                active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center rounded-2xl py-2 transition-all ${
+                active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-300'
               }`}
             >
-              <Icon className="w-5 h-5 mb-1" />
+              <span className="relative mb-1">
+                <Icon className="h-5 w-5" />
+                {t.badge > 0 && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-300 px-1 text-[9px] font-black text-slate-950">{t.badge}</span>}
+              </span>
               <span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
@@ -4719,13 +4774,21 @@ function StudentDashboard({ session, profile, notify }) {
       )}
 
       {/* HERO DEL ALUMNO: TEMPORIZADOR Y RECORDATORIOS */}
-      <div className={`relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 sm:p-7 shadow-2xl`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+      <section
+        className={`relative overflow-hidden rounded-[2rem] bg-[#101713] p-6 shadow-2xl shadow-black/25 ring-1 ${temaActual.ring} sm:p-8`}
+        style={{
+          backgroundImage: 'radial-gradient(circle at 88% 8%, rgba(163,230,53,.17), transparent 30%), radial-gradient(circle at 5% 100%, rgba(249,115,22,.1), transparent 35%), linear-gradient(145deg, #121a16, #080c0a 70%)'
+        }}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -bottom-16 rotate-[-18deg] text-lime-300/[0.06]">
+          <Dumbbell className="h-56 w-56 sm:h-72 sm:w-72" strokeWidth={1.2} />
+        </div>
+        <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="space-y-2">
-            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 ring-1 ring-white/10 text-xs font-black uppercase tracking-widest ${temaActual.textPrimary}`}>
+            <div className={`inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] ${temaActual.textPrimary} sm:text-xs`}>
               <Flame className="w-4 h-4" /> CC ATHLETICS • ALUMNO
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">¡Hola, {profile?.nombre?.split(' ')[0] || 'Alumno'}!</h2>
+            <h2 className="text-3xl font-black tracking-tight text-white sm:text-4xl">¡Hola, {profile?.nombre?.split(' ')[0] || 'Alumno'}!</h2>
             <p className={`text-sm ${temaActual.textPrimary} font-bold flex items-center gap-2`}>
               <Bell className="w-4 h-4 animate-bounce shrink-0" />
               <span>{mensajeCampanita}</span>
@@ -4738,20 +4801,20 @@ function StudentDashboard({ session, profile, notify }) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 shrink-0">
-            <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
+          <div className="grid shrink-0 grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-center backdrop-blur-sm">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-300">Clases agendadas</p>
               <p className="text-xl font-black text-white mt-0.5">{reservasProximas.length}</p>
             </div>
-            <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-center">
+            <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-center backdrop-blur-sm">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-center gap-1"><Award className="w-3.5 h-3.5 text-amber-400" /> Clases del mes</p>
               <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="hidden sm:grid grid-cols-3 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-3 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4761,18 +4824,19 @@ function StudentDashboard({ session, profile, notify }) {
               onClick={() => setActiveTab(t.id)}
               className={`py-3 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
                 active
-                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
-                  : 'text-slate-200 hover:text-white hover:bg-white/5'
+                  ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg shadow-lime-500/10`
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
               }`}
             >
               <Icon className="w-5 h-5" />
               <span>{t.label}</span>
+              {t.badge > 0 && <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-[10px] font-black ${active ? 'bg-black/10 text-slate-950' : 'bg-white/10 text-slate-200'}`}>{t.badge}</span>}
             </button>
           );
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-3 gap-1">
+      <nav aria-label="Navegación principal del alumno" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-3 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4780,11 +4844,15 @@ function StudentDashboard({ session, profile, notify }) {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 ${
-                active ? `${temaActual.textPrimary} bg-white/10` : 'text-slate-300'
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center rounded-2xl py-2 transition-all ${
+                active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-300'
               }`}
             >
-              <Icon className="w-5 h-5 mb-1" />
+              <span className="relative mb-1">
+                <Icon className="h-5 w-5" />
+                {t.badge > 0 && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-300 px-1 text-[9px] font-black text-slate-950">{t.badge}</span>}
+              </span>
               <span className="text-[10px] font-bold">{t.label}</span>
             </button>
           );
