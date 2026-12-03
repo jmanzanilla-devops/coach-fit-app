@@ -3202,9 +3202,11 @@ function CoachDashboard({ session, profile, notify }) {
                       )}
                     </div>
                   </div>
-                  <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all shrink-0">
-                    Cancelar
-                  </button>
+                  {!esClaseFinalizada(r) && (
+                    <button onClick={() => iniciarCancelacionReservaCoach(r)} className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold rounded-xl ring-1 ring-rose-500/30 active:scale-95 transition-all shrink-0">
+                      Cancelar
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
