@@ -189,6 +189,24 @@ function formatFechaBonita(fechaStr) {
   return date.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+function parseRepetitionRange(minValue, maxValue, fallbackValue = 10) {
+  const rangeValue = String(minValue ?? '').trim();
+  const rangeMatch = rangeValue.match(/^(\d+)\s*(?:-|a|hasta)\s*(\d+)$/i);
+  const explicitMax = maxValue !== null && String(maxValue).trim() !== '';
+  const hasMin = rangeValue !== '';
+  const hasMax = explicitMax || Boolean(rangeMatch);
+  if (!hasMin && !hasMax) {
+    const fallback = Number.parseInt(fallbackValue, 10);
+    return { min: fallback, max: fallback };
+  }
+  const min = Number.parseInt(rangeMatch ? rangeMatch[1] : rangeValue, 10);
+  const max = Number.parseInt(explicitMax ? maxValue : (rangeMatch ? rangeMatch[2] : rangeValue), 10);
+  return {
+    min: hasMin ? min : max,
+    max: hasMax ? max : min
+  };
+}
+
 function fechaLocalString(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -681,7 +699,10 @@ function WorkoutResultModal({ plan, onClose, onSubmit, tema, guardando }) {
         </div>
 
         <p className="text-xs text-slate-400">
-          Tu coach indicó {plan.series} × {plan.repeticiones}
+          Tu coach indicó {plan.series} × {plan.repeticiones_min || plan.repeticiones}
+          {(plan.repeticiones_max || plan.repeticiones) !== (plan.repeticiones_min || plan.repeticiones)
+            ? `–${plan.repeticiones_max}`
+            : ''} reps
           {plan.peso_objetivo_kg != null ? ` con ${plan.peso_objetivo_kg} kg` : ''}. Registra lo que realmente hiciste.
         </p>
 
@@ -1668,7 +1689,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack }) {
 }
 
 // ----------------------------------------------------
-// CARGA EXCEL
+// IMPORTACIÓN DE PLANES Y AGENDA
 // ----------------------------------------------------
 function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onImported }) {
   const [archivo, setArchivo] = useState(null);
@@ -1676,7 +1697,7 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
 
   const handleFileUpload = async (e) => {
     e.preventDefault();
-    if (!archivo) return alert('Selecciona un archivo Excel primero.');
+    if (!archivo) return alert('Selecciona un archivo Excel o CSV primero.');
     setCargando(true);
 
     const reader = new FileReader();
@@ -1684,40 +1705,162 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
       try {
         const data = new Uint8Array(evt.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json(worksheet);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+        const counts = { entrenamientos: 0, clases: 0 };
+        const errors = [];
+        const getCell = (row, ...headers) => {
+          const normalized = new Map(Object.entries(row).map(([key, value]) => [
+            key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]/g, ''),
+            value
+          ]));
+          for (const header of headers) {
+            const value = normalized.get(header.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]/g, ''));
+            if (value !== undefined && value !== '') return value;
+          }
+          return '';
+        };
+        const parseTime = (value) => {
+          if (typeof value === 'number' && value >= 0 && value < 1) {
+            const totalMinutes = Math.round(value * 24 * 60);
+            return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+          }
+          const match = String(value).trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+          return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
+        };
 
-        let count = 0;
         for (const row of rows) {
-          const emailAlumno = row.Email || row.Correo;
+          const emailAlumno = String(getCell(row, 'Email', 'Correo')).trim();
           const alumnoEncontrado = alumnos.find(a => a.email?.toLowerCase() === emailAlumno?.toLowerCase());
+          const ejercicioFila = String(getCell(row, 'Ejercicio')).trim();
+          const fecha = parseExcelDate(getCell(row, 'Fecha'));
+          const horaInicio = parseTime(getCell(row, 'HoraInicio', 'Hora de inicio'));
+          const horaFin = parseTime(getCell(row, 'HoraFin', 'Hora de fin'));
+          const tipo = String(getCell(row, 'Tipo')).trim().toLowerCase();
 
-          if (alumnoEncontrado && row.Ejercicio) {
-            const { error } = await supabase.from('entrenamientos_asignados').insert([{
-              coach_id: session.user.id,
-              alumno_id: alumnoEncontrado.id,
-              ejercicio: row.Ejercicio,
-              series: parseInt(row.Series) || 4,
-              repeticiones: parseInt(row.Reps) || 10,
-              peso_objetivo_kg: row.Peso === undefined || row.Peso === '' ? null : parseFloat(row.Peso),
-              rpe_objetivo: parseInt(row.RPE) || 8,
-              notas_tecnicas: row.Notas || null,
-              fecha: parseExcelDate(row.Fecha) || fechaLocalString()
-            }]);
-            if (error) throw new Error(`Error asignando ${row.Ejercicio} a ${alumnoEncontrado.nombre}: ${error.message}`);
-            count++;
+          if (!emailAlumno || !alumnoEncontrado) {
+            errors.push(`No se encontró el alumno por correo: ${emailAlumno || '(vacío)'}`);
+            continue;
+          }
+
+          try {
+            if (ejercicioFila && tipo !== 'clase') {
+              const reps = parseRepetitionRange(
+                getCell(row, 'RepsMin', 'RepeticionesMin', 'Reps'),
+                getCell(row, 'RepsMax', 'RepeticionesMax')
+              );
+              const seriesRow = Number.parseInt(getCell(row, 'Series'), 10) || 4;
+              const pesoRaw = getCell(row, 'Peso', 'PesoObjetivo');
+              const peso = pesoRaw === '' ? null : Number.parseFloat(pesoRaw);
+              const rpeRow = Number.parseInt(getCell(row, 'RPE'), 10) || 8;
+              if (!fecha || !Number.isInteger(seriesRow) || seriesRow < 1 ||
+                !Number.isInteger(reps.min) || reps.min < 1 || reps.max < reps.min ||
+                (peso !== null && (!Number.isFinite(peso) || peso < 0)) ||
+                !Number.isInteger(rpeRow) || rpeRow < 1 || rpeRow > 10) {
+                throw new Error(`Datos inválidos en entrenamiento: ${ejercicioFila}`);
+              }
+              const { error } = await supabase.from('entrenamientos_asignados').insert([{
+                coach_id: session.user.id,
+                alumno_id: alumnoEncontrado.id,
+                ejercicio: ejercicioFila,
+                series: seriesRow,
+                repeticiones: reps.min,
+                repeticiones_min: reps.min,
+                repeticiones_max: reps.max,
+                peso_objetivo_kg: peso,
+                rpe_objetivo: rpeRow,
+                notas_tecnicas: getCell(row, 'Notas', 'NotasTecnicas') || null,
+                fecha
+              }]);
+              if (error) throw new Error(error.message);
+              counts.entrenamientos++;
+              continue;
+            }
+
+            if (fecha && horaInicio && horaFin) {
+              if (fecha < fechaLocalString() || horaFin <= horaInicio) {
+                throw new Error('La fecha debe ser actual o futura y el término debe ser posterior al inicio.');
+              }
+              const { data: bloques, error: errorBloques } = await supabase
+                .from('disponibilidad')
+                .select('id, hora_fin, cupos_max')
+                .eq('fecha', fecha)
+                .eq('hora_inicio', horaInicio)
+                .limit(1);
+              if (errorBloques) throw new Error(errorBloques.message);
+              let bloque = bloques?.[0];
+              let bloqueCreado = false;
+              if (bloque && bloque.hora_fin?.slice(0, 5) !== horaFin) {
+                throw new Error(`Ya existe otro horario con distinta duración el ${fecha} a las ${horaInicio}.`);
+              }
+              if (!bloque) {
+                const { data, error } = await supabase.from('disponibilidad').insert([{
+                  fecha,
+                  hora_inicio: horaInicio,
+                  hora_fin: horaFin,
+                  ubicacion: getCell(row, 'Ubicacion', 'Lugar') || 'Gimnasio Edificio',
+                  modalidad: getCell(row, 'Modalidad') || 'Presencial',
+                  cupos_max: 1,
+                  activo: true
+                }]).select('id, hora_fin, cupos_max').single();
+                if (error || !data) throw new Error(error?.message || 'No se pudo crear el bloque de agenda.');
+                bloque = data;
+                bloqueCreado = true;
+              }
+              const limpiarBloqueNuevo = async () => {
+                if (!bloqueCreado) return '';
+                const { error } = await supabase.from('disponibilidad').delete().eq('id', bloque.id);
+                return error ? ` No se pudo limpiar el bloque creado: ${error.message}` : '';
+              };
+
+              const { data: reservasExistentes, error: errorReservas } = await supabase
+                .from('reservas')
+                .select('id, alumno_id')
+                .eq('disponibilidad_id', bloque.id);
+              if (errorReservas) throw new Error(errorReservas.message + await limpiarBloqueNuevo());
+              if ((reservasExistentes || []).some((reserva) => reserva.alumno_id === alumnoEncontrado.id)) {
+                throw new Error(`El alumno ya tiene una clase agendada el ${fecha} a las ${horaInicio}.` + await limpiarBloqueNuevo());
+              }
+              if ((reservasExistentes || []).length >= (Number(bloque.cupos_max) || 1)) {
+                throw new Error(`No quedan cupos el ${fecha} a las ${horaInicio}.` + await limpiarBloqueNuevo());
+              }
+              const { error } = await supabase.from('reservas').insert([{
+                disponibilidad_id: bloque.id,
+                alumno_id: alumnoEncontrado.id
+              }]);
+              if (error) {
+                throw new Error(error.message + await limpiarBloqueNuevo());
+              }
+              counts.clases++;
+              continue;
+            }
+
+            throw new Error(`Fila sin Ejercicio o sin Fecha/HoraInicio/HoraFin para ${alumnoEncontrado.nombre}.`);
+          } catch (error) {
+            errors.push(`${alumnoEncontrado.nombre}: ${error.message}`);
           }
         }
 
-        notify(`📊 ¡Importación completada! ${count} registros cargados.`);
-        onImported?.();
-        setArchivo(null);
+        const total = counts.entrenamientos + counts.clases;
+        if (total > 0) {
+          notify(`Importación completada: ${counts.entrenamientos} entrenamientos y ${counts.clases} clases.`);
+          onImported?.();
+          setArchivo(null);
+        }
+        if (errors.length > 0) {
+          alert(`Se importaron ${total} registros. ${errors.length} fila(s) requieren revisión:\n\n${errors.slice(0, 8).join('\n')}${errors.length > 8 ? '\n…' : ''}`);
+        } else if (total === 0) {
+          alert('El archivo no contenía filas válidas para importar.');
+        }
       } catch (err) {
-        alert('Error procesando el archivo: ' + err.message);
+        alert('Error procesando el archivo: ' + (err?.message || String(err)));
       } finally {
         setCargando(false);
       }
+    };
+    reader.onerror = () => {
+      alert('No se pudo leer el archivo seleccionado.');
+      setCargando(false);
     };
     reader.readAsArrayBuffer(archivo);
   };
@@ -1732,8 +1875,8 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
         <div className="flex items-center gap-3.5">
           <div className="p-3 bg-cyan-500/15 ring-1 ring-cyan-500/30 rounded-2xl text-cyan-400"><Upload className="w-6 h-6" /></div>
           <div>
-            <h3 className="text-lg font-black text-white">Carga Masiva por Excel</h3>
-            <p className="text-xs text-slate-400">Columnas: Email, Ejercicio, Series, Reps, Peso objetivo, RPE objetivo, Fecha, Notas</p>
+            <h3 className="text-lg font-black text-white">Importar clases y entrenamientos</h3>
+            <p className="text-xs text-slate-400">Excel/CSV: entrenamientos con Email, Ejercicio, Series, RepsMin, RepsMax, Peso, RPE, Fecha, Notas; clases con Email, Fecha, HoraInicio, HoraFin, Ubicacion, Modalidad.</p>
           </div>
         </div>
 
@@ -1748,12 +1891,15 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
             {archivo && <p className="text-xs font-bold text-emerald-400 mt-4">📄 {archivo.name}</p>}
           </div>
 
+          <p className="text-xs text-amber-300 bg-amber-500/10 ring-1 ring-amber-500/20 rounded-xl p-3">
+            Para adaptar la importación de PDF libre, adjunta un ejemplo representativo; el formato de las tablas y datos puede variar entre documentos.
+          </p>
           <button
             type="submit"
             disabled={cargando || !archivo}
             className={`w-full bg-gradient-to-r ${tema.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-lg`}
           >
-            {cargando ? 'Procesando Planilla...' : 'Asignar Entrenamientos'}
+            {cargando ? 'Procesando archivo...' : 'Importar datos'}
           </button>
         </form>
       </div>
@@ -1772,6 +1918,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [alumnos, setAlumnos] = useState([]);
   const [historialAlumno, setHistorialAlumno] = useState([]);
   const [entrenamientosAlumno, setEntrenamientosAlumno] = useState([]);
+  const [resenasAlumno, setResenasAlumno] = useState([]);
   const [comunicados, setComunicados] = useState([]);
   const [ejercicios, setEjercicios] = useState([]);
 
@@ -1808,7 +1955,8 @@ function CoachDashboard({ session, profile, notify }) {
   const [alumnoSeleccionado, setAlumnoSeleccionado] = useState('');
   const [ejercicio, setEjercicio] = useState('');
   const [series, setSeries] = useState(4);
-  const [repeticiones, setRepeticiones] = useState(10);
+  const [repeticionesMin, setRepeticionesMin] = useState(10);
+  const [repeticionesMax, setRepeticionesMax] = useState(10);
   const [pesoKg, setPesoKg] = useState('');
   const [rpe, setRpe] = useState(8);
   const [fechaEntrenamiento, setFechaEntrenamiento] = useState(fechaLocalString());
@@ -1851,21 +1999,48 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const fetchHistorialAlumno = async (alumnoId) => {
-    const [resultadosResponse, entrenamientosResponse] = await Promise.all([
+    const [resultadosResponse, entrenamientosResponse, resenasResponse] = await Promise.all([
       supabase.from('historial_cargas').select('*').eq('alumno_id', alumnoId).eq('origen', 'alumno').order('fecha', { ascending: false }),
-      supabase.from('entrenamientos_asignados').select('*').eq('alumno_id', alumnoId).eq('coach_id', session.user.id).order('fecha', { ascending: false })
+      supabase.from('entrenamientos_asignados').select('*').eq('alumno_id', alumnoId).eq('coach_id', session.user.id).order('fecha', { ascending: false }),
+      supabase.from('resenas_clases').select('reserva_id, alumno_id, estrellas, comentario').eq('alumno_id', alumnoId)
     ]);
     if (resultadosResponse.error) alert('No se pudieron cargar los resultados del atleta: ' + resultadosResponse.error.message);
     else setHistorialAlumno(resultadosResponse.data || []);
     if (entrenamientosResponse.error) alert('No se pudieron cargar los entrenamientos asignados. Revisa que la migración de base de datos esté aplicada: ' + entrenamientosResponse.error.message);
     else setEntrenamientosAlumno(entrenamientosResponse.data || []);
+    if (resenasResponse.error) {
+      alert('No se pudieron cargar las valoraciones del atleta. Revisa las políticas de lectura de resenas_clases: ' + resenasResponse.error.message);
+      setResenasAlumno([]);
+    } else {
+      const resenas = resenasResponse.data || [];
+      const reservaIds = [...new Set(resenas.map((resena) => resena.reserva_id).filter(Boolean))];
+      if (reservaIds.length === 0) {
+        setResenasAlumno([]);
+      } else {
+        const { data: reservasResena, error: errorReservasResena } = await supabase
+          .from('reservas')
+          .select('id, disponibilidad(fecha, hora_inicio)')
+          .in('id', reservaIds);
+        if (errorReservasResena) {
+          alert('No se pudieron cargar las fechas de las valoraciones: ' + errorReservasResena.message);
+          setResenasAlumno(resenas);
+        } else {
+          const reservasPorId = new Map((reservasResena || []).map((reserva) => [reserva.id, reserva]));
+          setResenasAlumno(resenas.map((resena) => ({
+            ...resena,
+            reserva: reservasPorId.get(resena.reserva_id) || null
+          })));
+        }
+      }
+    }
   };
 
   const limpiarFormularioEntrenamiento = () => {
     setPlanEditandoId(null);
     setEjercicio('');
     setSeries(4);
-    setRepeticiones(10);
+    setRepeticionesMin(10);
+    setRepeticionesMax(10);
     setPesoKg('');
     setRpe(8);
     setFechaEntrenamiento(fechaLocalString());
@@ -1879,7 +2054,8 @@ function CoachDashboard({ session, profile, notify }) {
     setPlanEditandoId(plan.id);
     setEjercicio(plan.ejercicio);
     setSeries(String(plan.series));
-    setRepeticiones(String(plan.repeticiones));
+    setRepeticionesMin(String(plan.repeticiones_min || plan.repeticiones));
+    setRepeticionesMax(String(plan.repeticiones_max || plan.repeticiones));
     setPesoKg(plan.peso_objetivo_kg == null ? '' : String(plan.peso_objetivo_kg));
     setRpe(String(plan.rpe_objetivo || 8));
     setFechaEntrenamiento(plan.fecha);
@@ -2240,13 +2416,15 @@ function CoachDashboard({ session, profile, notify }) {
     e.preventDefault();
     if (!alumnoSeleccionado) return;
     const seriesObjetivo = parseInt(series, 10);
-    const repeticionesObjetivo = parseInt(repeticiones, 10);
+    const repeticionesMinObjetivo = parseInt(repeticionesMin, 10);
+    const repeticionesMaxObjetivo = parseInt(repeticionesMax, 10);
     const pesoObjetivo = pesoKg === '' ? null : parseFloat(pesoKg);
     const rpeObjetivo = parseInt(rpe, 10);
     if (!ejercicio.trim() || !fechaEntrenamiento || fechaEntrenamiento < fechaLocalString() ||
       !Number.isInteger(seriesObjetivo) || seriesObjetivo < 1 ||
-      !Number.isInteger(repeticionesObjetivo) || repeticionesObjetivo < 1) {
-      return alert('Completa el ejercicio, la fecha, las series y las repeticiones.');
+      !Number.isInteger(repeticionesMinObjetivo) || repeticionesMinObjetivo < 1 ||
+      !Number.isInteger(repeticionesMaxObjetivo) || repeticionesMaxObjetivo < repeticionesMinObjetivo) {
+      return alert('Completa el ejercicio, la fecha, las series y un rango de repeticiones válido.');
     }
     if ((pesoObjetivo !== null && (!Number.isFinite(pesoObjetivo) || pesoObjetivo < 0)) ||
       !Number.isInteger(rpeObjetivo) || rpeObjetivo < 1 || rpeObjetivo > 10) {
@@ -2256,7 +2434,9 @@ function CoachDashboard({ session, profile, notify }) {
       alumno_id: alumnoSeleccionado,
       ejercicio: ejercicio.trim(),
       series: seriesObjetivo,
-      repeticiones: repeticionesObjetivo,
+      repeticiones: repeticionesMinObjetivo,
+      repeticiones_min: repeticionesMinObjetivo,
+      repeticiones_max: repeticionesMaxObjetivo,
       peso_objetivo_kg: pesoObjetivo,
       rpe_objetivo: rpeObjetivo,
       fecha: fechaEntrenamiento,
@@ -2407,7 +2587,10 @@ function CoachDashboard({ session, profile, notify }) {
         tema={temaActual}
         notify={notify}
         onBack={() => setSubView(null)}
-        onImported={() => alumnoSeleccionado && fetchHistorialAlumno(alumnoSeleccionado)}
+        onImported={() => {
+          fetchCoachData();
+          if (alumnoSeleccionado) fetchHistorialAlumno(alumnoSeleccionado);
+        }}
       />
     );
   }
@@ -2784,14 +2967,14 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="space-y-6">
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
-                <h2 className="text-base font-black text-white">Importar Planilla Excel</h2>
-                <p className="text-xs text-slate-400">Asignación masiva de entrenamientos</p>
+                <h2 className="text-base font-black text-white">Importar agenda y entrenamientos</h2>
+                <p className="text-xs text-slate-400">Carga clases y planes desde Excel/CSV</p>
               </div>
               <button
                 onClick={() => setSubView('excel')}
                 className={`px-4 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black rounded-xl text-xs flex items-center gap-2 active:scale-95 transition-all shadow-lg`}
               >
-                <Upload className="w-4 h-4" /> Subir Excel
+                <Upload className="w-4 h-4" /> Importar
               </button>
             </div>
 
@@ -2807,6 +2990,7 @@ function CoachDashboard({ session, profile, notify }) {
                     else {
                       setHistorialAlumno([]);
                       setEntrenamientosAlumno([]);
+                      setResenasAlumno([]);
                     }
                   }}
                   required
@@ -2825,9 +3009,10 @@ function CoachDashboard({ session, profile, notify }) {
                     <input type="number" min="1" max="10" required value={rpe} onChange={(e) => setRpe(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
                   </label>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <input type="number" min="1" step="1" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" min="1" step="1" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" min="1" step="1" required aria-label="Repeticiones mínimas" placeholder="Reps mín." value={repeticionesMin} onChange={(e) => setRepeticionesMin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" min="1" step="1" required aria-label="Repeticiones máximas" placeholder="Reps máx." value={repeticionesMax} onChange={(e) => setRepeticionesMax(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                   <input type="number" min="0" step="0.5" placeholder="Kg objetivo (opcional)" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
@@ -2863,7 +3048,7 @@ function CoachDashboard({ session, profile, notify }) {
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className={`text-sm font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
-                            <p className="text-[11px] text-slate-400">{plan.fecha} • {plan.series} × {plan.repeticiones} reps</p>
+                            <p className="text-[11px] text-slate-400">{plan.fecha} • {plan.series} × {plan.repeticiones_min || plan.repeticiones}{(plan.repeticiones_max || plan.repeticiones) !== (plan.repeticiones_min || plan.repeticiones) ? `–${plan.repeticiones_max}` : ''} reps</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-xs font-bold text-white">{plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg`}</p>
@@ -2892,6 +3077,34 @@ function CoachDashboard({ session, profile, notify }) {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+              <h2 className="text-base font-black mb-3 text-white">Valoraciones de clases</h2>
+              {!alumnoSeleccionado ? (
+                <p className="text-xs text-slate-400">Selecciona un alumno para revisar sus valoraciones.</p>
+              ) : resenasAlumno.length === 0 ? (
+                <p className="text-xs text-slate-400">Este alumno todavía no ha enviado valoraciones.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {resenasAlumno.map((resena, index) => (
+                    <div key={`${resena.reserva_id || 'resena'}-${index}`} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-1" aria-label={`${resena.estrellas} de 5 estrellas`}>
+                          {[1, 2, 3, 4, 5].map((estrella) => (
+                            <Star key={estrella} className={`w-4 h-4 ${estrella <= resena.estrellas ? 'text-amber-400 fill-amber-400' : 'text-slate-700'}`} />
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          {resena.reserva?.disponibilidad?.fecha
+                            ? `${formatFechaBonita(resena.reserva.disponibilidad.fecha)} • ${resena.reserva.disponibilidad.hora_inicio?.slice(0, 5) || ''}`
+                            : 'Clase finalizada'}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-2">{resena.comentario || 'Sin comentario.'}</p>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -2991,8 +3204,7 @@ function CoachDashboard({ session, profile, notify }) {
 // DASHBOARD DEL ATLETA (Con Timer y Ocultamiento de Clases Directas)
 // ----------------------------------------------------
 function StudentDashboard({ session, profile, notify }) {
-  const [activeTab, setActiveTab] = useState('reservar');
-  const [disponibilidad, setDisponibilidad] = useState([]);
+  const [activeTab, setActiveTab] = useState('mis-reservas');
   const [misReservas, setMisReservas] = useState([]);
   const [miHistorial, setMiHistorial] = useState([]);
   const [misEntrenamientos, setMisEntrenamientos] = useState([]);
@@ -3095,33 +3307,6 @@ function StudentDashboard({ session, profile, notify }) {
   }, [misReservas, profile, session]);
 
   const fetchStudentData = async () => {
-    const ahora = new Date();
-    const hoyStr = fechaLocalString(ahora);
-    const horaActualStr = ahora.toTimeString().slice(0, 5);
-
-    // Obtener todas las reservas existentes para saber qué bloques están ocupados o asignados directamente
-    const { data: todasRes } = await supabase.from('reservas').select('disponibilidad_id, alumno_id, estado').eq('estado', 'confirmada');
-
-    const idsReservados = new Set((todasRes || []).map(r => r.disponibilidad_id));
-
-    // Obtener disponibilidad futura
-    const { data: disp } = await supabase.from('disponibilidad').select('*').eq('activo', true).gte('fecha', hoyStr).order('fecha', { ascending: true });
-
-    if (disp) {
-      // Filtrar bloques: que no hayan pasado, que tengan cupos y QUE NO ESTÉN ASIGNADOS DIRECTAMENTE A OTRO ATLETA
-      const dispValida = disp.filter((d) => {
-        // Si el bloque ya está reservado por alguien más, no debe aparecer en el listado público de reservas
-        if (idsReservados.has(d.id)) return false;
-
-        if (d.fecha > hoyStr) return true;
-        if (d.fecha === hoyStr) {
-          return d.hora_inicio?.slice(0, 5) > horaActualStr;
-        }
-        return false;
-      });
-      setDisponibilidad(dispValida);
-    }
-
     const { data: res } = await supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false });
     if (res) setMisReservas(res);
 
@@ -3145,72 +3330,6 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { data: ejer } = await supabase.from('ejercicios').select('*').order('nombre', { ascending: true });
     if (ejer) setEjercicios(ejer);
-  };
-
-  const reservarClase = async (id) => {
-    const bloque = disponibilidad.find((d) => d.id === id);
-    if (!bloque) return alert('Este horario ya no está disponible o se llenó.');
-
-    const ahora = new Date();
-    const hoyStr = ahora.toISOString().split('T')[0];
-    const horaActualStr = ahora.toTimeString().slice(0, 5);
-    if (bloque.fecha === hoyStr && bloque.hora_inicio?.slice(0, 5) <= horaActualStr) {
-      alert('⚠️ No puedes reservar un bloque cuya hora ya comenzó o transcurrió.');
-      return;
-    }
-
-    const { data: yaReservado } = await supabase
-      .from('reservas')
-      .select('id')
-      .eq('disponibilidad_id', id)
-      .eq('alumno_id', session.user.id)
-      .single();
-
-    if (yaReservado) {
-      return alert('⚠️ Ya tienes una reserva confirmada para este horario.');
-    }
-
-    const { error } = await supabase.from('reservas').insert([{ disponibilidad_id: id, alumno_id: session.user.id }]);
-    if (error) {
-      alert('Error al reservar el cupo.');
-      return;
-    }
-
-    const correoDestino = profile?.email || session.user.email;
-    const nombreAtleta = profile?.nombre || 'Atleta';
-
-    await enviarNotificacionCorreo({
-      to: correoDestino,
-      subject: '🔥 Cupo Confirmado • CC Athletics',
-      titulo: `¡Reserva confirmada, ${nombreAtleta.split(' ')[0]}!`,
-      cuerpoHtml: `
-        <p>Tu sesión de entrenamiento quedó agendada con éxito:</p>
-        <p>📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
-        🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
-        💻 <b>Modalidad:</b> ${bloque?.modalidad || 'Presencial'}<br/>
-        📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
-      `,
-      esAlerta: false
-    });
-
-    await enviarNotificacionCorreo({
-      to: 'Carloscurinao@icloud.com',
-      subject: `📌 Nueva Reserva • ${nombreAtleta}`,
-      titulo: `El atleta ${nombreAtleta} ha reservado un cupo`,
-      cuerpoHtml: `
-        <p>Detalles de la nueva reserva:</p>
-        <p>👤 <b>Atleta:</b> ${nombreAtleta}<br/>
-        📧 <b>Correo:</b> ${correoDestino}<br/>
-        📅 <b>Fecha:</b> ${formatFechaBonita(bloque?.fecha)}<br/>
-        🕒 <b>Horario:</b> ${bloque?.hora_inicio?.slice(0, 5)} - ${bloque?.hora_fin?.slice(0, 5)}<br/>
-        💻 <b>Modalidad:</b> ${bloque?.modalidad || 'Presencial'}<br/>
-        📍 <b>Ubicación:</b> ${bloque?.ubicacion || 'Gimnasio'}</p>
-      `,
-      esAlerta: false
-    });
-
-    notify('🔥 ¡Clase agendada y comprobante enviado a tu correo!');
-    fetchStudentData();
   };
 
   const cancelarMiReserva = async (id) => {
@@ -3336,7 +3455,7 @@ function StudentDashboard({ session, profile, notify }) {
   const proximaClase = reservasProximas[0] || null;
 
   const mensajeCampanita = (() => {
-    if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas. ¡Asegura tu cupo hoy!';
+    if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas por tu coach.';
 
     const hoyStr = fechaLocalString();
     const fechaClase = proximaClase.disponibilidad.fecha;
@@ -3356,7 +3475,6 @@ function StudentDashboard({ session, profile, notify }) {
   });
 
   const tabs = [
-    { id: 'reservar', label: 'Reservar', icon: Calendar, badge: disponibilidad.length },
     { id: 'mis-reservas', label: 'Mis Clases', icon: CheckCircle2, badge: reservasProximas.length },
     { id: 'progreso', label: 'Progreso', icon: TrendingUp },
     { id: 'guias', label: 'Guías', icon: BookOpen },
@@ -3417,7 +3535,7 @@ function StudentDashboard({ session, profile, notify }) {
         </div>
       </div>
 
-      <div className="hidden sm:grid grid-cols-5 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
+      <div className="hidden sm:grid grid-cols-4 gap-2 bg-slate-900/90 backdrop-blur-xl p-2 rounded-2xl ring-1 ring-white/15 shadow-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3438,7 +3556,7 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-5 gap-1">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050811]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-3 grid grid-cols-4 gap-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3459,51 +3577,6 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'chat' && (
         <LiveChatPanel session={session} profile={profile} notify={notify} onNewMessageNotify={notify} />
-      )}
-
-      {activeTab === 'reservar' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-          <h3 className="text-lg font-black mb-4 text-white">Horarios Disponibles y Ubicación</h3>
-          {disponibilidad.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
-              <Clock className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-400">No hay horarios públicos disponibles (las clases asignadas directamente están ocultas)</p>
-            </div>
-          ) : (
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {disponibilidad.map((d) => (
-                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-5 flex flex-col justify-between transition-all shadow-lg">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className={`font-bold ${temaActual.textPrimary} capitalize text-sm`}>{formatFechaBonita(d.fecha)}</p>
-                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${d.modalidad === 'Online' ? 'bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30' : 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'}`}>
-                        {d.modalidad || 'Presencial'}
-                      </span>
-                    </div>
-                    <p className="text-2xl font-black text-white tracking-tight">{d.hora_inicio?.slice(0, 5)} - {d.hora_fin?.slice(0, 5)}</p>
-                    
-                    <div className="mt-2 flex items-center justify-between">
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" /> {d.ubicacion}
-                      </p>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.ubicacion)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 shrink-0 ml-2"
-                      >
-                        Ver Mapa <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  </div>
-                  <button onClick={() => reservarClase(d.id)} className={`mt-4 w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-xl text-xs active:scale-[0.98] transition-all shadow-md`}>
-                    Reservar Cupo
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       )}
 
       {activeTab === 'mis-reservas' && (
@@ -3578,7 +3651,7 @@ function StudentDashboard({ session, profile, notify }) {
                     <div key={plan.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <p className={`font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
-                        <p className="text-xs text-slate-300 mt-0.5">{plan.fecha} • {plan.series} × {plan.repeticiones} reps • {plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg objetivo`}</p>
+                        <p className="text-xs text-slate-300 mt-0.5">{plan.fecha} • {plan.series} × {plan.repeticiones_min || plan.repeticiones}{(plan.repeticiones_max || plan.repeticiones) !== (plan.repeticiones_min || plan.repeticiones) ? `–${plan.repeticiones_max}` : ''} reps • {plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg objetivo`}</p>
                         {plan.notas_tecnicas && <p className="text-xs text-slate-400 mt-1">{plan.notas_tecnicas}</p>}
                       </div>
                       {completado ? (
