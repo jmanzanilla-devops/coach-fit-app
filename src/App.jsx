@@ -3248,6 +3248,13 @@ function CoachDashboard({ session, profile, notify }) {
     return inicioA - inicioB;
   })[0] || null, [reservasActivas]);
 
+  const proximaReservaEnCurso = useMemo(() => {
+    if (!proximaReservaCoach) return false;
+    const inicio = fechaHoraClase(proximaReservaCoach.disponibilidad?.fecha, proximaReservaCoach.disponibilidad?.hora_inicio);
+    const fin = fechaHoraClase(proximaReservaCoach.disponibilidad?.fecha, proximaReservaCoach.disponibilidad?.hora_fin);
+    return inicio !== null && fin !== null && inicio <= fechaActual && fechaActual < fin;
+  }, [proximaReservaCoach, fechaActual]);
+
   const esClaseFinalizada = (reserva) => {
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
     return fin !== null && fin <= fechaActual;
@@ -3575,7 +3582,15 @@ function CoachDashboard({ session, profile, notify }) {
         <div className="flex items-start gap-3.5 min-w-0">
           <div className="p-3 bg-lime-300/10 rounded-2xl text-lime-300 shrink-0"><Calendar className="w-6 h-6" /></div>
           <div className="min-w-0">
-            <h2 className="text-base font-black text-white">Próxima clase</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-white">Próxima clase</h2>
+              {proximaReservaEnCurso && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  En curso
+                </span>
+              )}
+            </div>
             {proximaReservaCoach ? (
               <>
                 <p className="text-sm sm:text-base font-bold text-lime-100 mt-1">
