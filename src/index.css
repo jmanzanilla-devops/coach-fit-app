@@ -63,6 +63,93 @@
   animation: coach-hero-float 8s ease-in-out 700ms infinite;
 }
 
+@keyframes auth-screen-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes auth-panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.985);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes auth-item-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auth-orb-breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.65; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes auth-watermark-float {
+  0%, 100% { transform: translateY(0) rotate(-18deg); }
+  50% { transform: translateY(-10px) rotate(-15deg); }
+}
+
+@keyframes auth-circle-pulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+
+.auth-screen-enter {
+  animation: auth-screen-fade 700ms ease-out both;
+}
+
+.auth-panel-enter {
+  animation: auth-panel-rise 850ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.auth-panel-delay {
+  animation-delay: 140ms;
+}
+
+.auth-intro-item {
+  animation: auth-item-rise 600ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.auth-intro-delay-1 { animation-delay: 100ms; }
+.auth-intro-delay-2 { animation-delay: 180ms; }
+.auth-intro-delay-3 { animation-delay: 260ms; }
+.auth-intro-delay-4 { animation-delay: 340ms; }
+.auth-intro-delay-5 { animation-delay: 420ms; }
+.auth-intro-delay-6 { animation-delay: 500ms; }
+
+.auth-orb {
+  animation: auth-orb-breathe 8s ease-in-out infinite;
+}
+
+.auth-orb-orange {
+  animation-delay: -4s;
+}
+
+.auth-watermark-float {
+  animation: auth-watermark-float 8s ease-in-out infinite;
+}
+
+.auth-circle-pulse {
+  animation: auth-circle-pulse 5s ease-in-out infinite;
+}
+
+.auth-circle-delay {
+  animation-delay: -2.5s;
+}
+
 button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -113,14 +200,27 @@ select:-webkit-autofill {
   .coach-hero-enter,
   .coach-hero-item,
   .coach-hero-mark,
-  .coach-hero-shine::after {
+  .coach-hero-shine::after,
+  .auth-screen-enter,
+  .auth-panel-enter,
+  .auth-intro-item,
+  .auth-orb,
+  .auth-watermark-float,
+  .auth-circle-pulse {
     animation: none;
   }
 
   .coach-hero-enter,
-  .coach-hero-item {
+  .coach-hero-item,
+  .auth-screen-enter,
+  .auth-panel-enter,
+  .auth-intro-item,
+  .auth-orb,
+  .auth-watermark-float,
+  .auth-circle-pulse {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 
   button {

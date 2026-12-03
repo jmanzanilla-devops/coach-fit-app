@@ -1295,9 +1295,9 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#05080b] flex items-center justify-center px-4 py-6 sm:p-8 text-slate-100 font-sans relative overflow-hidden">
-        <div className="absolute -top-40 -left-28 w-[460px] h-[460px] bg-lime-400/10 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute -bottom-40 -right-28 w-[480px] h-[480px] bg-orange-500/10 rounded-full blur-[140px] pointer-events-none" />
+      <div className="auth-screen-enter min-h-screen bg-[#05080b] flex items-center justify-center px-4 py-6 sm:p-8 text-slate-100 font-sans relative overflow-hidden">
+        <div className="auth-orb auth-orb-lime absolute -top-40 -left-28 w-[460px] h-[460px] bg-lime-400/10 rounded-full blur-[140px] pointer-events-none" />
+        <div className="auth-orb auth-orb-orange absolute -bottom-40 -right-28 w-[480px] h-[480px] bg-orange-500/10 rounded-full blur-[140px] pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-6xl grid md:grid-cols-[1.05fr_0.95fr] gap-5 lg:gap-7 items-stretch">
           {logoutFarewell && (
@@ -1314,36 +1314,36 @@ export default function App() {
           )}
 
           <section
-            className="relative min-h-[260px] md:min-h-[610px] overflow-hidden rounded-[2rem] ring-1 ring-lime-300/20 bg-slate-950 shadow-2xl shadow-black/40"
+            className="auth-panel-enter relative min-h-[260px] md:min-h-[610px] overflow-hidden rounded-[2rem] ring-1 ring-lime-300/20 bg-slate-950 shadow-2xl shadow-black/40"
             style={{
               backgroundImage: 'radial-gradient(circle at 82% 18%, rgba(163,230,53,.2), transparent 28%), radial-gradient(circle at 4% 92%, rgba(249,115,22,.14), transparent 34%), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0px, rgba(255,255,255,.025) 1px, transparent 1px, transparent 14px), linear-gradient(145deg, #121a1d, #070a0d 62%)'
             }}
           >
-            <div className="absolute -right-8 -bottom-10 text-lime-300/[0.07] rotate-[-18deg] pointer-events-none">
+            <div className="auth-watermark-float absolute -right-8 -bottom-10 text-lime-300/[0.07] rotate-[-18deg] pointer-events-none">
               <Dumbbell className="w-64 h-64 sm:w-80 sm:h-80" strokeWidth={1.2} />
             </div>
-            <div className="absolute right-10 top-20 w-40 h-40 rounded-full border border-lime-200/10 pointer-events-none" />
-            <div className="absolute right-16 top-26 w-28 h-28 rounded-full border border-orange-200/10 pointer-events-none" />
+            <div className="auth-circle-pulse absolute right-10 top-20 w-40 h-40 rounded-full border border-lime-200/10 pointer-events-none" />
+            <div className="auth-circle-pulse auth-circle-delay absolute right-16 top-26 w-28 h-28 rounded-full border border-orange-200/10 pointer-events-none" />
             <div className="relative z-10 min-h-[260px] md:min-h-[610px] p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-8">
-              <div className="inline-flex items-center gap-2 self-start rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-lime-200">
+              <div className="auth-intro-item auth-intro-delay-1 inline-flex items-center gap-2 self-start rounded-full border border-lime-300/20 bg-black/25 px-3 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-lime-200">
                 <Dumbbell className="w-4 h-4" /> CC Athletics · Performance
               </div>
               <div className="max-w-lg">
-                <p className="text-xs font-black uppercase tracking-[0.24em] text-orange-300">Tu entrenamiento, con propósito</p>
-                <h1 className="mt-3 text-4xl sm:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight text-white">
+                <p className="auth-intro-item auth-intro-delay-2 text-xs font-black uppercase tracking-[0.24em] text-orange-300">Tu entrenamiento, con propósito</p>
+                <h1 className="auth-intro-item auth-intro-delay-3 mt-3 text-4xl sm:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight text-white">
                   Fuerte hoy.
                   <br />
                   <span className="text-lime-300">Más fuerte mañana.</span>
                 </h1>
-                <p className="mt-4 max-w-md text-sm sm:text-base leading-relaxed text-slate-300">
+                <p className="auth-intro-item auth-intro-delay-4 mt-4 max-w-md text-sm sm:text-base leading-relaxed text-slate-300">
                   Organiza tus clases, sigue tus cargas y celebra cada avance desde un solo lugar.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                <span className="auth-intro-item auth-intro-delay-5 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
                   <Calendar className="w-4 h-4 text-lime-300" /> Agenda 24/7
                 </span>
-                <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
+                <span className="auth-intro-item auth-intro-delay-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs font-bold text-slate-200">
                   <TrendingUp className="w-4 h-4 text-orange-300" /> Progreso y PRs
                 </span>
               </div>
@@ -1351,8 +1351,8 @@ export default function App() {
           </section>
 
           <div className="flex items-center">
-            <div className="w-full bg-slate-900/85 backdrop-blur-2xl ring-1 ring-white/10 rounded-[2rem] p-6 sm:p-8 shadow-2xl">
-              <div className="flex items-center gap-3 mb-6">
+            <div className="auth-panel-enter auth-panel-delay w-full bg-slate-900/85 backdrop-blur-2xl ring-1 ring-white/10 rounded-[2rem] p-6 sm:p-8 shadow-2xl">
+              <div className="auth-intro-item auth-intro-delay-1 flex items-center gap-3 mb-6">
                 <div className="p-2.5 rounded-2xl bg-lime-400/10 ring-1 ring-lime-300/20 text-lime-300">
                   <Dumbbell className="w-6 h-6" />
                 </div>
@@ -1361,7 +1361,7 @@ export default function App() {
                   <p className="text-[10px] font-bold text-slate-400 mt-0.5">Carlos Curinao · Performance</p>
                 </div>
               </div>
-              <div className="mb-6">
+              <div className="auth-intro-item auth-intro-delay-2 mb-6">
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
                   {authMode === 'login' ? 'Bienvenido de vuelta' : authMode === 'signup' ? 'Comienza tu progreso' : 'Recupera tu acceso'}
                 </h2>
@@ -1372,7 +1372,7 @@ export default function App() {
               </div>
 
               {authMode !== 'forgot' && (
-                <div className="grid grid-cols-2 gap-1.5 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10 mb-6">
+                <div className="auth-intro-item auth-intro-delay-3 grid grid-cols-2 gap-1.5 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10 mb-6">
                   <button
                     type="button"
                     onClick={() => { setAuthMode('login'); setAuthError(null); setAuthMessage(null); }}
@@ -1408,7 +1408,7 @@ export default function App() {
                 </div>
               )}
 
-              <form onSubmit={handleAuth} className="space-y-4">
+              <form onSubmit={handleAuth} className="auth-intro-item auth-intro-delay-4 space-y-4">
                 {authMode === 'signup' && (
                   <>
                     <div>
