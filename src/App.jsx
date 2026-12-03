@@ -2328,6 +2328,8 @@ function CoachDashboard({ session, profile, notify }) {
 
   const [dirModo, setDirModo] = useState('unica');
   const [dirAlumnoId, setDirAlumnoId] = useState('');
+  const [dirAlumnoIds, setDirAlumnoIds] = useState([]);
+  const [dirAlumnoBusqueda, setDirAlumnoBusqueda] = useState('');
   const [dirNombreExterno, setDirNombreExterno] = useState('');
   const [dirEmailExterno, setDirEmailExterno] = useState('');
   const [dirTelefonoExterno, setDirTelefonoExterno] = useState('');
@@ -2338,6 +2340,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [dirFechaInicio, setDirFechaInicio] = useState('');
   const [dirFechaFin, setDirFechaFin] = useState('');
   const [dirDias, setDirDias] = useState([1, 3, 5]);
+  const [dirSemanasMes, setDirSemanasMes] = useState([1, 2, 3, 4, 5, 6]);
   const [dirModalidad, setDirModalidad] = useState('Presencial');
   const [dirUbicacion, setDirUbicacion] = useState('Gimnasio Edificio');
 
@@ -2562,6 +2565,26 @@ function CoachDashboard({ session, profile, notify }) {
     setDirDias((prev) => prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]);
   };
 
+  const toggleSemanaMesAsignacion = (semanaNum) => {
+    setDirSemanasMes((prev) => prev.includes(semanaNum)
+      ? prev.filter((semana) => semana !== semanaNum)
+      : [...prev, semanaNum].sort((a, b) => a - b));
+  };
+
+  const toggleAlumnoAsignacion = (alumnoId) => {
+    setDirAlumnoIds((prev) => prev.includes(alumnoId)
+      ? prev.filter((id) => id !== alumnoId)
+      : [...prev, alumnoId]);
+  };
+
+  const obtenerMinutosHora = (hora) => {
+    const [horas, minutos] = hora.split(':').map(Number);
+    return horas * 60 + minutos;
+  };
+
+  const formatearMinutosHora = (minutos) =>
+    `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+
   const agregarFechaAsignacion = () => {
     if (!dirFecha || !dirHoraInicio || !dirHoraFin) {
       return alert('Selecciona la fecha y el horario antes de agregar la clase.');
@@ -2581,8 +2604,8 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const agregarRangoFechasAsignacion = () => {
-    if (!dirFechaInicio || !dirFechaFin || dirDias.length === 0 || !dirHoraInicio || !dirHoraFin) {
-      return alert('Selecciona un período, al menos un día y un horario.');
+    if (!dirFechaInicio || !dirFechaFin || dirDias.length === 0 || dirSemanasMes.length === 0 || !dirHoraInicio || !dirHoraFin) {
+      return alert('Selecciona un período, al menos una semana, un día y un horario.');
     }
     if (dirFechaInicio < fechaLocalString()) {
       return alert('No puedes agregar clases en fechas pasadas.');
@@ -2598,7 +2621,10 @@ function CoachDashboard({ session, profile, notify }) {
     const cursor = new Date(`${dirFechaInicio}T12:00:00`);
     const limite = new Date(`${dirFechaFin}T12:00:00`);
     while (cursor <= limite) {
-      if (dirDias.includes(cursor.getDay())) {
+      const primerDiaMes = new Date(cursor.getFullYear(), cursor.getMonth(), 1).getDay();
+      const desplazamientoMes = (primerDiaMes + 6) % 7;
+      const semanaDelMes = Math.ceil((cursor.getDate() + desplazamientoMes) / 7);
+      if (dirDias.includes(cursor.getDay()) && dirSemanasMes.includes(semanaDelMes)) {
         nuevasFechas.push({
           fecha: fechaLocalString(cursor),
           hora_inicio: dirHoraInicio,
@@ -2706,9 +2732,14 @@ function CoachDashboard({ session, profile, notify }) {
     const esClienteExterno = dirAlumnoId === '__externo__';
     const emailExterno = dirEmailExterno.trim().toLowerCase();
     const nombreExterno = dirNombreExterno.trim();
-    if (!dirAlumnoId) return alert('Selecciona un atleta o un cliente sin cuenta.');
+    const alumnosSeleccionados = dirAlumnoIds
+      .map((alumnoId) => alumnos.find((alumno) => alumno.id === alumnoId))
+      .filter(Boolean);
     if (esClienteExterno && (!nombreExterno || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailExterno))) {
       return alert('Para agendar a un cliente sin cuenta, indica su nombre y un correo válido.');
+    }
+    if (!esClienteExterno && alumnosSeleccionados.length === 0) {
+      return alert('Selecciona al menos un alumno.');
     }
     if (esClienteExterno && alumnos.some((alumno) => alumno.email?.toLowerCase() === emailExterno)) {
       return alert('Ese correo ya tiene una cuenta. Selecciona al alumno registrado en la lista.');
@@ -2762,7 +2793,64 @@ function CoachDashboard({ session, profile, notify }) {
       `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`)
     );
 
-    const fechas = [...new Set(sesiones.map((s) => s.fecha))];
+    const asignaciones = esClienteExterno
+      ? [{ alumno: null, sesiones }]
+      : alumnosSeleccionados.map((alumno, index) => ({
+        alumno,
+        sesiones: sesiones.map((sesion) => {
+          const duracion = obtenerMinutosHora(sesion.hora_fin) - obtenerMinutosHora(sesion.hora_inicio);
+          const inicio = obtenerMinutosHora(sesion.hora_inicio) + index * duracion;
+          return {
+            ...sesion,
+            hora_inicio: formatearMinutosHora(inicio),
+            hora_fin: formatearMinutosHora(inicio + duracion)
+          };
+        })
+      }));
+
+    const agendaCompleta = asignaciones.flatMap((asignacion) =>
+      asignacion.sesiones.map((sesion) => ({
+        ...sesion,
+        nombreAlumno: asignacion.alumno?.nombre || nombreExterno
+      }))
+    ).sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`));
+    let fechaEnRevision = '';
+    let horaFinEnRevision = -1;
+    let nombreUltimaClaseEnRevision = '';
+    for (const sesion of agendaCompleta) {
+      const horaInicioMinutos = obtenerMinutosHora(sesion.hora_inicio);
+      const horaFinMinutos = obtenerMinutosHora(sesion.hora_fin);
+      if (horaFinMinutos > 24 * 60) {
+        return alert(`El horario del ${sesion.fecha} termina fuera del mismo día.`);
+      }
+      if (sesion.fecha !== fechaEnRevision) {
+        fechaEnRevision = sesion.fecha;
+        horaFinEnRevision = horaFinMinutos;
+        nombreUltimaClaseEnRevision = sesion.nombreAlumno;
+        continue;
+      }
+      if (horaInicioMinutos < horaFinEnRevision) {
+        return alert(`Las citas de ${nombreUltimaClaseEnRevision} y ${sesion.nombreAlumno} se superponen el ${sesion.fecha}.`);
+      }
+      if (horaFinMinutos > horaFinEnRevision) {
+        horaFinEnRevision = horaFinMinutos;
+        nombreUltimaClaseEnRevision = sesion.nombreAlumno;
+      }
+    }
+
+    const sesionesPorHorario = new Map();
+    for (const asignacion of asignaciones) {
+      for (const sesion of asignacion.sesiones) {
+        const key = `${sesion.fecha}_${sesion.hora_inicio}`;
+        if (sesionesPorHorario.has(key)) {
+          return alert(`Hay más de una clase a la misma hora el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+        }
+        sesionesPorHorario.set(key, sesion);
+      }
+    }
+
+    const sesionesAgendadas = [...sesionesPorHorario.values()];
+    const fechas = [...new Set(sesionesAgendadas.map((sesion) => sesion.fecha))];
     const { data: bloquesExistentes, error: errorBloques } = await supabase
       .from('disponibilidad')
       .select('id, fecha, hora_inicio, hora_fin, cupos_max')
@@ -2772,7 +2860,7 @@ function CoachDashboard({ session, profile, notify }) {
     const bloquesPorHorario = new Map();
     (bloquesExistentes || []).forEach((bloque) => {
       const key = `${bloque.fecha}_${bloque.hora_inicio?.slice(0, 5)}`;
-      if (!bloquesPorHorario.has(key)) bloquesPorHorario.set(key, bloque);
+      bloquesPorHorario.set(key, [...(bloquesPorHorario.get(key) || []), bloque]);
     });
 
     let reservasExistentes = [];
@@ -2796,27 +2884,49 @@ function CoachDashboard({ session, profile, notify }) {
         [...(reservaPorBloque.get(reserva.disponibilidad_id) || []), reserva]
       );
     });
+    const disponibilidadPorId = new Map((bloquesExistentes || []).map((bloque) => [bloque.id, bloque]));
 
-    for (const sesion of sesiones) {
-      const bloque = bloquesPorHorario.get(`${sesion.fecha}_${sesion.hora_inicio}`);
-      if (!bloque) continue;
-      if (bloque.hora_fin?.slice(0, 5) !== sesion.hora_fin) {
-        return alert(`Ya existe un horario con otra duración el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
-      }
-      const reservasBloque = reservaPorBloque.get(bloque.id) || [];
-      const reservasExternasBloque = reservasExternasExistentes.filter((reserva) => reserva.disponibilidad_id === bloque.id);
-      const yaAsignado = esClienteExterno
-        ? reservasExternasBloque.some((reserva) => reserva.email?.toLowerCase() === emailExterno)
-        : reservasBloque.some((reserva) => reserva.alumno_id === dirAlumnoId);
-      if (yaAsignado) {
-        return alert(`La persona ya tiene una clase agendada el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
-      }
-      if (reservasBloque.length + reservasExternasBloque.length >= (Number(bloque.cupos_max) || 1)) {
-        return alert(`No quedan cupos el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+    const bloqueElegidoPorHorario = new Map();
+    for (const asignacion of asignaciones) {
+      for (const sesion of asignacion.sesiones) {
+        const key = `${sesion.fecha}_${sesion.hora_inicio}`;
+        const bloques = bloquesPorHorario.get(key) || [];
+        const inicioRequerido = obtenerMinutosHora(sesion.hora_inicio);
+        const finRequerido = obtenerMinutosHora(sesion.hora_fin);
+        const seCruzaConUnaReserva = (reserva) => {
+          const bloqueReservado = disponibilidadPorId.get(reserva.disponibilidad_id);
+          if (!bloqueReservado || bloqueReservado.fecha !== sesion.fecha) return false;
+          const inicioReservado = obtenerMinutosHora(bloqueReservado.hora_inicio?.slice(0, 5));
+          const finReservado = obtenerMinutosHora(bloqueReservado.hora_fin?.slice(0, 5));
+          return inicioReservado < finRequerido && finReservado > inicioRequerido;
+        };
+        const reservaEnConflicto = esClienteExterno
+          ? reservasExternasExistentes.find((reserva) =>
+            reserva.email?.toLowerCase() === emailExterno && seCruzaConUnaReserva(reserva)
+          )
+          : reservasExistentes.find((reserva) =>
+            reserva.alumno_id === asignacion.alumno.id && seCruzaConUnaReserva(reserva)
+          );
+        if (reservaEnConflicto) {
+          return alert(`${asignacion.alumno?.nombre || nombreExterno} ya tiene una clase que se cruza el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+        }
+        if (bloques.length === 0) continue;
+        if (bloques.some((bloque) => bloque.hora_fin?.slice(0, 5) !== sesion.hora_fin)) {
+          return alert(`Ya existe un horario con otra duración el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+        }
+        const bloqueDisponible = bloques.find((bloque) => {
+          const reservasBloque = reservaPorBloque.get(bloque.id) || [];
+          const reservasExternasBloque = reservasExternasExistentes.filter((reserva) => reserva.disponibilidad_id === bloque.id);
+          return reservasBloque.length + reservasExternasBloque.length < (Number(bloque.cupos_max) || 1);
+        });
+        if (!bloqueDisponible) {
+          return alert(`No quedan cupos el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+        }
+        bloqueElegidoPorHorario.set(key, bloqueDisponible);
       }
     }
 
-    const bloquesNuevos = sesiones.filter(
+    const bloquesNuevos = sesionesAgendadas.filter(
       (s) => !bloquesPorHorario.has(`${s.fecha}_${s.hora_inicio}`)
     );
     let bloquesCreados = [];
@@ -2838,25 +2948,33 @@ function CoachDashboard({ session, profile, notify }) {
       bloquesCreados.map((b) => [`${b.fecha}_${b.hora_inicio?.slice(0, 5)}`, b])
     );
     const idPorHorario = new Map();
-    for (const sesion of sesiones) {
+    for (const sesion of sesionesAgendadas) {
       const key = `${sesion.fecha}_${sesion.hora_inicio}`;
-      const bloque = bloquesPorHorario.get(key) || bloquesNuevosPorHorario.get(key);
-      if (!bloque) return alert(`No se pudo confirmar el horario del ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+      const bloque = bloqueElegidoPorHorario.get(key) || bloquesNuevosPorHorario.get(key);
+      if (!bloque) {
+        const bloquesCreadosIds = bloquesCreados.map((item) => item.id);
+        const errorLimpieza = bloquesCreadosIds.length
+          ? (await supabase.from('disponibilidad').delete().in('id', bloquesCreadosIds)).error
+          : null;
+        return alert(`No se pudo confirmar el horario del ${sesion.fecha} a las ${sesion.hora_inicio}.${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
+      }
       idPorHorario.set(key, bloque.id);
     }
-    const nuevasReservas = sesiones.map((s) => ({
-      disponibilidad_id: idPorHorario.get(`${s.fecha}_${s.hora_inicio}`),
-      alumno_id: dirAlumnoId
-    }));
+    const nuevasReservas = esClienteExterno ? [] : asignaciones.flatMap((asignacion) =>
+      asignacion.sesiones.map((sesion) => ({
+        disponibilidad_id: idPorHorario.get(`${sesion.fecha}_${sesion.hora_inicio}`),
+        alumno_id: asignacion.alumno.id
+      }))
+    );
     const respuestaReserva = esClienteExterno
-      ? await supabase.from('reservas_externas').insert(sesiones.map((s) => ({
-        coach_id: session.user.id,
-        disponibilidad_id: idPorHorario.get(`${s.fecha}_${s.hora_inicio}`),
-        nombre: nombreExterno,
-        email: emailExterno,
-        telefono: dirTelefonoExterno.trim() || null,
-        recordatorio_15m_enviado: false
-      })))
+      ? await supabase.from('reservas_externas').insert(asignaciones[0].sesiones.map((sesion) => ({
+          coach_id: session.user.id,
+          disponibilidad_id: idPorHorario.get(`${sesion.fecha}_${sesion.hora_inicio}`),
+          nombre: nombreExterno,
+          email: emailExterno,
+          telefono: dirTelefonoExterno.trim() || null,
+          recordatorio_15m_enviado: false
+        })))
       : await supabase.from('reservas').insert(nuevasReservas);
     if (respuestaReserva.error) {
       const bloquesCreadosIds = bloquesCreados.map((bloque) => bloque.id);
@@ -2866,47 +2984,66 @@ function CoachDashboard({ session, profile, notify }) {
       return alert(`Error asignando las clases: ${respuestaReserva.error.message}${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
     }
 
-    const atletaObj = esClienteExterno
-      ? { nombre: nombreExterno, email: emailExterno, telefono: dirTelefonoExterno }
-      : alumnos.find((a) => a.id === dirAlumnoId);
-    const listaSesionesHtml = sesiones.map((s) =>
-      `<li><b>Fecha:</b> ${escapeHtml(formatFechaBonita(s.fecha))}<br/><b>Horario:</b> ${escapeHtml(s.hora_inicio)} - ${escapeHtml(s.hora_fin)}</li>`
-    ).join('');
-    const nombreAtleta = atletaObj?.nombre || 'Alumno';
-    const sesionesTexto = sesiones.length === 1 ? 'una clase' : `${sesiones.length} clases`;
-    const [emailsAlumnoNoEnviados, emailsCoachNoEnviados] = await Promise.all([
-      notificarAgenda([atletaObj?.email], {
+    const notificacionesAlumnos = await Promise.all(asignaciones.map((asignacion) => {
+      const alumno = asignacion.alumno || {
+        nombre: nombreExterno,
+        email: emailExterno,
+        telefono: dirTelefonoExterno
+      };
+      const sesionesTexto = asignacion.sesiones.length === 1
+        ? 'una clase agendada'
+        : `${asignacion.sesiones.length} clases agendadas`;
+      const listaSesionesHtml = asignacion.sesiones.map((sesion) =>
+        `<li><b>Fecha:</b> ${escapeHtml(formatFechaBonita(sesion.fecha))}<br/><b>Horario:</b> ${escapeHtml(sesion.hora_inicio)} - ${escapeHtml(sesion.hora_fin)}</li>`
+      ).join('');
+      return notificarAgenda([alumno.email], {
         subject: 'Clases programadas por tu coach • CC Athletics',
-        titulo: `¡Hola ${escapeHtml(nombreAtleta.split(' ')[0])}, tienes ${sesionesTexto} agendada${sesiones.length === 1 ? '' : 's'}!`,
+        titulo: `¡Hola ${escapeHtml((alumno.nombre || 'Alumno').split(' ')[0])}, tienes ${sesionesTexto}!`,
         cuerpoHtml: `
-          <p>El coach te ha programado ${sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
+          <p>El coach te ha programado ${asignacion.sesiones.length === 1 ? 'una clase' : 'estas clases'}:</p>
           <ul>${listaSesionesHtml}</ul>
           <p>💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
           📍 <b>Ubicación:</b> ${escapeHtml(dirUbicacion)}</p>
         `
-      }),
-      notificarAgenda([profile?.email || session.user.email], {
-        subject: 'Nueva clase programada • CC Athletics',
-        titulo: `¡Hola ${escapeHtml(profile?.nombre?.split(' ')[0] || 'Carlos')}! Tienes ${sesionesTexto} con ${escapeHtml(nombreAtleta)}.`,
-        cuerpoHtml: `
-          <p>Esta es la información de ${sesiones.length === 1 ? 'tu próxima clase' : 'tus próximas clases'}:</p>
-          <ul>${listaSesionesHtml}</ul>
-          <p>👤 <b>Alumno/a:</b> ${escapeHtml(nombreAtleta)}<br/>
-          ${atletaObj?.email ? `✉️ <b>Correo:</b> ${escapeHtml(atletaObj.email)}<br/>` : ''}
-          ${atletaObj?.telefono ? `📞 <b>Teléfono:</b> ${escapeHtml(atletaObj.telefono)}<br/>` : ''}
-          💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
+      });
+    }));
+
+    const listaAgendaCoachHtml = asignaciones.flatMap((asignacion) =>
+      asignacion.sesiones.map((sesion) =>
+        `<li><b>${escapeHtml(asignacion.alumno?.nombre || nombreExterno)}:</b> ${escapeHtml(formatFechaBonita(sesion.fecha))}, ${escapeHtml(sesion.hora_inicio)} - ${escapeHtml(sesion.hora_fin)}</li>`
+      )
+    ).join('');
+    const listaAlumnosCoachHtml = asignaciones.map((asignacion) => {
+      const alumno = asignacion.alumno || {
+        nombre: nombreExterno,
+        email: emailExterno,
+        telefono: dirTelefonoExterno
+      };
+      return `<li><b>${escapeHtml(alumno.nombre)}</b>${alumno.email ? `<br/>✉️ ${escapeHtml(alumno.email)}` : ''}${alumno.telefono ? `<br/>📞 ${escapeHtml(alumno.telefono)}` : ''}</li>`;
+    }).join('');
+    const cantidadClases = asignaciones.reduce((total, asignacion) => total + asignacion.sesiones.length, 0);
+    const emailCoachNoEnviados = await notificarAgenda([profile?.email || session.user.email], {
+      subject: 'Nuevas clases programadas • CC Athletics',
+      titulo: `¡Hola ${escapeHtml(profile?.nombre?.split(' ')[0] || 'Coach')}! Agendaste ${cantidadClases} ${cantidadClases === 1 ? 'clase' : 'clases'}.`,
+      cuerpoHtml: `
+          <p><b>Alumnos:</b></p>
+          <ul>${listaAlumnosCoachHtml}</ul>
+          <p><b>Resumen de las clases programadas:</b></p>
+          <ul>${listaAgendaCoachHtml}</ul>
+          <p>💻 <b>Modalidad:</b> ${escapeHtml(dirModalidad)}<br/>
           📍 <b>Ubicación:</b> ${escapeHtml(dirUbicacion)}</p>
         `
-      })
-    ]);
-    const emailsNoEnviados = [...emailsAlumnoNoEnviados, ...emailsCoachNoEnviados];
+    });
+    const emailsNoEnviados = [...notificacionesAlumnos.flat(), ...emailCoachNoEnviados];
 
     if (emailsNoEnviados.length) {
       alert(`Las clases quedaron agendadas, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
     } else {
-      notify(`✅ ¡${sesiones.length} ${sesiones.length === 1 ? 'clase agendada' : 'clases agendadas'} para ${atletaObj?.nombre || 'el atleta'}!`);
+      notify(`✅ ¡${cantidadClases} ${cantidadClases === 1 ? 'clase agendada' : 'clases agendadas'} para ${esClienteExterno ? nombreExterno : `${asignaciones.length} ${asignaciones.length === 1 ? 'alumno' : 'alumnos'}`}!`);
     }
     setDirAlumnoId('');
+    setDirAlumnoIds([]);
+    setDirAlumnoBusqueda('');
     setDirNombreExterno('');
     setDirEmailExterno('');
     setDirTelefonoExterno('');
@@ -4101,17 +4238,24 @@ function CoachDashboard({ session, profile, notify }) {
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="date" required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                  <input type="date" required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <label className="min-w-0 text-[11px] font-semibold text-slate-300">Fecha de inicio
+                    <input type="date" min={fechaLocalString()} required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
+                  </label>
+                  <label className="min-w-0 text-[11px] font-semibold text-slate-300">Fecha de término
+                    <input type="date" min={recInicioFecha || fechaLocalString()} required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
+                  </label>
                 </div>
                 {/* SELECTOR DE DÍAS REDISEÑADO CON GRILLA Y TEMA ACTIVO */}
-                <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10">
+                <fieldset className="min-w-0 space-y-1.5">
+                  <legend className="text-[11px] font-semibold text-slate-300">Días disponibles para agendar</legend>
+                  <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10">
                   {diasSemanaLabels.map((d) => (
                     <button
                       key={d.num}
                       type="button"
                       onClick={() => toggleDiaRecurrente(d.num)}
+                      aria-pressed={recDias.includes(d.num)}
                       className={`py-2 rounded-xl text-xs font-black transition-all ${
                         recDias.includes(d.num)
                           ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-md`
@@ -4121,23 +4265,36 @@ function CoachDashboard({ session, profile, notify }) {
                       {d.label}
                     </button>
                   ))}
-                </div>
+                  </div>
+                </fieldset>
                 <div className="grid grid-cols-3 gap-2">
-                  <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
-                  <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
-                  <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white">
-                    <option value={60} className="bg-slate-950 text-white">60m</option>
-                    <option value={45} className="bg-slate-950 text-white">45m</option>
-                  </select>
+                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Hora de inicio
+                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                  </label>
+                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Hora de término
+                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
+                  </label>
+                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Duración
+                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white">
+                      <option value={60} className="bg-slate-950 text-white">60m</option>
+                      <option value={45} className="bg-slate-950 text-white">45m</option>
+                    </select>
+                  </label>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                    <option value="Presencial" className="bg-slate-950 text-white">📍 Presencial</option>
-                    <option value="Online" className="bg-slate-950 text-white">💻 Online</option>
-                  </select>
-                  <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} placeholder="Cupos máx" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Modalidad
+                    <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                      <option value="Presencial" className="bg-slate-950 text-white">📍 Presencial</option>
+                      <option value="Online" className="bg-slate-950 text-white">💻 Online</option>
+                    </select>
+                  </label>
+                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Cupos por clase
+                    <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                  </label>
                 </div>
-                <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} placeholder="Ubicación o enlace" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                <label className="block text-[10px] font-semibold text-slate-300">Ubicación o enlace
+                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
+                </label>
                 <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>Publicar Semana</button>
               </form>
             </div>
@@ -4146,14 +4303,73 @@ function CoachDashboard({ session, profile, notify }) {
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa de Clases
               </h3>
-              <p className="text-xs text-slate-400">Agenda una clase, una repetición semanal o varias fechas para un alumno o un cliente externo.</p>
+              <p className="text-xs text-slate-400">Agenda clases puntuales o un recorrido mensual. Si eliges varios alumnos, se asignan citas individuales consecutivas.</p>
 
               <form onSubmit={asignarClaseDirectaCoach} className="min-w-0 space-y-3">
-                <select value={dirAlumnoId} onChange={(e) => setDirAlumnoId(e.target.value)} required className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                  <option value="" className="bg-slate-950 text-white">-- Alumno o cliente --</option>
-                  {alumnos.map(a => <option key={a.id} value={a.id} className="bg-slate-950 text-white">{a.nombre}</option>)}
-                  <option value="__externo__" className="bg-slate-950 text-white">Cliente sin cuenta</option>
-                </select>
+                <label className="block text-[11px] font-semibold text-slate-300">Tipo de cliente
+                  <select value={dirAlumnoId === '__externo__' ? '__externo__' : 'alumnos'} onChange={(e) => {
+                    const esExterno = e.target.value === '__externo__';
+                    setDirAlumnoId(esExterno ? '__externo__' : '');
+                    if (esExterno) {
+                      setDirAlumnoIds([]);
+                      setDirAlumnoBusqueda('');
+                    }
+                  }} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+                    <option value="alumnos" className="bg-slate-950 text-white">Alumnos registrados</option>
+                    <option value="__externo__" className="bg-slate-950 text-white">Cliente sin cuenta</option>
+                  </select>
+                </label>
+                {dirAlumnoId !== '__externo__' && (
+                  <div className="min-w-0 space-y-2 rounded-xl bg-slate-950/70 p-3 ring-1 ring-white/10">
+                    <label className="block text-[11px] font-semibold text-slate-300">
+                      Alumnos · {dirAlumnoIds.length} {dirAlumnoIds.length === 1 ? 'seleccionado' : 'seleccionados'}
+                      <input type="search" value={dirAlumnoBusqueda} onChange={(e) => setDirAlumnoBusqueda(e.target.value)} placeholder="Buscar por nombre o correo" className="mt-1 w-full rounded-xl bg-slate-950 px-3 py-2.5 text-sm text-white ring-1 ring-white/10 placeholder:text-slate-500" />
+                    </label>
+                    {dirAlumnoIds.length > 0 && (
+                      <div role="group" aria-label="Alumnos seleccionados" className="flex flex-wrap gap-1.5">
+                        {dirAlumnoIds.map((id, index) => {
+                          const alumno = alumnos.find((item) => item.id === id);
+                          if (!alumno) return null;
+                          return (
+                            <button key={id} type="button" onClick={() => toggleAlumnoAsignacion(id)} aria-label={`Quitar a ${alumno.nombre} de la selección`} className="max-w-full truncate rounded-full bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold text-cyan-200 ring-1 ring-cyan-400/20">
+                              {index + 1}. {alumno.nombre} · Quitar
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="max-h-48 space-y-1 overflow-y-auto overscroll-contain">
+                      {alumnos
+                        .filter((alumno) => `${alumno.nombre || ''} ${alumno.email || ''}`.toLocaleLowerCase().includes(dirAlumnoBusqueda.trim().toLocaleLowerCase()))
+                        .map((alumno) => (
+                          <label key={alumno.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-slate-200 hover:bg-white/5">
+                            <input type="checkbox" checked={dirAlumnoIds.includes(alumno.id)} onChange={() => toggleAlumnoAsignacion(alumno.id)} className="h-4 w-4 shrink-0 accent-cyan-400" />
+                            <span className="min-w-0 truncate">{alumno.nombre}</span>
+                          </label>
+                        ))}
+                      {alumnos.length === 0 && <p className="px-2 py-3 text-xs text-slate-400">No hay alumnos registrados.</p>}
+                      {alumnos.length > 0 && !alumnos.some((alumno) => `${alumno.nombre || ''} ${alumno.email || ''}`.toLocaleLowerCase().includes(dirAlumnoBusqueda.trim().toLocaleLowerCase())) && (
+                        <p className="px-2 py-3 text-xs text-slate-400">No hay alumnos que coincidan con la búsqueda.</p>
+                      )}
+                    </div>
+                    {dirAlumnoIds.length > 1 && dirHoraFin > dirHoraInicio && (
+                      <div className="rounded-lg bg-cyan-500/10 p-2.5 text-[11px] text-cyan-100 ring-1 ring-cyan-400/20">
+                        <p className="font-bold">Sesiones individuales consecutivas · {obtenerMinutosHora(dirHoraFin) - obtenerMinutosHora(dirHoraInicio)} min cada una</p>
+                        {dirModo === 'fechas' ? (
+                          <p className="mt-1">Orden: {dirAlumnoIds.map((id) => alumnos.find((alumno) => alumno.id === id)?.nombre).filter(Boolean).join(' → ')}</p>
+                        ) : (
+                          <ol className="mt-1 space-y-0.5">
+                            {dirAlumnoIds.map((id) => alumnos.find((alumno) => alumno.id === id)).filter(Boolean).map((alumno, index) => {
+                              const duracion = obtenerMinutosHora(dirHoraFin) - obtenerMinutosHora(dirHoraInicio);
+                              const inicio = obtenerMinutosHora(dirHoraInicio) + index * duracion;
+                              return <li key={alumno.id}>{index + 1}. {alumno.nombre} · {formatearMinutosHora(inicio)} - {formatearMinutosHora(inicio + duracion)}</li>;
+                            })}
+                          </ol>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {dirAlumnoId === '__externo__' && (
                   <div className="grid grid-cols-1 gap-2 rounded-xl bg-slate-950/70 p-3 ring-1 ring-cyan-500/20 sm:grid-cols-2">
                     <input type="text" required value={dirNombreExterno} onChange={(e) => setDirNombreExterno(e.target.value)} placeholder="Nombre del cliente" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10" />
@@ -4238,7 +4454,7 @@ function CoachDashboard({ session, profile, notify }) {
                     <div className="space-y-2 border-t border-white/10 pt-3">
                       <div>
                         <p className="text-xs font-bold text-slate-200">Añadir por período</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Elige el rango y los días para agregar varias clases de una vez.</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Elige un rango, las semanas del mes y los días. También puedes agregar fechas exactas arriba.</p>
                       </div>
                       <div className="grid min-w-0 grid-cols-2 gap-2">
                         <label className="min-w-0 text-[10px] text-slate-400">Desde
@@ -4248,19 +4464,40 @@ function CoachDashboard({ session, profile, notify }) {
                           <input type="date" min={dirFechaInicio || fechaLocalString()} value={dirFechaFin} onChange={(e) => setDirFechaFin(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
                         </label>
                       </div>
-                      <div className="grid grid-cols-7 gap-1 rounded-xl bg-slate-950 p-1 ring-1 ring-white/10">
-                        {diasSemanaLabels.map((dia) => (
+                      <fieldset className="space-y-1.5">
+                        <legend className="text-[10px] font-semibold text-slate-300">Semanas del mes (lunes a domingo)</legend>
+                        <div className="grid grid-cols-6 gap-1">
+                        {[1, 2, 3, 4, 5, 6].map((semana) => (
                           <button
-                            key={dia.num}
+                            key={semana}
                             type="button"
-                            onClick={() => toggleDiaAsignacion(dia.num)}
-                            aria-pressed={dirDias.includes(dia.num)}
-                            className={`min-w-0 rounded-lg py-2.5 text-[10px] font-black ${dirDias.includes(dia.num) ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                            onClick={() => toggleSemanaMesAsignacion(semana)}
+                            aria-label={`Semana ${semana} de cada mes`}
+                            aria-pressed={dirSemanasMes.includes(semana)}
+                            className={`min-w-0 rounded-lg py-2.5 text-xs font-black ${dirSemanasMes.includes(semana) ? 'bg-cyan-500 text-slate-950' : 'bg-slate-950 text-slate-400 ring-1 ring-white/10'}`}
                           >
-                            {dia.label}
+                            {semana}
                           </button>
                         ))}
-                      </div>
+                        </div>
+                      </fieldset>
+                      <p className="text-[10px] text-slate-500">Si eliges varios meses, el número de semana se repite en cada mes.</p>
+                      <fieldset className="space-y-1.5">
+                        <legend className="text-[10px] font-semibold text-slate-300">Días de la semana</legend>
+                        <div className="grid grid-cols-7 gap-1 rounded-xl bg-slate-950 p-1 ring-1 ring-white/10">
+                          {diasSemanaLabels.map((dia) => (
+                            <button
+                              key={dia.num}
+                              type="button"
+                              onClick={() => toggleDiaAsignacion(dia.num)}
+                              aria-pressed={dirDias.includes(dia.num)}
+                              className={`min-w-0 rounded-lg py-2.5 text-[10px] font-black ${dirDias.includes(dia.num) ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                            >
+                              {dia.label}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
                       <button type="button" onClick={agregarRangoFechasAsignacion} className="min-h-11 w-full rounded-xl bg-cyan-500/15 px-4 text-xs font-bold text-cyan-300 ring-1 ring-cyan-500/30">
                         Agregar días seleccionados del período
                       </button>
@@ -4294,10 +4531,18 @@ function CoachDashboard({ session, profile, notify }) {
                   <input type="text" required value={dirUbicacion} onChange={(e) => setDirUbicacion(e.target.value)} placeholder="Ubicación (Ej. Gimnasio Ñuñoa / Zoom)" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </div>
 
-                <button type="submit" disabled={dirModo === 'fechas' && dirFechas.length === 0} className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+                <button
+                  type="submit"
+                  disabled={(dirAlumnoId !== '__externo__' && dirAlumnoIds.length === 0) || (dirModo === 'fechas' && dirFechas.length === 0)}
+                  className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                >
                   {dirModo === 'fechas' && dirFechas.length === 0
                     ? 'Agrega fechas para continuar'
-                    : `Agendar ${dirModo === 'semanal' ? 'clases semanales' : dirModo === 'fechas' ? `${dirFechas.length} clases` : 'clase'} y Notificar`}
+                    : dirAlumnoId !== '__externo__' && dirAlumnoIds.length === 0
+                      ? 'Selecciona al menos un alumno'
+                      : dirModo === 'semanal'
+                        ? `Agendar recorrido semanal para ${dirAlumnoId === '__externo__' ? 'el cliente' : `${dirAlumnoIds.length} ${dirAlumnoIds.length === 1 ? 'alumno' : 'alumnos'}`} y notificar`
+                        : `Agendar ${dirModo === 'fechas' ? dirFechas.length * (dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length) : dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length} ${dirModo === 'fechas' ? 'clases' : dirAlumnoId === '__externo__' || dirAlumnoIds.length === 1 ? 'clase' : 'clases'} y notificar`}
                 </button>
               </form>
             </div>
