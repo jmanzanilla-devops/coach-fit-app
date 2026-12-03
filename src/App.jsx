@@ -63,7 +63,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const APP_VERSION = 'v3.4.0 PRO';
+const APP_VERSION = 'v3.5.0 PRO';
 
 // CONFIGURACIÓN DE PALETAS DE COLORES REACTIVAS
 const TEMAS = {
@@ -119,6 +119,7 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
   const colorBorde = esAlerta ? '#f43f5e' : '#10b981';
   const colorBadge = esAlerta ? 'rgba(244,63,94,0.15)' : 'rgba(16,185,129,0.15)';
   const colorTextoBadge = esAlerta ? '#fb7185' : '#34d399';
+  const URL_PLATAFORMA = 'https://cc-athletics.vercel.app';
 
   const html = `
     <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#030712;color:#f8fafc;padding:32px 16px;border-radius:24px;">
@@ -138,13 +139,13 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
             ${cuerpoHtml}
           </div>
           <div style="margin-top:24px;text-align:center;">
-            <a href="https://cc-athletics.vercel.app" style="display:inline-block;background:linear-gradient(135deg, #10b981 0%, #06b6d4 100%);color:#020617;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:1px;padding:12px 24px;border-radius:14px;text-decoration:none;box-shadow:0 8px 20px rgba(16,185,129,0.3);">
+            <a href="${URL_PLATAFORMA}" style="display:inline-block;background:linear-gradient(135deg, #10b981 0%, #06b6d4 100%);color:#020617;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:1px;padding:12px 24px;border-radius:14px;text-decoration:none;box-shadow:0 8px 20px rgba(16,185,129,0.3);">
               Abrir Plataforma
             </a>
           </div>
         </div>
         <div style="background:#020617;padding:16px 28px;border-top:1px solid rgba(255,255,255,0.04);text-align:center;">
-          <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este correo es meramente informativo. Por favor no respondas a esta casilla ya que no se encuentra monitoreada.</p>
+          <p style="margin:0;font-size:11px;color:#64748b;font-weight:600;">Este correo es meramente informativo. Por favor no respondas a esta casilla.</p>
         </div>
       </div>
     </div>
@@ -154,7 +155,7 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
     const { error } = await supabase.functions.invoke('resend-email', {
       body: { to, subject, html }
     });
-    if (error) console.error('Error enviando correo con Brevo:', error.message);
+    if (error) console.error('Error enviando correo:', error.message);
   } catch (err) {
     console.error('Excepción al invocar función de correo:', err);
   }
@@ -517,7 +518,7 @@ function HelpModal({ isOpen, onClose }) {
           </div>
           <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4 space-y-1">
             <h4 className="font-bold text-white text-sm">🏆 Clases Completadas del Mes</h4>
-            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo, ideal para el seguimiento de constancia.</p>
+            <p>El contador principal solo contabiliza aquellas sesiones que ya se han llevado a cabo.</p>
           </div>
         </div>
         <button onClick={onClose} className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-all">¡Entendido!</button>
@@ -626,6 +627,66 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify }) {
             </button>
           </form>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------------------------------
+// MODAL DE CANCELACIÓN CON MOTIVO Y REPOSICIÓN (Para el Coach)
+// ----------------------------------------------------
+function CoachCancelModal({ isOpen, onClose, reserva, onConfirm }) {
+  const [motivo, setMotivo] = useState('');
+  const [reposicion, setReposicion] = useState('');
+
+  if (!isOpen || !reserva) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onConfirm(motivo, reposicion);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+        <h3 className="text-lg font-black text-white flex items-center gap-2">
+          <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Sesión de Atleta
+        </h3>
+        <p className="text-xs text-slate-300">
+          Redacta el motivo y la nota de reposición para <strong className="text-white">{reserva.profiles?.nombre}</strong>.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo de Cancelación</label>
+            <input
+              type="text"
+              required
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Ej. Imprevisto médico, ajuste de horario"
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Detalle de Reposición / Reprogramación</label>
+            <textarea
+              rows="3"
+              required
+              value={reposicion}
+              onChange={(e) => setReposicion(e.target.value)}
+              placeholder="Ej. La clase se repondrá este jueves a las 10:00 o te escribiré para coordinar."
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" className="flex-1 bg-rose-500 hover:bg-rose-400 text-white font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
+              Confirmar y Enviar Aviso
+            </button>
+            <button type="button" onClick={onClose} className="px-4 py-3 bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
+              Volver
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
@@ -1675,8 +1736,6 @@ function CoachDashboard({ session, profile, notify }) {
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
-  const [motivoCancelacion, setMotivoCancelacion] = useState('');
-  const [infoReposicion, setInfoReposicion] = useState('');
 
   const subgruposTrenSuperior = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Core / Abdomen'];
   const subgruposTrenInferior = ['Cuádriceps', 'Isquiotibiales (Femorales)', 'Glúteos', 'Pantorrillas'];
@@ -1853,13 +1912,10 @@ function CoachDashboard({ session, profile, notify }) {
 
   const iniciarCancelacionReservaCoach = (r) => {
     setReservaACancelar(r);
-    setMotivoCancelacion('');
-    setInfoReposicion('');
     setCancelModalOpen(true);
   };
 
-  const confirmarCancelacionReservaCoach = async (e) => {
-    e.preventDefault();
+  const confirmarCancelacionReservaCoach = async (motivo, reposicion) => {
     if (!reservaACancelar) return;
 
     const correoAlumno = reservaACancelar.profiles?.email;
@@ -1881,8 +1937,8 @@ function CoachDashboard({ session, profile, notify }) {
           <p>El coach Carlos Curinao ha cancelado la sesión agendada:</p>
           <p>📅 <b>Fecha:</b> ${formatFechaBonita(fechaClase)}<br/>
           🕒 <b>Horario:</b> ${horaClase || ''}</p>
-          <p><b>Motivo:</b> ${motivoCancelacion || 'No especificado'}</p>
-          <p><b>Reposición / Reprogramación:</b> ${infoReposicion || 'Carlos se comunicará contigo pronto para coordinar la nueva fecha.'}</p>
+          <p><b>Motivo:</b> ${motivo || 'No especificado'}</p>
+          <p><b>Reposición / Reprogramación:</b> ${reposicion || 'Carlos se comunicará contigo pronto para coordinar la nueva fecha.'}</p>
         `,
         esAlerta: true
       });
@@ -2022,50 +2078,12 @@ function CoachDashboard({ session, profile, notify }) {
 
   return (
     <div className="space-y-6">
-      {cancelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-          <div className="max-w-md w-full bg-slate-900 ring-1 ring-rose-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-black text-white flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-400" /> Cancelar Sesión de Atleta
-            </h3>
-            <p className="text-xs text-slate-300">
-              Redacta el motivo y la nota de reposición para <strong className="text-white">{reservaACancelar?.profiles?.nombre}</strong>.
-            </p>
-            <form onSubmit={confirmarCancelacionReservaCoach} className="space-y-3">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo de Cancelación</label>
-                <input
-                  type="text"
-                  required
-                  value={motivoCancelacion}
-                  onChange={(e) => setMotivoCancelacion(e.target.value)}
-                  placeholder="Ej. Imprevisto médico, ajuste de horario"
-                  className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Detalle de Reposición / Reprogramación</label>
-                <textarea
-                  rows="3"
-                  required
-                  value={infoReposicion}
-                  onChange={(e) => setInfoReposicion(e.target.value)}
-                  placeholder="Ej. Te escribiré por WhatsApp para reagendar este jueves."
-                  className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
-                />
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button type="submit" className="flex-1 bg-rose-500 hover:bg-rose-400 text-white font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
-                  Confirmar y Notificar
-                </button>
-                <button type="button" onClick={() => setCancelModalOpen(false)} className="px-4 py-3 bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
-                  Volver
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <CoachCancelModal
+        isOpen={cancelModalOpen}
+        onClose={() => setCancelModalOpen(false)}
+        reserva={reservaACancelar}
+        onConfirm={confirmarCancelacionReservaCoach}
+      />
 
       {agendaVacia && (
         <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 ring-1 ring-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
@@ -2315,7 +2333,7 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
             <h2 className="text-lg font-black mb-4 text-white">Bloques Activos ({disponibilidad.length})</h2>
             <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
-              {disponibilidad.map((d) => (
+              {disponibilidad.main?.map((d) => null) || disponibilidad.map((d) => (
                 <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
@@ -2354,9 +2372,9 @@ function CoachDashboard({ session, profile, notify }) {
                 </select>
                 <input type="text" required placeholder="Ejercicio (Ej. Prensa 45°)" value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <div className="grid grid-cols-3 gap-2">
-                  <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
-                  <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" required placeholder="Series" value={series} onChange={(e) => setSeries(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" required placeholder="Reps" value={repeticiones} onChange={(e) => setRepeticiones(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
+                  <input type="number" step="0.5" required placeholder="Kg" value={pesoKg} onChange={(e) => setPesoKg(e.target.value)} className="bg-slate-950 ring-1 ring-white/10 rounded-2xl px-3 py-3 text-sm text-white" />
                 </div>
                 <input type="text" placeholder="Nota técnica (opcional)" value={notasTecnicas} onChange={(e) => setNotasTecnicas(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white" />
                 <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>
