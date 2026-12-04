@@ -67,6 +67,44 @@ function appAlert(message, type) {
   else window.alert(msg);
 }
 
+// Tarjetas "esqueleto" que se muestran mientras llegan los datos de Supabase.
+function SkeletonList({ rows = 3, label = 'Cargando…' }) {
+  return (
+    <div className="space-y-3" role="status" aria-live="polite" aria-label={label}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex-1 space-y-2">
+            <div className="h-4 w-2/3 rounded bg-slate-800" />
+            <div className="h-3 w-1/2 rounded bg-slate-800/70" />
+          </div>
+          <div className="h-8 w-20 rounded-xl bg-slate-800" />
+        </div>
+      ))}
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+// Estado vacío con mensaje claro y, opcionalmente, un botón de acción.
+function EmptyState({ icon: Icon, title, description, actionLabel, onAction }) {
+  return (
+    <div className="text-center py-10 px-4 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
+      {Icon && <Icon className="w-9 h-9 text-slate-600 mx-auto mb-2" />}
+      <p className="text-sm font-bold text-slate-300">{title}</p>
+      {description && <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">{description}</p>}
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 px-4 py-2.5 min-h-[44px] bg-white/10 hover:bg-white/15 text-white text-xs font-black rounded-xl ring-1 ring-white/10 active:scale-95 transition-all"
+        >
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
 const APP_VERSION = 'v3.13.0 PRO';
 const COACH_INSTAGRAM_URL = 'https://www.instagram.com/carloscurinao_/';
 
@@ -5104,6 +5142,7 @@ function StudentDashboard({ session, profile, notify }) {
   const [resenasClases, setResenasClases] = useState([]);
   const [claseHistorialSeleccionada, setClaseHistorialSeleccionada] = useState(null);
   const [datosFeedbackCargados, setDatosFeedbackCargados] = useState(false);
+  const [cargandoDatos, setCargandoDatos] = useState(true);
   const intentosAvisoFeedbackRef = useRef(new Map());
 
   // Estado para el Temporizador en Vivo (Countdown)
@@ -5146,6 +5185,7 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
     if (notas) setMisNotas(notas);
+    setCargandoDatos(false);
 
   }, [session.user.id]);
 
@@ -5562,11 +5602,16 @@ function StudentDashboard({ session, profile, notify }) {
       {activeTab === 'mis-reservas' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
           <h3 className="text-lg font-black mb-4 text-white">Mis Clases</h3>
-          {reservasProximas.length === 0 && reservasFinalizadas.length === 0 ? (
-            <div className="text-center py-14 bg-slate-950/60 rounded-3xl ring-1 ring-white/5">
-              <Calendar className="w-9 h-9 text-slate-600 mx-auto mb-2" />
-              <p className="text-sm font-bold text-slate-300">No tienes clases agendadas</p>
-            </div>
+          {cargandoDatos ? (
+            <SkeletonList rows={3} label="Cargando tus clases…" />
+          ) : reservasProximas.length === 0 && reservasFinalizadas.length === 0 ? (
+            <EmptyState
+              icon={Calendar}
+              title="No tienes clases agendadas"
+              description="Tu coach agenda tus clases. Escríbele por el chat para coordinar tu próximo entrenamiento."
+              actionLabel="Escribir a mi coach"
+              onAction={() => setActiveTab('chat')}
+            />
           ) : (
             <div className="space-y-6">
               <section className="space-y-3">
@@ -5654,8 +5699,16 @@ function StudentDashboard({ session, profile, notify }) {
               <h3 className="text-lg font-black text-white">Entrenamientos indicados por tu coach</h3>
               <p className="text-xs text-slate-400 mt-1">Las cargas planificadas no cuentan como récord. Registra el resultado real al completar cada ejercicio.</p>
             </div>
-            {misEntrenamientos.length === 0 ? (
-              <p className="text-xs text-slate-400 bg-slate-950/60 rounded-2xl p-4">Tu coach todavía no te ha asignado entrenamientos.</p>
+            {cargandoDatos ? (
+              <SkeletonList rows={2} label="Cargando tus entrenamientos…" />
+            ) : misEntrenamientos.length === 0 ? (
+              <EmptyState
+                icon={Dumbbell}
+                title="Aún no tienes entrenamientos asignados"
+                description="Cuando tu coach te asigne una rutina aparecerá aquí para que registres tus resultados."
+                actionLabel="Escribir a mi coach"
+                onAction={() => setActiveTab('chat')}
+              />
             ) : (
               <div className="space-y-2.5">
                 {misEntrenamientos.map((plan) => {
@@ -5683,8 +5736,14 @@ function StudentDashboard({ session, profile, notify }) {
           {miHistorial.length > 0 && <ProgressChart records={miHistorial} tema={temaActual} />}
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
             <h3 className="text-lg font-black mb-4 text-white">Mi Historial de Levantamientos</h3>
-            {miHistorial.length === 0 ? (
-              <p className="text-xs text-slate-400">Tu coach registrará tus marcas pronto.</p>
+            {cargandoDatos ? (
+              <SkeletonList rows={2} label="Cargando tu historial…" />
+            ) : miHistorial.length === 0 ? (
+              <EmptyState
+                icon={TrendingUp}
+                title="Todavía no hay marcas registradas"
+                description="Registra el resultado real de tus entrenamientos y aquí verás tu progreso."
+              />
             ) : (
               <div className="space-y-3">
                 {miHistorial.map((h) => (
