@@ -5470,9 +5470,13 @@ function StudentDashboard({ session, profile, notify }) {
     }
   })();
 
+  const entrenamientosPendientes = misEntrenamientos.filter(
+    (plan) => !miHistorial.some((registro) => registro.entrenamiento_asignado_id === plan.id)
+  ).length;
+
   const tabs = [
     { id: 'mis-reservas', label: 'Mis Clases', icon: CheckCircle2, badge: reservasProximas.length },
-    { id: 'progreso', label: 'Progreso', icon: TrendingUp },
+    { id: 'progreso', label: 'Progreso', icon: TrendingUp, badge: entrenamientosPendientes },
     { id: 'coach', label: 'Tu coach', icon: UserCheck },
     { id: 'notas', label: 'Avisos', icon: Bell, badge: misNotas.length }
   ];
@@ -5530,9 +5534,24 @@ function StudentDashboard({ session, profile, notify }) {
               <span>{mensajeCampanita}</span>
             </p>
             {tiempoRestante && (
-              <div className="inline-flex items-center gap-2 bg-amber-500/15 ring-1 ring-amber-500/30 px-3.5 py-1.5 rounded-2xl mt-1">
-                <Timer className="w-4 h-4 text-amber-400 animate-pulse" />
-                <span className="text-xs font-black text-amber-300">Falta: {tiempoRestante}</span>
+              <div className="inline-flex items-center gap-3 bg-amber-500/15 ring-1 ring-amber-500/30 px-4 py-2.5 rounded-2xl mt-1">
+                <Timer className="w-5 h-5 text-amber-400 animate-pulse" />
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-200/80">Próxima clase en</p>
+                  <p role="timer" className="text-xl sm:text-2xl font-black text-amber-300 tabular-nums leading-tight">{tiempoRestante}</p>
+                </div>
+              </div>
+            )}
+            {entrenamientosPendientes > 0 && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('progreso')}
+                  className={`mt-2 inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r ${temaActual.gradient} text-slate-950 text-xs font-black shadow-lg active:scale-95 transition-all`}
+                >
+                  <Dumbbell className="w-4 h-4" />
+                  Registrar entrenamiento pendiente ({entrenamientosPendientes})
+                </button>
               </div>
             )}
           </div>
@@ -5540,11 +5559,11 @@ function StudentDashboard({ session, profile, notify }) {
           <div className="grid shrink-0 grid-cols-2 gap-3">
             <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-center backdrop-blur-sm">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-300">Clases agendadas</p>
-              <p className="text-xl font-black text-white mt-0.5">{reservasProximas.length}</p>
+              <p className="text-xl font-black text-white mt-0.5 tabular-nums">{reservasProximas.length}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-center backdrop-blur-sm">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-center gap-1"><Award className="w-3.5 h-3.5 text-amber-400" /> Clases del mes</p>
-              <p className={`text-xl font-black ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
+              <p className={`text-xl font-black tabular-nums ${temaActual.textPrimary} mt-0.5`}>{clasesDelMes}</p>
             </div>
           </div>
         </div>
@@ -5581,7 +5600,7 @@ function StudentDashboard({ session, profile, notify }) {
               key={t.id}
               onClick={() => setActiveTab(t.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center rounded-2xl py-2 transition-all ${
+              className={`flex flex-col items-center justify-center min-h-[56px] rounded-2xl py-2 transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime-300 ${
                 active ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg` : 'text-slate-300'
               }`}
             >
@@ -5753,7 +5772,7 @@ function StudentDashboard({ session, profile, notify }) {
                         <p className={`font-black ${temaActual.textPrimary}`}>{h.ejercicio}</p>
                         <p className="text-xs text-slate-400">{h.fecha} • {h.series}x{h.repeticiones} • RPE {h.rpe}</p>
                       </div>
-                      <span className="text-lg font-black text-white">{h.peso_kg} kg</span>
+                      <span className="text-lg font-black text-white tabular-nums">{h.peso_kg} kg</span>
                     </div>
 
                     {editandoFeedbackId === h.id ? (
