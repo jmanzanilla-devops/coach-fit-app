@@ -57,6 +57,16 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+// Puente de notificaciones: el componente raíz registra aquí su `notify` para que
+// cualquier subcomponente pueda mostrar un toast no bloqueante en lugar de alert().
+let toastBridge = null;
+function appAlert(message, type) {
+  const msg = String(message ?? '');
+  const kind = type || (/no se pudo|no se pudieron|no se encontr|error/i.test(msg) ? 'error' : 'warning');
+  if (toastBridge) toastBridge(msg, kind);
+  else window.alert(msg);
+}
+
 const APP_VERSION = 'v3.13.0 PRO';
 const COACH_INSTAGRAM_URL = 'https://www.instagram.com/carloscurinao_/';
 
@@ -714,7 +724,7 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify, onSubmitted }) {
   const enviarResena = async (e) => {
     e.preventDefault();
     if (!claseFinalizada) {
-      alert('⚠️ No puedes valorar una clase que aún no ha finalizado.');
+      appAlert('⚠️ No puedes valorar una clase que aún no ha finalizado.');
       return;
     }
 
@@ -728,9 +738,9 @@ function ReviewModal({ isOpen, onClose, reserva, tema, notify, onSubmitted }) {
 
     if (error) {
       if (error.code === '23505') {
-        alert('Ya dejaste una reseña para esta clase.');
+        appAlert('Ya dejaste una reseña para esta clase.');
       } else {
-        alert('Error al guardar la reseña: ' + error.message);
+        appAlert('Error al guardar la reseña: ' + error.message);
       }
     } else {
       notify('⭐ ¡Gracias por tu valoración!');
@@ -1175,10 +1185,18 @@ export default function App() {
 
   const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
 
-  const notify = (msg, type = 'success') => {
+  const toastTimerRef = useRef(null);
+  const notify = useCallback((msg, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setGlobalToast({ msg, type });
-    setTimeout(() => setGlobalToast(null), 3500);
-  };
+    const duracion = 3500 + Math.min(String(msg).length * 30, 6500);
+    toastTimerRef.current = setTimeout(() => setGlobalToast(null), duracion);
+  }, []);
+
+  useEffect(() => {
+    toastBridge = notify;
+    return () => { toastBridge = null; };
+  }, [notify]);
 
   const fetchProfile = async (userId) => {
     try {
@@ -1590,14 +1608,35 @@ export default function App() {
         <div className="absolute -top-56 -left-40 h-[480px] w-[480px] rounded-full bg-lime-400/[0.07] blur-[140px]" />
         <div className="absolute top-[38rem] -right-48 h-[520px] w-[520px] rounded-full bg-orange-500/[0.05] blur-[150px]" />
       </div>
-      {globalToast && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ring-white/20 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold animate-fadeIn">
-          <div className={`w-6 h-6 rounded-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 flex items-center justify-center shrink-0`}>
-            <Check className="w-4 h-4 stroke-[3]" />
+      {globalToast && (() => {
+        const estilos = {
+          success: { Icon: Check, ring: 'ring-white/20', chip: `bg-gradient-to-r ${temaActual.gradient} text-slate-950` },
+          error: { Icon: AlertCircle, ring: 'ring-red-500/50', chip: 'bg-red-500 text-white' },
+          warning: { Icon: AlertTriangle, ring: 'ring-amber-500/50', chip: 'bg-amber-400 text-slate-950' },
+          info: { Icon: Info, ring: 'ring-sky-500/50', chip: 'bg-sky-500 text-white' }
+        };
+        const { Icon, ring, chip } = estilos[globalToast.type] || estilos.success;
+        return (
+          <div
+            role={globalToast.type === 'error' ? 'alert' : 'status'}
+            aria-live={globalToast.type === 'error' ? 'assertive' : 'polite'}
+            className={`fixed top-20 right-4 left-4 sm:left-auto sm:right-8 sm:max-w-md z-50 bg-slate-900/95 backdrop-blur-2xl ring-1 ${ring} text-white pl-4 pr-3 py-3.5 rounded-2xl shadow-2xl flex items-start gap-3 text-xs font-bold animate-fadeIn`}
+          >
+            <div className={`w-6 h-6 rounded-full ${chip} flex items-center justify-center shrink-0`}>
+              <Icon className="w-4 h-4 stroke-[3]" />
+            </div>
+            <span className="flex-1 whitespace-pre-line break-words pt-1">{globalToast.msg}</span>
+            <button
+              type="button"
+              aria-label="Cerrar notificación"
+              onClick={() => setGlobalToast(null)}
+              className="shrink-0 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <span>{globalToast.msg}</span>
-        </div>
-      )}
+        );
+      })()}
 
       {showInactivityWarning && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
@@ -1719,7 +1758,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       tema_color: temaColor
     }).eq('id', session.user.id);
 
-    if (error) alert(error.message);
+    if (error) appAlert(error.message);
     else { notify('¡Ficha y preferencias actualizadas!'); onUpdate(); }
   };
 
@@ -1732,7 +1771,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       setAvatar(await subirFotoPerfil(file, session.user.id));
       notify('Foto cargada. Guarda los cambios del perfil para aplicarla.');
     } catch (error) {
-      alert(error.message);
+      appAlert(error.message);
     } finally {
       setSubiendoFoto(false);
     }
@@ -1916,7 +1955,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
       setAlumnoSeleccionadoDetalle((previous) => ({ ...previous, avatar: avatarUrl }));
       onUpdated?.();
     } catch (error) {
-      alert(error.message);
+      appAlert(error.message);
     } finally {
       setSubiendoFoto(false);
     }
@@ -2045,7 +2084,7 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
 
   const handleFileUpload = async (e) => {
     e.preventDefault();
-    if (!archivo) return alert('Selecciona un archivo Excel o CSV primero.');
+    if (!archivo) return appAlert('Selecciona un archivo Excel o CSV primero.');
     setCargando(true);
 
     const reader = new FileReader();
@@ -2221,18 +2260,18 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
           setArchivo(null);
         }
         if (errors.length > 0) {
-          alert(`Se importaron ${total} registros. ${errors.length} fila(s) requieren revisión:\n\n${errors.slice(0, 8).join('\n')}${errors.length > 8 ? '\n…' : ''}`);
+          appAlert(`Se importaron ${total} registros. ${errors.length} fila(s) requieren revisión:\n\n${errors.slice(0, 8).join('\n')}${errors.length > 8 ? '\n…' : ''}`);
         } else if (total === 0) {
-          alert('El archivo no contenía filas válidas para importar.');
+          appAlert('El archivo no contenía filas válidas para importar.');
         }
       } catch (err) {
-        alert('Error procesando el archivo: ' + (err?.message || String(err)));
+        appAlert('Error procesando el archivo: ' + (err?.message || String(err)));
       } finally {
         setCargando(false);
       }
     };
     reader.onerror = () => {
-      alert('No se pudo leer el archivo seleccionado.');
+      appAlert('No se pudo leer el archivo seleccionado.');
       setCargando(false);
     };
     reader.readAsArrayBuffer(archivo);
@@ -2422,14 +2461,14 @@ function CoachDashboard({ session, profile, notify }) {
       supabase.from('resenas_clases').select('reserva_id'),
       supabase.from('entrenamientos_asignados').select('alumno_id').eq('coach_id', session.user.id)
     ]);
-    if (reservasResponse.error) alert('No se pudieron cargar las clases agendadas: ' + reservasResponse.error.message);
+    if (reservasResponse.error) appAlert('No se pudieron cargar las clases agendadas: ' + reservasResponse.error.message);
     if (externasResponse.error) {
-      alert('No se pudieron cargar los clientes externos. Aplica la migración local de agenda externa: ' + externasResponse.error.message);
+      appAlert('No se pudieron cargar los clientes externos. Aplica la migración local de agenda externa: ' + externasResponse.error.message);
     }
     if (resenasResponse.error) {
       setResenasReservasIds(null);
       setErrorResenasAgenda(true);
-      alert('No se pudieron consultar las valoraciones de clases: ' + resenasResponse.error.message);
+      appAlert('No se pudieron consultar las valoraciones de clases: ' + resenasResponse.error.message);
     } else {
       setResenasReservasIds((resenasResponse.data || []).map((resena) => resena.reserva_id));
       setErrorResenasAgenda(false);
@@ -2437,7 +2476,7 @@ function CoachDashboard({ session, profile, notify }) {
     if (planesResponse.error) {
       setAlumnosConPlanIds(null);
       setErrorPlanesAgenda(true);
-      alert('No se pudieron consultar los entrenamientos asignados: ' + planesResponse.error.message);
+      appAlert('No se pudieron consultar los entrenamientos asignados: ' + planesResponse.error.message);
     } else {
       setAlumnosConPlanIds([...new Set((planesResponse.data || []).map((plan) => plan.alumno_id))]);
       setErrorPlanesAgenda(false);
@@ -2508,12 +2547,12 @@ function CoachDashboard({ session, profile, notify }) {
       supabase.from('entrenamientos_asignados').select('*').eq('alumno_id', alumnoId).eq('coach_id', session.user.id).order('fecha', { ascending: false }),
       supabase.from('resenas_clases').select('reserva_id, alumno_id, estrellas, comentario').eq('alumno_id', alumnoId)
     ]);
-    if (resultadosResponse.error) alert('No se pudieron cargar los resultados del atleta: ' + resultadosResponse.error.message);
+    if (resultadosResponse.error) appAlert('No se pudieron cargar los resultados del atleta: ' + resultadosResponse.error.message);
     else setHistorialAlumno(resultadosResponse.data || []);
-    if (entrenamientosResponse.error) alert('No se pudieron cargar los entrenamientos asignados. Revisa que la migración de base de datos esté aplicada: ' + entrenamientosResponse.error.message);
+    if (entrenamientosResponse.error) appAlert('No se pudieron cargar los entrenamientos asignados. Revisa que la migración de base de datos esté aplicada: ' + entrenamientosResponse.error.message);
     else setEntrenamientosAlumno(entrenamientosResponse.data || []);
     if (resenasResponse.error) {
-      alert('No se pudieron cargar las valoraciones del atleta. Revisa las políticas de lectura de resenas_clases: ' + resenasResponse.error.message);
+      appAlert('No se pudieron cargar las valoraciones del atleta. Revisa las políticas de lectura de resenas_clases: ' + resenasResponse.error.message);
       setResenasAlumno([]);
     } else {
       const resenas = resenasResponse.data || [];
@@ -2526,7 +2565,7 @@ function CoachDashboard({ session, profile, notify }) {
           .select('id, disponibilidad(fecha, hora_inicio)')
           .in('id', reservaIds);
         if (errorReservasResena) {
-          alert('No se pudieron cargar las fechas de las valoraciones: ' + errorReservasResena.message);
+          appAlert('No se pudieron cargar las fechas de las valoraciones: ' + errorReservasResena.message);
           setResenasAlumno(resenas);
         } else {
           const reservasPorId = new Map((reservasResena || []).map((reserva) => [reserva.id, reserva]));
@@ -2555,7 +2594,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const iniciarEdicionEntrenamiento = (plan) => {
     if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
-      return alert('No se puede editar un entrenamiento que ya tiene un resultado registrado.');
+      return appAlert('No se puede editar un entrenamiento que ya tiene un resultado registrado.');
     }
     setModoRutinaMultiple(false);
     setEjerciciosPendientes([]);
@@ -2572,7 +2611,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const eliminarEntrenamientoAsignado = async (plan) => {
     if (historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id)) {
-      return alert('No se puede eliminar un entrenamiento que ya tiene un resultado registrado.');
+      return appAlert('No se puede eliminar un entrenamiento que ya tiene un resultado registrado.');
     }
     if (!confirm(`¿Eliminar el entrenamiento "${plan.ejercicio}" asignado a este alumno?`)) return;
 
@@ -2586,11 +2625,11 @@ function CoachDashboard({ session, profile, notify }) {
       .maybeSingle();
 
     if (error) {
-      alert('No se pudo eliminar el entrenamiento: ' + error.message);
+      appAlert('No se pudo eliminar el entrenamiento: ' + error.message);
       return;
     }
     if (!data) {
-      alert('No se encontró el entrenamiento o no tienes permiso para eliminarlo.');
+      appAlert('No se encontró el entrenamiento o no tienes permiso para eliminarlo.');
       return;
     }
 
@@ -2629,16 +2668,16 @@ function CoachDashboard({ session, profile, notify }) {
 
   const agregarFechaAsignacion = () => {
     if (!dirFecha || !dirHoraInicio || !dirHoraFin) {
-      return alert('Selecciona la fecha y el horario antes de agregar la clase.');
+      return appAlert('Selecciona la fecha y el horario antes de agregar la clase.');
     }
     if (dirFecha < fechaLocalString()) {
-      return alert('No puedes agregar clases en fechas pasadas.');
+      return appAlert('No puedes agregar clases en fechas pasadas.');
     }
     if (dirHoraFin <= dirHoraInicio) {
-      return alert('La hora de término debe ser posterior a la hora de inicio.');
+      return appAlert('La hora de término debe ser posterior a la hora de inicio.');
     }
     if (dirFechas.some((s) => s.fecha === dirFecha && s.hora_inicio === dirHoraInicio)) {
-      return alert('Esa fecha y hora ya está en la lista.');
+      return appAlert('Esa fecha y hora ya está en la lista.');
     }
     setDirFechas((prev) => [...prev, { fecha: dirFecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }]
       .sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`)));
@@ -2647,16 +2686,16 @@ function CoachDashboard({ session, profile, notify }) {
 
   const agregarRangoFechasAsignacion = () => {
     if (!dirFechaInicio || !dirFechaFin || dirDias.length === 0 || dirSemanasMes.length === 0 || !dirHoraInicio || !dirHoraFin) {
-      return alert('Selecciona un período, al menos una semana, un día y un horario.');
+      return appAlert('Selecciona un período, al menos una semana, un día y un horario.');
     }
     if (dirFechaInicio < fechaLocalString()) {
-      return alert('No puedes agregar clases en fechas pasadas.');
+      return appAlert('No puedes agregar clases en fechas pasadas.');
     }
     if (dirFechaFin < dirFechaInicio) {
-      return alert('La fecha de término debe ser posterior a la fecha de inicio.');
+      return appAlert('La fecha de término debe ser posterior a la fecha de inicio.');
     }
     if (dirHoraFin <= dirHoraInicio) {
-      return alert('La hora de término debe ser posterior a la hora de inicio.');
+      return appAlert('La hora de término debe ser posterior a la hora de inicio.');
     }
 
     const nuevasFechas = [];
@@ -2676,7 +2715,7 @@ function CoachDashboard({ session, profile, notify }) {
       cursor.setDate(cursor.getDate() + 1);
     }
     if (nuevasFechas.length === 0) {
-      return alert('No hay fechas del período que coincidan con los días seleccionados.');
+      return appAlert('No hay fechas del período que coincidan con los días seleccionados.');
     }
 
     const conflicto = nuevasFechas.find((nueva) =>
@@ -2687,7 +2726,7 @@ function CoachDashboard({ session, profile, notify }) {
       )
     );
     if (conflicto) {
-      return alert(`Ya agregaste el ${conflicto.fecha} a las ${conflicto.hora_inicio} con otra hora de término.`);
+      return appAlert(`Ya agregaste el ${conflicto.fecha} a las ${conflicto.hora_inicio} con otra hora de término.`);
     }
 
     const existentes = new Set(dirFechas.map((sesion) => `${sesion.fecha}_${sesion.hora_inicio}`));
@@ -2705,16 +2744,16 @@ function CoachDashboard({ session, profile, notify }) {
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
     if (publicandoHorarios) return;
-    if (!recInicioFecha || !recFinFecha) return alert('Selecciona las fechas de inicio y término.');
-    if (recDias.length === 0) return alert('Selecciona al menos un día de la semana.');
+    if (!recInicioFecha || !recFinFecha) return appAlert('Selecciona las fechas de inicio y término.');
+    if (recDias.length === 0) return appAlert('Selecciona al menos un día de la semana.');
 
     const hoyStr = fechaLocalString();
     if (recInicioFecha < hoyStr) {
-      alert('⚠️ No puedes publicar horarios en fechas pasadas.');
+      appAlert('⚠️ No puedes publicar horarios en fechas pasadas.');
       return;
     }
     if (recFinFecha < recInicioFecha) {
-      alert('La fecha de término debe ser posterior a la fecha de inicio.');
+      appAlert('La fecha de término debe ser posterior a la fecha de inicio.');
       return;
     }
 
@@ -2726,7 +2765,7 @@ function CoachDashboard({ session, profile, notify }) {
     const cupos = Number(recCuposMax);
     if (minHasta <= minDesde || !Number.isInteger(dur) || dur <= 0 ||
       !Number.isInteger(cupos) || cupos < 1 || cupos > 50) {
-      alert('Revisa el rango horario y la duración de las clases.');
+      appAlert('Revisa el rango horario y la duración de las clases.');
       return;
     }
 
@@ -2737,7 +2776,7 @@ function CoachDashboard({ session, profile, notify }) {
         .select('fecha, hora_inicio, hora_fin')
         .gte('fecha', recInicioFecha)
         .lte('fecha', recFinFecha);
-      if (errorExistentes) return alert('No se pudo consultar la agenda existente: ' + errorExistentes.message);
+      if (errorExistentes) return appAlert('No se pudo consultar la agenda existente: ' + errorExistentes.message);
 
       const nuevosBloques = [];
       let omitidosExistentes = 0;
@@ -2793,18 +2832,18 @@ function CoachDashboard({ session, profile, notify }) {
           omitidosPorCruce ? `${omitidosPorCruce} se cruzaban con otros horarios` : '',
           omitidosPorHoraPasada ? `${omitidosPorHoraPasada} ya habían comenzado` : ''
         ].filter(Boolean);
-        return alert(detalles.length
+        return appAlert(detalles.length
           ? `No se publicaron horarios. ${detalles.join('; ')}.`
           : 'No se generaron horarios. Revisa los días seleccionados, el período y el rango horario.');
       }
 
       const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
-      if (error) return alert('No se pudieron publicar los horarios: ' + error.message);
+      if (error) return appAlert('No se pudieron publicar los horarios: ' + error.message);
       const omitidos = omitidosExistentes + omitidosPorCruce + omitidosPorHoraPasada;
       notify(`Se publicaron ${nuevosBloques.length} horarios.${omitidos ? ` Se omitieron ${omitidos} por duplicidad, cruces o porque ya habían comenzado.` : ''}`);
       fetchCoachData();
     } catch (error) {
-      alert('No se pudieron publicar los horarios: ' + (error instanceof Error ? error.message : 'Error inesperado.'));
+      appAlert('No se pudieron publicar los horarios: ' + (error instanceof Error ? error.message : 'Error inesperado.'));
     } finally {
       setPublicandoHorarios(false);
     }
@@ -2819,22 +2858,22 @@ function CoachDashboard({ session, profile, notify }) {
       .map((alumnoId) => alumnos.find((alumno) => alumno.id === alumnoId))
       .filter(Boolean);
     if (esClienteExterno && (!nombreExterno || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailExterno))) {
-      return alert('Para agendar a un cliente sin cuenta, indica su nombre y un correo válido.');
+      return appAlert('Para agendar a un cliente sin cuenta, indica su nombre y un correo válido.');
     }
     if (!esClienteExterno && alumnosSeleccionados.length === 0) {
-      return alert('Selecciona al menos un alumno.');
+      return appAlert('Selecciona al menos un alumno.');
     }
     if (esClienteExterno && alumnos.some((alumno) => alumno.email?.toLowerCase() === emailExterno)) {
-      return alert('Ese correo ya tiene una cuenta. Selecciona al alumno registrado en la lista.');
+      return appAlert('Ese correo ya tiene una cuenta. Selecciona al alumno registrado en la lista.');
     }
 
     let sesiones = [];
     if (dirModo === 'semanal') {
       if (!dirFechaInicio || !dirFechaFin || dirDias.length === 0 || !dirHoraInicio || !dirHoraFin) {
-        return alert('Completa las fechas, días y horario de la repetición semanal.');
+        return appAlert('Completa las fechas, días y horario de la repetición semanal.');
       }
-      if (dirFechaFin < dirFechaInicio) return alert('La fecha de término debe ser posterior a la fecha de inicio.');
-      if (dirHoraFin <= dirHoraInicio) return alert('La hora de término debe ser posterior a la hora de inicio.');
+      if (dirFechaFin < dirFechaInicio) return appAlert('La fecha de término debe ser posterior a la fecha de inicio.');
+      if (dirHoraFin <= dirHoraInicio) return appAlert('La hora de término debe ser posterior a la hora de inicio.');
 
       sesiones = generarFechasSemanales(dirFechaInicio, dirFechaFin, dirDias)
         .map((fecha) => ({ fecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }));
@@ -2842,26 +2881,26 @@ function CoachDashboard({ session, profile, notify }) {
       sesiones = dirFechas;
     } else {
       if (!dirFecha || !dirHoraInicio || !dirHoraFin) {
-        return alert('Completa la fecha y el horario para la asignación directa.');
+        return appAlert('Completa la fecha y el horario para la asignación directa.');
       }
       sesiones = [{ fecha: dirFecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }];
     }
 
-    if (sesiones.length === 0) return alert('No hay clases seleccionadas para agendar.');
+    if (sesiones.length === 0) return appAlert('No hay clases seleccionadas para agendar.');
 
     const hoyStr = fechaLocalString();
     if (sesiones.some((s) => s.fecha < hoyStr)) {
-      return alert('⚠️ No puedes agendar clases en fechas pasadas.');
+      return appAlert('⚠️ No puedes agendar clases en fechas pasadas.');
     }
     if (sesiones.some((s) => !s.fecha || !s.hora_inicio || !s.hora_fin || s.hora_fin <= s.hora_inicio)) {
-      return alert('Revisa las fechas y horarios: cada clase debe terminar después de comenzar.');
+      return appAlert('Revisa las fechas y horarios: cada clase debe terminar después de comenzar.');
     }
     const ahora = new Date();
     const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
     if (sesiones.some((sesion) =>
       sesion.fecha === hoyStr && obtenerMinutosHora(sesion.hora_inicio) <= minutosActuales
     )) {
-      return alert('No puedes agendar una clase que ya comenzó o cuya hora ya pasó.');
+      return appAlert('No puedes agendar una clase que ya comenzó o cuya hora ya pasó.');
     }
 
     const sesionesUnicas = new Map();
@@ -2869,7 +2908,7 @@ function CoachDashboard({ session, profile, notify }) {
       const key = `${sesion.fecha}_${sesion.hora_inicio}`;
       const anterior = sesionesUnicas.get(key);
       if (anterior && anterior.hora_fin !== sesion.hora_fin) {
-        return alert(`Hay horarios con distintas horas de término el ${sesion.fecha}.`);
+        return appAlert(`Hay horarios con distintas horas de término el ${sesion.fecha}.`);
       }
       sesionesUnicas.set(key, sesion);
     }
@@ -2905,7 +2944,7 @@ function CoachDashboard({ session, profile, notify }) {
       const horaInicioMinutos = obtenerMinutosHora(sesion.hora_inicio);
       const horaFinMinutos = obtenerMinutosHora(sesion.hora_fin);
       if (horaFinMinutos > 24 * 60) {
-        return alert(`El horario del ${sesion.fecha} termina fuera del mismo día.`);
+        return appAlert(`El horario del ${sesion.fecha} termina fuera del mismo día.`);
       }
       if (sesion.fecha !== fechaEnRevision) {
         fechaEnRevision = sesion.fecha;
@@ -2914,7 +2953,7 @@ function CoachDashboard({ session, profile, notify }) {
         continue;
       }
       if (horaInicioMinutos < horaFinEnRevision) {
-        return alert(`Las citas de ${nombreUltimaClaseEnRevision} y ${sesion.nombreAlumno} se superponen el ${sesion.fecha}.`);
+        return appAlert(`Las citas de ${nombreUltimaClaseEnRevision} y ${sesion.nombreAlumno} se superponen el ${sesion.fecha}.`);
       }
       if (horaFinMinutos > horaFinEnRevision) {
         horaFinEnRevision = horaFinMinutos;
@@ -2927,7 +2966,7 @@ function CoachDashboard({ session, profile, notify }) {
       for (const sesion of asignacion.sesiones) {
         const key = `${sesion.fecha}_${sesion.hora_inicio}`;
         if (sesionesPorHorario.has(key)) {
-          return alert(`Hay más de una clase a la misma hora el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+          return appAlert(`Hay más de una clase a la misma hora el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
         }
         sesionesPorHorario.set(key, sesion);
       }
@@ -2939,7 +2978,7 @@ function CoachDashboard({ session, profile, notify }) {
       .from('disponibilidad')
       .select('id, fecha, hora_inicio, hora_fin, cupos_max')
       .in('fecha', fechas);
-    if (errorBloques) return alert('Error consultando la agenda: ' + errorBloques.message);
+    if (errorBloques) return appAlert('Error consultando la agenda: ' + errorBloques.message);
 
     const bloquesPorHorario = new Map();
     (bloquesExistentes || []).forEach((bloque) => {
@@ -2955,8 +2994,8 @@ function CoachDashboard({ session, profile, notify }) {
         supabase.from('reservas').select('id, disponibilidad_id, alumno_id').in('disponibilidad_id', availabilityIds),
         supabase.from('reservas_externas').select('id, disponibilidad_id, email').in('disponibilidad_id', availabilityIds)
       ]);
-      if (reservasResponse.error) return alert('Error verificando los cupos: ' + reservasResponse.error.message);
-      if (externasResponse.error) return alert('No se pudieron comprobar los clientes externos. Aplica la migración local: ' + externasResponse.error.message);
+      if (reservasResponse.error) return appAlert('Error verificando los cupos: ' + reservasResponse.error.message);
+      if (externasResponse.error) return appAlert('No se pudieron comprobar los clientes externos. Aplica la migración local: ' + externasResponse.error.message);
       reservasExistentes = reservasResponse.data || [];
       reservasExternasExistentes = externasResponse.data || [];
     }
@@ -2985,7 +3024,7 @@ function CoachDashboard({ session, profile, notify }) {
             (inicioExistente !== inicioRequerido || finExistente !== finRequerido);
         });
         if (bloqueQueSeCruza) {
-          return alert(`El horario del ${sesion.fecha} a las ${sesion.hora_inicio} se cruza con otro bloque disponible (${bloqueQueSeCruza.hora_inicio?.slice(0, 5)}–${bloqueQueSeCruza.hora_fin?.slice(0, 5)}).`);
+          return appAlert(`El horario del ${sesion.fecha} a las ${sesion.hora_inicio} se cruza con otro bloque disponible (${bloqueQueSeCruza.hora_inicio?.slice(0, 5)}–${bloqueQueSeCruza.hora_fin?.slice(0, 5)}).`);
         }
         const seCruzaConUnaReserva = (reserva) => {
           const bloqueReservado = disponibilidadPorId.get(reserva.disponibilidad_id);
@@ -3002,11 +3041,11 @@ function CoachDashboard({ session, profile, notify }) {
             reserva.alumno_id === asignacion.alumno.id && seCruzaConUnaReserva(reserva)
           );
         if (reservaEnConflicto) {
-          return alert(`${asignacion.alumno?.nombre || nombreExterno} ya tiene una clase que se cruza el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+          return appAlert(`${asignacion.alumno?.nombre || nombreExterno} ya tiene una clase que se cruza el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
         }
         if (bloques.length === 0) continue;
         if (bloques.some((bloque) => bloque.hora_fin?.slice(0, 5) !== sesion.hora_fin)) {
-          return alert(`Ya existe un horario con otra duración el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+          return appAlert(`Ya existe un horario con otra duración el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
         }
         const bloqueDisponible = bloques.find((bloque) => {
           const reservasBloque = reservaPorBloque.get(bloque.id) || [];
@@ -3014,7 +3053,7 @@ function CoachDashboard({ session, profile, notify }) {
           return reservasBloque.length + reservasExternasBloque.length < (Number(bloque.cupos_max) || 1);
         });
         if (!bloqueDisponible) {
-          return alert(`No quedan cupos el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
+          return appAlert(`No quedan cupos el ${sesion.fecha} a las ${sesion.hora_inicio}.`);
         }
         bloqueElegidoPorHorario.set(key, bloqueDisponible);
       }
@@ -3034,7 +3073,7 @@ function CoachDashboard({ session, profile, notify }) {
           activo: true
         }))
       ).select('id, fecha, hora_inicio');
-      if (error || !data) return alert('Error creando los horarios: ' + (error?.message || 'No se recibieron los horarios creados.'));
+      if (error || !data) return appAlert('Error creando los horarios: ' + (error?.message || 'No se recibieron los horarios creados.'));
       bloquesCreados = data;
     }
 
@@ -3050,7 +3089,7 @@ function CoachDashboard({ session, profile, notify }) {
         const errorLimpieza = bloquesCreadosIds.length
           ? (await supabase.from('disponibilidad').delete().in('id', bloquesCreadosIds)).error
           : null;
-        return alert(`No se pudo confirmar el horario del ${sesion.fecha} a las ${sesion.hora_inicio}.${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
+        return appAlert(`No se pudo confirmar el horario del ${sesion.fecha} a las ${sesion.hora_inicio}.${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
       }
       idPorHorario.set(key, bloque.id);
     }
@@ -3075,7 +3114,7 @@ function CoachDashboard({ session, profile, notify }) {
       const errorLimpieza = bloquesCreadosIds.length
         ? (await supabase.from('disponibilidad').delete().in('id', bloquesCreadosIds)).error
         : null;
-      return alert(`Error asignando las clases: ${respuestaReserva.error.message}${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
+      return appAlert(`Error asignando las clases: ${respuestaReserva.error.message}${errorLimpieza ? ` No se pudieron limpiar los bloques nuevos: ${errorLimpieza.message}` : ''}`);
     }
 
     const notificacionesAlumnos = await Promise.all(asignaciones.map((asignacion) => {
@@ -3131,7 +3170,7 @@ function CoachDashboard({ session, profile, notify }) {
     const emailsNoEnviados = [...notificacionesAlumnos.flat(), ...emailCoachNoEnviados];
 
     if (emailsNoEnviados.length) {
-      alert(`Las clases quedaron agendadas, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+      appAlert(`Las clases quedaron agendadas, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
     } else {
       notify(`✅ ¡${cantidadClases} ${cantidadClases === 1 ? 'clase agendada' : 'clases agendadas'} para ${esClienteExterno ? nombreExterno : `${asignaciones.length} ${asignaciones.length === 1 ? 'alumno' : 'alumnos'}`}!`);
     }
@@ -3153,11 +3192,11 @@ function CoachDashboard({ session, profile, notify }) {
       !cambios.hora_fin || cambios.hora_fin <= cambios.hora_inicio ||
       !Number.isInteger(cambios.cupos_max) || cambios.cupos_max < 1 || cambios.cupos_max > 50 ||
       !cambios.ubicacion.trim()) {
-      return alert('Revisa la fecha, el horario, la ubicación y la cantidad de cupos.');
+      return appAlert('Revisa la fecha, el horario, la ubicación y la cantidad de cupos.');
     }
 
     if (cambios.fecha === fechaLocalString() && cambios.hora_inicio <= new Date().toTimeString().slice(0, 5)) {
-      return alert('La hora de inicio debe ser posterior a la hora actual.');
+      return appAlert('La hora de inicio debe ser posterior a la hora actual.');
     }
 
     const { data: bloquesMismoDia, error: errorConflicto } = await supabase
@@ -3165,7 +3204,7 @@ function CoachDashboard({ session, profile, notify }) {
       .select('id, hora_inicio, hora_fin')
       .eq('fecha', cambios.fecha)
       .neq('id', bloque.id);
-    if (errorConflicto) return alert('No se pudo validar el horario: ' + errorConflicto.message);
+    if (errorConflicto) return appAlert('No se pudo validar el horario: ' + errorConflicto.message);
     const inicioCambio = obtenerMinutosHora(cambios.hora_inicio);
     const finCambio = obtenerMinutosHora(cambios.hora_fin);
     const conflicto = (bloquesMismoDia || []).find((otroBloque) => {
@@ -3174,17 +3213,17 @@ function CoachDashboard({ session, profile, notify }) {
       return inicioCambio < finOtro && finCambio > inicioOtro;
     });
     if (conflicto) {
-      return alert(`El horario se cruza con otro bloque (${conflicto.hora_inicio?.slice(0, 5)}–${conflicto.hora_fin?.slice(0, 5)}).`);
+      return appAlert(`El horario se cruza con otro bloque (${conflicto.hora_inicio?.slice(0, 5)}–${conflicto.hora_fin?.slice(0, 5)}).`);
     }
 
     let asistentes;
     try {
       asistentes = await obtenerAsistentesBloques([bloque.id]);
     } catch (error) {
-      return alert(error.message);
+      return appAlert(error.message);
     }
     if (asistentes.length > cambios.cupos_max) {
-      return alert(`No puedes reducir los cupos por debajo de las ${asistentes.length} reservas existentes.`);
+      return appAlert(`No puedes reducir los cupos por debajo de las ${asistentes.length} reservas existentes.`);
     }
 
     const { data, error } = await supabase.from('disponibilidad').update({
@@ -3195,8 +3234,8 @@ function CoachDashboard({ session, profile, notify }) {
       modalidad: cambios.modalidad,
       cupos_max: cambios.cupos_max
     }).eq('id', bloque.id).select('id').maybeSingle();
-    if (error) return alert('No se pudo actualizar el bloque: ' + error.message);
-    if (!data) return alert('El bloque ya no existe o no tienes permiso para modificarlo.');
+    if (error) return appAlert('No se pudo actualizar el bloque: ' + error.message);
+    if (!data) return appAlert('El bloque ya no existe o no tienes permiso para modificarlo.');
 
     const cambioDeHorario = cambios.fecha !== bloque.fecha ||
       cambios.hora_inicio !== bloque.hora_inicio?.slice(0, 5);
@@ -3206,7 +3245,7 @@ function CoachDashboard({ session, profile, notify }) {
         supabase.from('reservas_externas').update({ recordatorio_15m_enviado: false }).eq('disponibilidad_id', bloque.id)
       ]);
       if (resetReservas.error || resetExternas.error) {
-        alert('El bloque se actualizó, pero no se pudo reiniciar el recordatorio: ' + (resetReservas.error?.message || resetExternas.error.message));
+        appAlert('El bloque se actualizó, pero no se pudo reiniciar el recordatorio: ' + (resetReservas.error?.message || resetExternas.error.message));
       }
     }
 
@@ -3222,7 +3261,7 @@ function CoachDashboard({ session, profile, notify }) {
         mensaje: 'El coach modificó los detalles de tu clase.'
       });
       if (emailsNoEnviados.length) {
-        alert(`El horario se actualizó, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+        appAlert(`El horario se actualizó, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
       }
     }
 
@@ -3236,7 +3275,7 @@ function CoachDashboard({ session, profile, notify }) {
     try {
       asistentes = await obtenerAsistentesBloques(bloqueIds);
     } catch (error) {
-      alert(error.message);
+      appAlert(error.message);
       return false;
     }
 
@@ -3245,13 +3284,13 @@ function CoachDashboard({ session, profile, notify }) {
       supabase.from('reservas_externas').delete().in('disponibilidad_id', bloqueIds)
     ]);
     if (deleteReservas.error || deleteExternas.error) {
-      alert('No se pudieron eliminar todas las reservas: ' + (deleteReservas.error?.message || deleteExternas.error.message));
+      appAlert('No se pudieron eliminar todas las reservas: ' + (deleteReservas.error?.message || deleteExternas.error.message));
       return false;
     }
 
     const { error } = await supabase.from('disponibilidad').delete().in('id', bloqueIds);
     if (error) {
-      alert('Las reservas se eliminaron, pero no se pudo borrar el bloque: ' + error.message);
+      appAlert('Las reservas se eliminaron, pero no se pudo borrar el bloque: ' + error.message);
       return false;
     }
     if (asistentes.length === 0) return true;
@@ -3292,7 +3331,7 @@ function CoachDashboard({ session, profile, notify }) {
     erroresCorreo.push(...emailsCoachNoEnviados);
 
     if (erroresCorreo.length) {
-      alert(`Los bloques se eliminaron, pero no se pudo notificar a: ${[...new Set(erroresCorreo)].join(', ')}`);
+      appAlert(`Los bloques se eliminaron, pero no se pudo notificar a: ${[...new Set(erroresCorreo)].join(', ')}`);
     }
     return true;
   };
@@ -3307,7 +3346,7 @@ function CoachDashboard({ session, profile, notify }) {
       return new Date(y, m - 1, day).getDay() === parseInt(masivoDiaSemana, 10);
     }).map((d) => d.id);
 
-    if (idsABorrar.length === 0) return alert('No hay bloques en ese criterio.');
+    if (idsABorrar.length === 0) return appAlert('No hay bloques en ese criterio.');
     if (!confirm(`⚠️ Se eliminarán ${idsABorrar.length} bloques. ¿Confirmar?`)) return;
     if (await eliminarBloquesConAviso(idsABorrar)) {
       notify(`¡${idsABorrar.length} bloques eliminados!`);
@@ -3327,7 +3366,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const iniciarCancelacionReservaCoach = (r) => {
     if (esClaseEnCurso(r, new Date())) {
-      alert('No se puede cancelar una clase mientras está en curso.');
+      appAlert('No se puede cancelar una clase mientras está en curso.');
       return;
     }
     setReservaACancelar(r);
@@ -3337,7 +3376,7 @@ function CoachDashboard({ session, profile, notify }) {
   const confirmarCancelacionReservaCoach = async (motivo, reposicion) => {
     if (!reservaACancelar) return;
     if (esClaseEnCurso(reservaACancelar, new Date())) {
-      alert('No se puede cancelar una clase mientras está en curso.');
+      appAlert('No se puede cancelar una clase mientras está en curso.');
       setCancelModalOpen(false);
       setReservaACancelar(null);
       return;
@@ -3349,7 +3388,7 @@ function CoachDashboard({ session, profile, notify }) {
     const tablaReserva = reservaACancelar.tipo_reserva === 'externa' ? 'reservas_externas' : 'reservas';
     const { error } = await supabase.from(tablaReserva).delete().eq('id', reservaACancelar.id);
     if (error) {
-      alert(error.message);
+      appAlert(error.message);
       return;
     }
 
@@ -3370,7 +3409,7 @@ function CoachDashboard({ session, profile, notify }) {
       }
     );
     if (emailsNoEnviados.length) {
-      alert(`La reserva se canceló, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+      appAlert(`La reserva se canceló, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
     }
 
     setCancelModalOpen(false);
@@ -3389,12 +3428,12 @@ function CoachDashboard({ session, profile, notify }) {
       !Number.isInteger(seriesObjetivo) || seriesObjetivo < 1 ||
       !Number.isInteger(repeticionesMinObjetivo) || repeticionesMinObjetivo < 1 ||
       !Number.isInteger(repeticionesMaxObjetivo) || repeticionesMaxObjetivo < repeticionesMinObjetivo) {
-      alert('Completa el ejercicio, la fecha, las series y un rango de repeticiones válido.');
+      appAlert('Completa el ejercicio, la fecha, las series y un rango de repeticiones válido.');
       return null;
     }
     if ((pesoObjetivo !== null && (!Number.isFinite(pesoObjetivo) || pesoObjetivo < 0)) ||
       !Number.isInteger(rpeObjetivo) || rpeObjetivo < 1 || rpeObjetivo > 10) {
-      alert('Revisa el peso objetivo y el RPE (de 1 a 10).');
+      appAlert('Revisa el peso objetivo y el RPE (de 1 a 10).');
       return null;
     }
     return {
@@ -3412,7 +3451,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const agregarEjercicioPendiente = () => {
     if (!modoRutinaMultiple) return;
-    if (!alumnoSeleccionado) return alert('Selecciona un alumno antes de agregar ejercicios.');
+    if (!alumnoSeleccionado) return appAlert('Selecciona un alumno antes de agregar ejercicios.');
     const nuevoEjercicio = crearEjercicioDesdeFormulario();
     if (!nuevoEjercicio) return;
 
@@ -3433,7 +3472,7 @@ function CoachDashboard({ session, profile, notify }) {
     if (ejercicio.trim() && !ejercicioActual) return;
 
     if (planEditandoId) {
-      if (!ejercicioActual) return alert('Completa el ejercicio que deseas actualizar.');
+      if (!ejercicioActual) return appAlert('Completa el ejercicio que deseas actualizar.');
       const { data: guardado, error } = await supabase
         .from('entrenamientos_asignados')
         .update({ ...ejercicioActual, alumno_id: alumnoSeleccionado })
@@ -3444,11 +3483,11 @@ function CoachDashboard({ session, profile, notify }) {
         .maybeSingle();
 
       if (error) {
-        alert('No se pudo actualizar el entrenamiento: ' + error.message);
+        appAlert('No se pudo actualizar el entrenamiento: ' + error.message);
         return;
       }
       if (!guardado) {
-        alert('El entrenamiento ya no existe o no tienes permiso para modificarlo.');
+        appAlert('El entrenamiento ya no existe o no tienes permiso para modificarlo.');
         return;
       }
 
@@ -3461,7 +3500,7 @@ function CoachDashboard({ session, profile, notify }) {
     const rutina = modoRutinaMultiple
       ? [...ejerciciosPendientes, ...(ejercicioActual ? [ejercicioActual] : [])]
       : (ejercicioActual ? [ejercicioActual] : []);
-    if (rutina.length === 0) return alert('Agrega al menos un ejercicio a la rutina.');
+    if (rutina.length === 0) return appAlert('Agrega al menos un ejercicio a la rutina.');
 
     const alumnoAsignado = alumnos.find((alumno) => alumno.id === alumnoSeleccionado);
     const correoCoach = profile?.email || session.user.email;
@@ -3481,7 +3520,7 @@ function CoachDashboard({ session, profile, notify }) {
         })
       );
       if (error) {
-        alert('No se pudo asignar la rutina: ' + error.message);
+        appAlert('No se pudo asignar la rutina: ' + error.message);
         return;
       }
       rutinaGuardada = true;
@@ -3525,12 +3564,12 @@ function CoachDashboard({ session, profile, notify }) {
 
       notify(`Rutina de ${rutina.length} ejercicio(s) asignada`);
       if (correosFallidos.length) {
-        alert(`La rutina se guardó, pero no se pudo enviar el correo a: ${correosFallidos.join(', ')}`);
+        appAlert(`La rutina se guardó, pero no se pudo enviar el correo a: ${correosFallidos.join(', ')}`);
       }
       limpiarFormularioEntrenamiento();
       await fetchHistorialAlumno(alumnoSeleccionado);
     } catch (error) {
-      alert(rutinaGuardada
+      appAlert(rutinaGuardada
         ? `La rutina quedó guardada, pero ocurrió un problema al completar la notificación: ${error.message}`
         : `No se pudo asignar la rutina: ${error.message}`);
     } finally {
@@ -3544,7 +3583,7 @@ function CoachDashboard({ session, profile, notify }) {
       { alumno_id: destinatarioNota === 'global' ? null : destinatarioNota, titulo: tituloNota, contenido: contenidoNota }
     ]);
     if (error) {
-      alert(error.message);
+      appAlert(error.message);
       return;
     }
 
@@ -5083,9 +5122,9 @@ function StudentDashboard({ session, profile, notify }) {
       supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false }),
       supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id)
     ]);
-    if (reservasResponse.error) alert('No se pudieron cargar tus clases: ' + reservasResponse.error.message);
+    if (reservasResponse.error) appAlert('No se pudieron cargar tus clases: ' + reservasResponse.error.message);
     else setMisReservas(reservasResponse.data || []);
-    if (resenasResponse.error) alert('No se pudieron cargar tus valoraciones: ' + resenasResponse.error.message);
+    if (resenasResponse.error) appAlert('No se pudieron cargar tus valoraciones: ' + resenasResponse.error.message);
     else {
       const resenas = resenasResponse.data || [];
       setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
@@ -5094,7 +5133,7 @@ function StudentDashboard({ session, profile, notify }) {
     setDatosFeedbackCargados(!reservasResponse.error && !resenasResponse.error);
 
     const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
-    if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
+    if (errorHistorial) appAlert('No se pudo cargar tu historial real: ' + errorHistorial.message);
     else setMiHistorial(hist || []);
 
     const { data: entrenamientos, error: errorEntrenamientos } = await supabase
@@ -5102,7 +5141,7 @@ function StudentDashboard({ session, profile, notify }) {
       .select('*')
       .eq('alumno_id', session.user.id)
       .order('fecha', { ascending: true });
-    if (errorEntrenamientos) alert('No se pudieron cargar tus entrenamientos. Revisa que la migración de base de datos esté aplicada: ' + errorEntrenamientos.message);
+    if (errorEntrenamientos) appAlert('No se pudieron cargar tus entrenamientos. Revisa que la migración de base de datos esté aplicada: ' + errorEntrenamientos.message);
     else setMisEntrenamientos(entrenamientos || []);
 
     const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
@@ -5169,7 +5208,7 @@ function StudentDashboard({ session, profile, notify }) {
     const finClase = fechaHoraClase(reservaObj?.disponibilidad?.fecha, reservaObj?.disponibilidad?.hora_fin);
     const ahora = new Date();
     if (inicioClase && finClase && inicioClase <= ahora && ahora < finClase) {
-      alert('No se puede cancelar una clase mientras está en curso.');
+      appAlert('No se puede cancelar una clase mientras está en curso.');
       return;
     }
     if (!confirm('¿Cancelar asistencia?')) return;
@@ -5181,7 +5220,7 @@ function StudentDashboard({ session, profile, notify }) {
 
     const { error } = await supabase.from('reservas').delete().eq('id', id);
     if (error) {
-      alert(error.message);
+      appAlert(error.message);
       return;
     }
 
@@ -5205,7 +5244,7 @@ function StudentDashboard({ session, profile, notify }) {
       }
     );
     if (errorCoach || emailsNoEnviados.length) {
-      alert(`La reserva se canceló, pero no se pudo confirmar el envío de todos los correos${errorCoach ? `: ${errorCoach.message}` : `: ${emailsNoEnviados.join(', ')}`}.`);
+      appAlert(`La reserva se canceló, pero no se pudo confirmar el envío de todos los correos${errorCoach ? `: ${errorCoach.message}` : `: ${emailsNoEnviados.join(', ')}`}.`);
     } else {
       notify('Reserva cancelada y correos de aviso enviados');
     }
@@ -5214,7 +5253,7 @@ function StudentDashboard({ session, profile, notify }) {
 
   const guardarFeedbackAlumno = async (cargaId) => {
     const { error } = await supabase.from('historial_cargas').update({ feedback_alumno: textoFeedback.trim() || null }).eq('id', cargaId);
-    if (error) alert(error.message);
+    if (error) appAlert(error.message);
     else { notify('💬 Sensación enviada'); setEditandoFeedbackId(null); setTextoFeedback(''); fetchStudentData(); }
   };
 
@@ -5237,7 +5276,7 @@ function StudentDashboard({ session, profile, notify }) {
     }]);
 
     if (error) {
-      alert(error.code === '23505'
+      appAlert(error.code === '23505'
         ? 'Este entrenamiento ya tiene un resultado registrado.'
         : 'No se pudo guardar el resultado: ' + error.message);
     } else {
