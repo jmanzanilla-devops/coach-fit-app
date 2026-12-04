@@ -3876,7 +3876,7 @@ function CoachDashboard({ session, profile, notify }) {
       </section>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
-      <div role="navigation" aria-label="Secciones del coach" className="hidden sm:grid sticky top-[4.75rem] z-30 grid-cols-4 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
+      <div role="navigation" aria-label="Secciones del coach" className="hidden sm:grid lg:hidden sticky top-[4.75rem] z-30 grid-cols-4 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -3920,6 +3920,40 @@ function CoachDashboard({ session, profile, notify }) {
           );
         })}
       </nav>
+
+      {/* LAYOUT ESCRITORIO: barra lateral (lg+) + contenido de la sección activa */}
+      <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <nav
+          aria-label="Menú lateral del coach"
+          className="hidden lg:flex lg:flex-col lg:gap-1.5 sticky top-[4.75rem] z-30 rounded-3xl bg-[#0b100d]/90 p-3 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl"
+        >
+          <p className="px-3 pb-2 pt-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Panel del coach</p>
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => (t.id === 'agenda' ? irAAgenda() : t.id === 'horarios' ? irAHorarios() : setActiveTab(t.id))}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime-300 ${
+                  active
+                    ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg shadow-lime-500/10`
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="flex-1">{t.label}</span>
+                {t.badge > 0 && (
+                  <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-black tabular-nums ${active ? 'bg-black/10 text-slate-950' : 'bg-white/10 text-slate-200'}`}>{t.badge}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="min-w-0 space-y-6">
 
       {activeTab === 'agenda' && (
         <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
@@ -4810,6 +4844,8 @@ function CoachDashboard({ session, profile, notify }) {
           </div>
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }
