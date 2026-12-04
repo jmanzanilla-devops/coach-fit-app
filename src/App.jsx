@@ -266,7 +266,7 @@ async function enviarNotificacionCorreo({ to, subject, titulo, cuerpoHtml, esAle
   const colorBorde = esAlerta ? '#f43f5e' : '#10b981';
   const colorBadge = esAlerta ? 'rgba(244,63,94,0.15)' : 'rgba(16,185,129,0.15)';
   const colorTextoBadge = esAlerta ? '#fb7185' : '#34d399';
-  const URL_PLATAFORMA = 'https://cc-athletics.vercel.app';
+  const URL_PLATAFORMA = typeof window !== 'undefined' ? window.location.origin : 'https://coach-fit-app.vercel.app';
 
   const html = `
     <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#030712;color:#f8fafc;padding:32px 16px;border-radius:24px;">
