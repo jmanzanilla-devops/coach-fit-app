@@ -741,6 +741,137 @@ function CoachCancelModal({ isOpen, onClose, reserva, onConfirm }) {
   );
 }
 
+function CoachStandbyModal({ isOpen, onClose, reserva, onConfirm }) {
+  const [motivo, setMotivo] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  if (!isOpen || !reserva) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setEnviando(true);
+    await onConfirm(motivo.trim(), mensaje.trim());
+    setEnviando(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div role="dialog" aria-modal="true" aria-label="Poner clase en standby" className="max-w-md w-full bg-slate-900 ring-1 ring-amber-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+        <h3 className="text-lg font-black text-white flex items-center gap-2">
+          <AlertTriangle className="w-5 h-5 text-amber-400" /> Poner clase en standby
+        </h3>
+        <p className="text-xs text-slate-300">
+          La clase de <strong className="text-white">{reserva.profiles?.nombre}</strong> quedará pendiente de reprogramar y se le enviará un aviso con tu mensaje.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Motivo</label>
+            <input
+              type="text"
+              required
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Ej. Lesión, corte de luz, imprevisto personal"
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Mensaje para el alumno</label>
+            <textarea
+              rows="3"
+              required
+              value={mensaje}
+              onChange={(e) => setMensaje(e.target.value)}
+              placeholder="Ej. Hoy no pude completar la clase. Te escribiré para coordinar la nueva fecha."
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" disabled={enviando} className="flex-1 min-h-[44px] bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
+              {enviando ? 'Enviando…' : 'Poner en standby y avisar'}
+            </button>
+            <button type="button" onClick={onClose} className="px-4 py-3 min-h-[44px] bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
+              Volver
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function CoachRescheduleModal({ isOpen, onClose, reserva, onConfirm }) {
+  const [fecha, setFecha] = useState('');
+  const [horaInicio, setHoraInicio] = useState(reserva?.disponibilidad?.hora_inicio?.slice(0, 5) || '');
+  const [horaFin, setHoraFin] = useState(reserva?.disponibilidad?.hora_fin?.slice(0, 5) || '');
+  const [nota, setNota] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  if (!isOpen || !reserva) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setEnviando(true);
+    await onConfirm({ fecha, horaInicio, horaFin, nota: nota.trim() });
+    setEnviando(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+      <div role="dialog" aria-modal="true" aria-label="Reprogramar clase" className="max-w-md w-full bg-slate-900 ring-1 ring-lime-400/40 rounded-3xl p-6 shadow-2xl space-y-4">
+        <h3 className="text-lg font-black text-white flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-lime-300" /> Reprogramar clase
+        </h3>
+        <p className="text-xs text-slate-300">
+          Elige la nueva fecha para <strong className="text-white">{reserva.profiles?.nombre}</strong>. Se le avisará por correo y la clase volverá a la agenda.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nueva fecha</label>
+            <input
+              type="date"
+              required
+              min={fechaLocalString()}
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Inicio</label>
+              <input type="time" required value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Término</label>
+              <input type="time" required value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nota para el alumno (opcional)</label>
+            <textarea
+              rows="2"
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              placeholder="Ej. Llega 10 minutos antes para calentar."
+              className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-2.5 text-xs text-white"
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" disabled={enviando} className="flex-1 min-h-[44px] bg-lime-400 hover:bg-lime-300 disabled:opacity-60 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all">
+              {enviando ? 'Reprogramando…' : 'Confirmar nueva fecha y avisar'}
+            </button>
+            <button type="button" onClick={onClose} className="px-4 py-3 min-h-[44px] bg-slate-800 text-slate-300 font-bold rounded-2xl text-xs">
+              Volver
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function CoachAvailabilityEditModal({ block, tema, onClose, onSave }) {
   const [fecha, setFecha] = useState(block?.fecha || '');
   const [horaInicio, setHoraInicio] = useState(block?.hora_inicio?.slice(0, 5) || '');
@@ -2172,6 +2303,8 @@ function CoachDashboard({ session, profile, notify }) {
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
+  const [reservaStandby, setReservaStandby] = useState(null);
+  const [reservaReprogramar, setReservaReprogramar] = useState(null);
   const [bloqueEditando, setBloqueEditando] = useState(null);
   const bloquesFuturos = useMemo(() => disponibilidad.filter((bloque) => {
     const inicio = fechaHoraClase(bloque.fecha, bloque.hora_inicio);
@@ -3151,6 +3284,124 @@ function CoachDashboard({ session, profile, notify }) {
     fetchCoachData();
   };
 
+  const confirmarStandbyReservaCoach = async (motivo, mensaje) => {
+    const r = reservaStandby;
+    if (!r) return;
+    const tabla = r.tipo_reserva === 'externa' ? 'reservas_externas' : 'reservas';
+    const { data, error } = await supabase
+      .from(tabla)
+      .update({ standby: true, standby_motivo: motivo, standby_mensaje: mensaje, standby_desde: new Date().toISOString() })
+      .eq('id', r.id)
+      .select('id');
+    if (error) {
+      appAlert('No se pudo poner la clase en standby: ' + error.message + ' (¿ya ejecutaste el SQL de standby en Supabase?)');
+      return;
+    }
+    if (!data || data.length === 0) {
+      appAlert('No se pudo poner la clase en standby: no se encontró la reserva o no tienes permiso para actualizarla.');
+      return;
+    }
+
+    const emailsNoEnviados = await notificarAgenda(
+      [r.profiles?.email, profile?.email || session.user.email],
+      {
+        subject: 'Clase en standby • CC Athletics',
+        titulo: 'Tu clase quedó en standby',
+        cuerpoHtml: `
+          <p>📅 <b>Clase original:</b> ${escapeHtml(formatFechaBonita(r.disponibilidad?.fecha))} a las ${escapeHtml(r.disponibilidad?.hora_inicio?.slice(0, 5) || '')}</p>
+          <p><b>Motivo:</b> ${escapeHtml(motivo)}</p>
+          <p><b>Mensaje del coach:</b> ${escapeHtml(mensaje)}</p>
+          <p>Tu coach te confirmará la nueva fecha apenas la defina.</p>
+        `,
+        esAlerta: true
+      }
+    );
+    if (emailsNoEnviados.length) {
+      appAlert(`La clase quedó en standby, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+    }
+    setReservaStandby(null);
+    notify('Clase en standby y alumno notificado');
+    fetchCoachData();
+  };
+
+  const confirmarReprogramacionCoach = async ({ fecha, horaInicio, horaFin, nota }) => {
+    const r = reservaReprogramar;
+    if (!r) return;
+    if (!fecha || fecha < fechaLocalString()) return appAlert('Elige una fecha de hoy en adelante.');
+    if (!horaInicio || !horaFin || horaFin <= horaInicio) return appAlert('La hora de término debe ser posterior a la hora de inicio.');
+    const nuevoInicio = fechaHoraClase(fecha, horaInicio);
+    const nuevoFin = fechaHoraClase(fecha, horaFin);
+    if (!nuevoInicio || !nuevoFin || nuevoInicio <= new Date()) return appAlert('La nueva clase debe comenzar en el futuro.');
+
+    const clave = getAgendaAssistantKey(r);
+    const cruce = reservas.find((otra) => {
+      if (otra.id === r.id || otra.standby || getAgendaAssistantKey(otra) !== clave) return false;
+      const ini = fechaHoraClase(otra.disponibilidad?.fecha, otra.disponibilidad?.hora_inicio);
+      const fin = fechaHoraClase(otra.disponibilidad?.fecha, otra.disponibilidad?.hora_fin);
+      return ini !== null && fin !== null && ini < nuevoFin && fin > nuevoInicio;
+    });
+    if (cruce) return appAlert(`${r.profiles?.nombre || 'El alumno'} ya tiene otra clase que se cruza con ese horario.`);
+
+    const bloqueAnterior = r.disponibilidad;
+    const { data: nuevoBloque, error: errorBloque } = await supabase
+      .from('disponibilidad')
+      .insert([{
+        fecha,
+        hora_inicio: horaInicio,
+        hora_fin: horaFin,
+        ubicacion: bloqueAnterior?.ubicacion,
+        modalidad: bloqueAnterior?.modalidad || 'Presencial',
+        cupos_max: 1,
+        activo: true
+      }])
+      .select('id')
+      .single();
+    if (errorBloque || !nuevoBloque) return appAlert('Error creando el nuevo horario: ' + (errorBloque?.message || 'no se recibió el horario creado.'));
+
+    const tabla = r.tipo_reserva === 'externa' ? 'reservas_externas' : 'reservas';
+    const { data: actualizadas, error: errorReserva } = await supabase
+      .from(tabla)
+      .update({ disponibilidad_id: nuevoBloque.id, standby: false, standby_motivo: null, standby_mensaje: null, standby_desde: null })
+      .eq('id', r.id)
+      .select('id');
+    if (errorReserva || !actualizadas || actualizadas.length === 0) {
+      await supabase.from('disponibilidad').delete().eq('id', nuevoBloque.id);
+      return appAlert('No se pudo reprogramar la clase: ' + (errorReserva?.message || 'no se encontró la reserva o no tienes permiso.'));
+    }
+
+    // Limpieza: si el bloque anterior quedó sin reservas, se elimina para que no aparezca como horario disponible.
+    if (bloqueAnterior?.id) {
+      const [conteoReservas, conteoExternas] = await Promise.all([
+        supabase.from('reservas').select('id', { count: 'exact', head: true }).eq('disponibilidad_id', bloqueAnterior.id),
+        supabase.from('reservas_externas').select('id', { count: 'exact', head: true }).eq('disponibilidad_id', bloqueAnterior.id)
+      ]);
+      if (!conteoReservas.error && !conteoExternas.error && (conteoReservas.count || 0) + (conteoExternas.count || 0) === 0) {
+        await supabase.from('disponibilidad').delete().eq('id', bloqueAnterior.id);
+      }
+    }
+
+    const emailsNoEnviados = await notificarAgenda(
+      [r.profiles?.email, profile?.email || session.user.email],
+      {
+        subject: 'Clase reprogramada • CC Athletics',
+        titulo: 'Tu clase fue reprogramada',
+        cuerpoHtml: `
+          <p>📅 <b>Nueva fecha:</b> ${escapeHtml(formatFechaBonita(fecha))}<br/>
+          🕒 <b>Horario:</b> ${escapeHtml(horaInicio)} – ${escapeHtml(horaFin)}</p>
+          ${bloqueAnterior?.ubicacion ? `<p>📍 <b>Lugar:</b> ${escapeHtml(bloqueAnterior.ubicacion)}</p>` : ''}
+          ${nota ? `<p><b>Nota del coach:</b> ${escapeHtml(nota)}</p>` : ''}
+        `,
+        esAlerta: false
+      }
+    );
+    if (emailsNoEnviados.length) {
+      appAlert(`La clase se reprogramó, pero no se pudo enviar correo a: ${emailsNoEnviados.join(', ')}`);
+    }
+    setReservaReprogramar(null);
+    notify('Clase reprogramada y alumno notificado');
+    fetchCoachData();
+  };
+
   const crearEjercicioDesdeFormulario = () => {
     const seriesObjetivo = parseInt(series, 10);
     const repeticionesMinObjetivo = parseInt(repeticionesMin, 10);
@@ -3351,7 +3602,7 @@ function CoachDashboard({ session, profile, notify }) {
       Modalidad: r.disponibilidad?.modalidad || 'Presencial',
       Alumno: r.profiles?.nombre,
       WhatsApp: r.profiles?.telefono || 'No registrado',
-      Estado: r.estado
+      Estado: r.standby ? 'En standby' : r.estado
     }));
     const ws = XLSX.utils.json_to_sheet(dataReporte);
     const wb = XLSX.utils.book_new();
@@ -3375,6 +3626,7 @@ function CoachDashboard({ session, profile, notify }) {
   };
 
   const clasesFinalizadas = useMemo(() => reservas.filter((r) => {
+    if (r.standby) return false;
     const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
     return fin !== null && fin <= fechaActual;
   }), [reservas, fechaActual]);
@@ -3394,11 +3646,13 @@ function CoachDashboard({ session, profile, notify }) {
   }, [alumnos, alumnosConPlanIds]);
 
   const reservasActivas = useMemo(() => reservas.filter((r) => {
+    if (r.standby) return false;
     const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
     return fin !== null && fin > fechaActual;
   }), [reservas, fechaActual]);
 
   const esClaseEnCurso = (reserva, ahora = fechaActual) => {
+    if (reserva.standby) return false;
     const inicio = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_inicio);
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
     return inicio !== null && fin !== null && inicio <= ahora && ahora < fin;
@@ -3413,6 +3667,7 @@ function CoachDashboard({ session, profile, notify }) {
   const proximaReservaEnCurso = proximaReservaCoach !== null && esClaseEnCurso(proximaReservaCoach);
 
   const esClaseFinalizada = (reserva) => {
+    if (reserva.standby) return false;
     const fin = fechaHoraClase(reserva.disponibilidad?.fecha, reserva.disponibilidad?.hora_fin);
     return fin !== null && fin <= fechaActual;
   };
@@ -3458,12 +3713,14 @@ function CoachDashboard({ session, profile, notify }) {
     return reservas.filter((r) => {
       const f = r.disponibilidad?.fecha || '';
       const fin = fechaHoraClase(f, r.disponibilidad?.hora_fin);
+      if (filtroAgenda === 'standby' && !r.standby) return false;
+      if (r.standby && filtroAgenda !== 'standby' && filtroAgenda !== 'todas') return false;
       if (filtroAgenda === 'hoy' && f !== hoy) return false;
       if (filtroAgenda === 'proximas' && (fin === null || fin <= fechaActual)) return false;
       if (filtroAgenda === 'finalizadas' && (fin === null || fin > fechaActual)) return false;
       if (filtroFeedbackAgenda === 'pendientes' &&
         (!Array.isArray(resenasReservasIds) || resenasReservasIds.includes(r.id) || fin === null || fin > fechaActual)) return false;
-      if (agendaVista === 'semana' && (f < inicioSemana || f > finSemana)) return false;
+      if (agendaVista === 'semana' && filtroAgenda !== 'standby' && (f < inicioSemana || f > finSemana)) return false;
       if (filtroAgendaAlumno !== 'todos' && getAgendaAssistantKey(r) !== filtroAgendaAlumno) return false;
       if (busqueda) {
         const contenido = [
@@ -3547,10 +3804,15 @@ function CoachDashboard({ session, profile, notify }) {
               <span className="px-2 py-0.5 rounded-full text-xs bg-white/5 text-slate-200">
                 {bloque?.modalidad || 'Presencial'}
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-xs ${finalizada ? 'bg-slate-700/60 text-slate-200' : enCurso ? 'bg-emerald-500/10 text-emerald-300' : 'bg-cyan-500/10 text-cyan-300'}`}>
-                {finalizada ? 'Finalizada' : enCurso ? 'En curso' : 'Próxima'}
+              <span className={`px-2 py-0.5 rounded-full text-xs ${r.standby ? 'bg-amber-500/15 text-amber-300 font-bold' : finalizada ? 'bg-slate-700/60 text-slate-200' : enCurso ? 'bg-emerald-500/10 text-emerald-300' : 'bg-cyan-500/10 text-cyan-300'}`}>
+                {r.standby ? 'En standby' : finalizada ? 'Finalizada' : enCurso ? 'En curso' : 'Próxima'}
               </span>
             </div>
+            {r.standby && (
+              <p className="mt-2 text-xs text-amber-200/90 break-words">
+                Pendiente de reprogramar · Motivo: {r.standby_motivo || '—'} · Fecha original: {formatFechaBonita(bloque?.fecha)}
+              </p>
+            )}
             {bloque?.ubicacion && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
@@ -3569,13 +3831,29 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
         {!finalizada && (
           <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
-            {bloque && (
+            {bloque && !r.standby && (
               <button
                 title="Edita el bloque completo para todas las reservas; los asistentes recibirán un aviso."
                 onClick={() => setBloqueEditando(bloque)}
                 className="px-3.5 py-2 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-sm font-bold rounded-xl ring-1 ring-cyan-500/30 active:scale-95 transition-all"
               >
                 Editar bloque
+              </button>
+            )}
+            {r.standby ? (
+              <button
+                onClick={() => setReservaReprogramar(r)}
+                className="px-3.5 py-2 bg-lime-400/15 hover:bg-lime-400/25 text-lime-300 text-sm font-bold rounded-xl ring-1 ring-lime-400/40 active:scale-95 transition-all"
+              >
+                Reprogramar
+              </button>
+            ) : (
+              <button
+                onClick={() => setReservaStandby(r)}
+                title="Marca la clase como no completada y avisa al alumno; luego podrás reprogramarla."
+                className="px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-bold rounded-xl ring-1 ring-amber-500/30 active:scale-95 transition-all"
+              >
+                Poner en standby
               </button>
             )}
             {!enCurso && (
@@ -3619,6 +3897,20 @@ function CoachDashboard({ session, profile, notify }) {
         onClose={() => setCancelModalOpen(false)}
         reserva={reservaACancelar}
         onConfirm={confirmarCancelacionReservaCoach}
+      />
+      <CoachStandbyModal
+        key={`standby-${reservaStandby?.id || 'none'}`}
+        isOpen={reservaStandby !== null}
+        onClose={() => setReservaStandby(null)}
+        reserva={reservaStandby}
+        onConfirm={confirmarStandbyReservaCoach}
+      />
+      <CoachRescheduleModal
+        key={`reprogramar-${reservaReprogramar?.id || 'none'}`}
+        isOpen={reservaReprogramar !== null}
+        onClose={() => setReservaReprogramar(null)}
+        reserva={reservaReprogramar}
+        onConfirm={confirmarReprogramacionCoach}
       />
       <CoachAvailabilityEditModal
         key={bloqueEditando?.id || 'edit-block'}
@@ -3978,6 +4270,7 @@ function CoachDashboard({ session, profile, notify }) {
               { id: 'hoy', label: 'Hoy' },
               { id: 'proximas', label: 'Próximas', count: reservasActivas.length },
               { id: 'finalizadas', label: 'Finalizadas', count: clasesFinalizadas.length },
+              { id: 'standby', label: 'En standby', count: reservas.filter((r) => r.standby).length },
               { id: 'todas', label: 'Todas' }
             ].map((f) => (
               <button
@@ -4094,7 +4387,7 @@ function CoachDashboard({ session, profile, notify }) {
               <p className="text-base font-bold text-slate-200 mt-3">
                 {agendaVista === 'semana'
                   ? 'No hay clases que coincidan esta semana'
-                  : filtroAgenda === 'finalizadas' ? 'Aún no hay clases finalizadas' : 'No hay clases que coincidan'}
+                  : filtroAgenda === 'finalizadas' ? 'Aún no hay clases finalizadas' : filtroAgenda === 'standby' ? 'No hay clases en standby' : 'No hay clases que coincidan'}
               </p>
               <p className="text-sm text-slate-400 mt-1">Prueba otra semana o ajusta los filtros.</p>
               {(filtroAgendaAlumno !== 'todos' || filtroAgendaTexto) && (
@@ -5069,6 +5362,7 @@ function StudentDashboard({ session, profile, notify }) {
     const currentMonth = ahora.getMonth();
 
     return misReservas.filter(r => {
+      if (r.standby) return false;
       if (!r.disponibilidad?.fecha) return false;
       const fechaClase = r.disponibilidad.fecha;
       const horaFin = r.disponibilidad.hora_fin || '23:59';
@@ -5084,6 +5378,7 @@ function StudentDashboard({ session, profile, notify }) {
 
   const reservasProximas = misReservas
     .filter((r) => {
+      if (r.standby) return false;
       const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
       return fin !== null && fin > fechaActual;
     })
@@ -5094,6 +5389,7 @@ function StudentDashboard({ session, profile, notify }) {
     });
   const reservasFinalizadas = useMemo(() => misReservas
     .filter((r) => {
+      if (r.standby) return false;
       const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
       return fin !== null && fin <= fechaActual;
     })
@@ -5111,6 +5407,7 @@ function StudentDashboard({ session, profile, notify }) {
     });
   }, [reservasFinalizadas, resenasEnviadas, fechaActual]);
   const proximaClase = reservasProximas[0] || null;
+  const reservasStandby = misReservas.filter((r) => r.standby);
 
   useEffect(() => {
     const correoAlumno = profile?.email || session.user.email;
@@ -5192,7 +5489,11 @@ function StudentDashboard({ session, profile, notify }) {
   ]);
 
   const mensajeCampanita = (() => {
-    if (!proximaClase || !proximaClase.disponibilidad?.fecha) return 'No tienes clases agendadas por tu coach.';
+    if (!proximaClase || !proximaClase.disponibilidad?.fecha) {
+      return reservasStandby.length > 0
+        ? 'Tienes una clase en standby: tu coach te avisará la nueva fecha.'
+        : 'No tienes clases agendadas por tu coach.';
+    }
 
     const hoyStr = fechaLocalString();
     const fechaClase = proximaClase.disponibilidad.fecha;
@@ -5354,7 +5655,7 @@ function StudentDashboard({ session, profile, notify }) {
           <h3 className="text-lg font-black mb-4 text-white">Mis Clases</h3>
           {cargandoDatos ? (
             <SkeletonList rows={3} label="Cargando tus clases…" />
-          ) : reservasProximas.length === 0 && reservasFinalizadas.length === 0 ? (
+          ) : reservasProximas.length === 0 && reservasFinalizadas.length === 0 && reservasStandby.length === 0 ? (
             <EmptyState
               icon={Calendar}
               title="No tienes clases agendadas"
@@ -5362,6 +5663,19 @@ function StudentDashboard({ session, profile, notify }) {
             />
           ) : (
             <div className="space-y-6">
+              {reservasStandby.length > 0 && (
+                <section className="space-y-3" aria-label="Clases en standby">
+                  <h4 className="text-sm font-black text-amber-300">En standby · pendientes de reprogramar ({reservasStandby.length})</h4>
+                  {reservasStandby.map((r) => (
+                    <div key={r.id} className="bg-amber-500/10 ring-1 ring-amber-500/30 rounded-2xl p-4 space-y-1.5">
+                      <p className="font-black text-white capitalize text-base">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
+                      <p className="text-xs font-bold text-amber-200">Tu coach definirá una nueva fecha y te avisará.</p>
+                      {r.standby_motivo && <p className="text-sm text-slate-200"><span className="font-bold">Motivo:</span> {r.standby_motivo}</p>}
+                      {r.standby_mensaje && <p className="text-sm text-slate-300 whitespace-pre-line break-words">{r.standby_mensaje}</p>}
+                    </div>
+                  ))}
+                </section>
+              )}
               <section className="space-y-3">
                 <h4 className="text-sm font-black text-white">Próximas clases ({reservasProximas.length})</h4>
                 {reservasProximas.length === 0 ? (
