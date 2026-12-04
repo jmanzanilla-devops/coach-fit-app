@@ -2058,6 +2058,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [subView, setSubView] = useState(null);
   const [disponibilidad, setDisponibilidad] = useState([]);
   const [reservas, setReservas] = useState([]);
+  const [cargandoCoach, setCargandoCoach] = useState(true);
   const [alumnos, setAlumnos] = useState([]);
   const [historialAlumno, setHistorialAlumno] = useState([]);
   const [entrenamientosAlumno, setEntrenamientosAlumno] = useState([]);
@@ -2230,6 +2231,7 @@ function CoachDashboard({ session, profile, notify }) {
 
     const { data: coms } = await supabase.from('comunicados').select('*, profiles(nombre)').order('created_at', { ascending: false });
     if (coms) setComunicados(coms);
+    setCargandoCoach(false);
 
   }, [session.user.id]);
 
@@ -3666,7 +3668,7 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       </section>
 
-      {agendaVacia && (
+      {agendaVacia && !cargandoCoach && (
         <div className="bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 ring-1 ring-amber-500/40 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div className="flex items-center gap-3.5">
             <div className="p-3 bg-amber-500/20 ring-1 ring-amber-500/30 rounded-2xl text-amber-400 shrink-0">
@@ -4084,7 +4086,9 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
           </div>
 
-          {reservasFiltradas.length === 0 ? (
+          {cargandoCoach ? (
+            <SkeletonList rows={4} label="Cargando la agenda…" />
+          ) : reservasFiltradas.length === 0 ? (
             <div className="text-center py-12 px-4 bg-slate-950/60 rounded-2xl ring-1 ring-white/5">
               <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
               <p className="text-base font-bold text-slate-200 mt-3">
@@ -4532,7 +4536,9 @@ function CoachDashboard({ session, profile, notify }) {
             <h2 className="text-lg font-black mb-1 text-white">Próximos bloques ({bloquesFuturos.length})</h2>
             <p className="text-xs text-slate-400 mb-4">Los bloques que ya comenzaron o vencieron no aparecen en esta lista.</p>
             <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
-              {bloquesFuturos.length === 0 ? (
+              {cargandoCoach ? (
+                <SkeletonList rows={3} label="Cargando horarios…" />
+              ) : bloquesFuturos.length === 0 ? (
                 <p className="rounded-2xl bg-slate-950/70 px-4 py-6 text-center text-sm text-slate-400">
                   No hay bloques próximos. Publica disponibilidad para nuevas fechas.
                 </p>
@@ -4835,7 +4841,11 @@ function CoachDashboard({ session, profile, notify }) {
           </div>
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
             <h2 className="text-lg font-black text-white">Avisos Enviados</h2>
-            {comunicados.map((c) => (
+            {cargandoCoach ? (
+              <SkeletonList rows={2} label="Cargando avisos…" />
+            ) : comunicados.length === 0 ? (
+              <EmptyState icon={Send} title="Aún no has enviado avisos" description="Los comunicados que publiques aparecerán aquí." />
+            ) : comunicados.map((c) => (
               <div key={c.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between">
                 <div><h3 className="font-black text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300 mt-1 leading-relaxed">{c.contenido}</p></div>
                 <button onClick={() => eliminarComunicado(c.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
