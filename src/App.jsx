@@ -333,6 +333,19 @@ function fechaLocalString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function generarFechasSemanales(fechaInicio, fechaFin, dias) {
+  if (!fechaInicio || !fechaFin || fechaFin < fechaInicio || dias.length === 0) return [];
+
+  const fechas = [];
+  const cursor = new Date(`${fechaInicio}T12:00:00`);
+  const limite = new Date(`${fechaFin}T12:00:00`);
+  while (cursor <= limite) {
+    if (dias.includes(cursor.getDay())) fechas.push(fechaLocalString(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return fechas;
+}
+
 function fechaHoraClase(fecha, hora = '23:59') {
   if (!fecha) return null;
   const date = new Date(`${fecha}T${(hora || '23:59').slice(0, 5)}:00`);
@@ -2369,6 +2382,10 @@ function CoachDashboard({ session, profile, notify }) {
   const [dirSemanasMes, setDirSemanasMes] = useState([1, 2, 3, 4, 5, 6]);
   const [dirModalidad, setDirModalidad] = useState('Presencial');
   const [dirUbicacion, setDirUbicacion] = useState('Gimnasio Edificio');
+  const fechasSemanalesPreview = useMemo(
+    () => generarFechasSemanales(dirFechaInicio, dirFechaFin, dirDias),
+    [dirFechaInicio, dirFechaFin, dirDias]
+  );
 
   const [masivoTipo, setMasivoTipo] = useState('rango');
   const [masivoDesde, setMasivoDesde] = useState('');
@@ -2820,14 +2837,8 @@ function CoachDashboard({ session, profile, notify }) {
       if (dirFechaFin < dirFechaInicio) return alert('La fecha de término debe ser posterior a la fecha de inicio.');
       if (dirHoraFin <= dirHoraInicio) return alert('La hora de término debe ser posterior a la hora de inicio.');
 
-      const cursor = new Date(`${dirFechaInicio}T12:00:00`);
-      const limite = new Date(`${dirFechaFin}T12:00:00`);
-      while (cursor <= limite) {
-        if (dirDias.includes(cursor.getDay())) {
-          sesiones.push({ fecha: fechaLocalString(cursor), hora_inicio: dirHoraInicio, hora_fin: dirHoraFin });
-        }
-        cursor.setDate(cursor.getDate() + 1);
-      }
+      sesiones = generarFechasSemanales(dirFechaInicio, dirFechaFin, dirDias)
+        .map((fecha) => ({ fecha, hora_inicio: dirHoraInicio, hora_fin: dirHoraFin }));
     } else if (dirModo === 'fechas') {
       sesiones = dirFechas;
     } else {
@@ -4500,7 +4511,7 @@ function CoachDashboard({ session, profile, notify }) {
                     <input type="text" required value={dirNombreExterno} onChange={(e) => setDirNombreExterno(e.target.value)} placeholder="Nombre del cliente" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10" />
                     <input type="email" required value={dirEmailExterno} onChange={(e) => setDirEmailExterno(e.target.value)} placeholder="Correo para confirmación" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10" />
                     <input type="tel" value={dirTelefonoExterno} onChange={(e) => setDirTelefonoExterno(e.target.value)} placeholder="Teléfono (opcional)" className="w-full rounded-xl bg-slate-950 px-3 py-2.5 text-xs text-white ring-1 ring-white/10 sm:col-span-2" />
-                    <p className="text-[11px] text-slate-400 sm:col-span-2">Si luego se registra con este correo, la clase aparecerá en su cuenta.</p>
+                    <p className="text-[11px] text-slate-400 sm:col-span-2">La reserva se enviará a este correo. Si el cliente crea una cuenta después, confirma con el coach que aparezca asociada.</p>
                   </div>
                 )}
 
@@ -4543,6 +4554,25 @@ function CoachDashboard({ session, profile, notify }) {
                           {dia.label}
                         </button>
                       ))}
+                    </div>
+                    <div aria-live="polite" className="rounded-lg bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-100 ring-1 ring-cyan-400/20">
+                      {!dirFechaInicio || !dirFechaFin
+                        ? 'Elige Desde y Hasta para ver cuántas clases se agendarán.'
+                        : dirFechaFin < dirFechaInicio
+                          ? 'La fecha Hasta debe ser igual o posterior a Desde.'
+                          : dirDias.length === 0
+                            ? 'Selecciona al menos un día de la semana.'
+                            : fechasSemanalesPreview.length === 0
+                              ? 'No hay fechas que coincidan con los días elegidos.'
+                              : <>
+                                  <span className="block font-bold">
+                                    Se agendarán {fechasSemanalesPreview.length} {fechasSemanalesPreview.length === 1 ? 'clase' : 'clases'}.
+                                  </span>
+                                  <span className="mt-1 block text-cyan-100/80">
+                                    Fechas: {fechasSemanalesPreview.slice(0, 3).map(formatFechaBonita).join(', ')}
+                                    {fechasSemanalesPreview.length > 3 ? ` y ${fechasSemanalesPreview.length - 3} más` : ''}
+                                  </span>
+                                </>}
                     </div>
                   </>
                 ) : dirModo === 'unica' ? (
@@ -4658,7 +4688,9 @@ function CoachDashboard({ session, profile, notify }) {
 
                 <button
                   type="submit"
-                  disabled={(dirAlumnoId !== '__externo__' && dirAlumnoIds.length === 0) || (dirModo === 'fechas' && dirFechas.length === 0)}
+                  disabled={(dirAlumnoId !== '__externo__' && dirAlumnoIds.length === 0) ||
+                    (dirModo === 'fechas' && dirFechas.length === 0) ||
+                    (dirModo === 'semanal' && fechasSemanalesPreview.length === 0)}
                   className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {dirModo === 'fechas' && dirFechas.length === 0
@@ -4666,7 +4698,9 @@ function CoachDashboard({ session, profile, notify }) {
                     : dirAlumnoId !== '__externo__' && dirAlumnoIds.length === 0
                       ? 'Selecciona al menos un alumno'
                       : dirModo === 'semanal'
-                        ? `Agendar recorrido semanal para ${dirAlumnoId === '__externo__' ? 'el cliente' : `${dirAlumnoIds.length} ${dirAlumnoIds.length === 1 ? 'alumno' : 'alumnos'}`} y notificar`
+                        ? fechasSemanalesPreview.length === 0
+                          ? 'Selecciona fechas y días para continuar'
+                          : `Agendar ${fechasSemanalesPreview.length * (dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length)} ${fechasSemanalesPreview.length * (dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length) === 1 ? 'clase' : 'clases'} · ${fechasSemanalesPreview.length} ${fechasSemanalesPreview.length === 1 ? 'fecha' : 'fechas'} por persona y notificar`
                         : `Agendar ${dirModo === 'fechas' ? dirFechas.length * (dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length) : dirAlumnoId === '__externo__' ? 1 : dirAlumnoIds.length} ${dirModo === 'fechas' ? 'clases' : dirAlumnoId === '__externo__' || dirAlumnoIds.length === 1 ? 'clase' : 'clases'} y notificar`}
                 </button>
               </form>
