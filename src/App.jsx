@@ -2124,20 +2124,31 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
             }
 
             if (fecha && horaInicio && horaFin) {
-              if (fecha < fechaLocalString() || horaFin <= horaInicio) {
-                throw new Error('La fecha debe ser actual o futura y el término debe ser posterior al inicio.');
+              const hoy = fechaLocalString();
+              const ahora = new Date();
+              const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+              const minutosInicio = Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5));
+              if (fecha < hoy || (fecha === hoy && minutosInicio <= minutosActuales) || horaFin <= horaInicio) {
+                throw new Error('La fecha y hora deben ser futuras y el término debe ser posterior al inicio.');
               }
-              const { data: bloques, error: errorBloques } = await supabase
+              const { data: bloquesFecha, error: errorBloques } = await supabase
                 .from('disponibilidad')
-                .select('id, hora_fin, cupos_max')
-                .eq('fecha', fecha)
-                .eq('hora_inicio', horaInicio)
-                .limit(1);
+                .select('id, fecha, hora_inicio, hora_fin, cupos_max')
+                .eq('fecha', fecha);
               if (errorBloques) throw new Error(errorBloques.message);
-              let bloque = bloques?.[0];
+              const inicioImportado = Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5));
+              const finImportado = Number(horaFin.slice(0, 2)) * 60 + Number(horaFin.slice(3, 5));
+              const bloqueQueSeCruza = (bloquesFecha || []).find((item) => {
+                const inicioExistente = Number(item.hora_inicio?.slice(0, 2)) * 60 + Number(item.hora_inicio?.slice(3, 5));
+                const finExistente = Number(item.hora_fin?.slice(0, 2)) * 60 + Number(item.hora_fin?.slice(3, 5));
+                return inicioImportado < finExistente && finImportado > inicioExistente;
+              });
+              let bloque = (bloquesFecha || []).find((item) =>
+                item.hora_inicio?.slice(0, 5) === horaInicio && item.hora_fin?.slice(0, 5) === horaFin
+              );
               let bloqueCreado = false;
-              if (bloque && bloque.hora_fin?.slice(0, 5) !== horaFin) {
-                throw new Error(`Ya existe otro horario con distinta duración el ${fecha} a las ${horaInicio}.`);
+              if (bloqueQueSeCruza && bloqueQueSeCruza.id !== bloque?.id) {
+                throw new Error(`El horario se cruza con otro bloque disponible el ${fecha} (${bloqueQueSeCruza.hora_inicio?.slice(0, 5)}–${bloqueQueSeCruza.hora_fin?.slice(0, 5)}).`);
               }
               if (!bloque) {
                 const { data, error } = await supabase.from('disponibilidad').insert([{
@@ -2159,15 +2170,29 @@ function CoachCargaExcelView({ session, alumnos = [], tema, notify, onBack, onIm
                 return error ? ` No se pudo limpiar el bloque creado: ${error.message}` : '';
               };
 
-              const { data: reservasExistentes, error: errorReservas } = await supabase
-                .from('reservas')
-                .select('id, alumno_id')
-                .eq('disponibilidad_id', bloque.id);
-              if (errorReservas) throw new Error(errorReservas.message + await limpiarBloqueNuevo());
-              if ((reservasExistentes || []).some((reserva) => reserva.alumno_id === alumnoEncontrado.id)) {
-                throw new Error(`El alumno ya tiene una clase agendada el ${fecha} a las ${horaInicio}.` + await limpiarBloqueNuevo());
+              const bloquesDelDia = [...(bloquesFecha || []), ...(bloqueCreado ? [bloque] : [])];
+              const idsBloquesDia = bloquesDelDia.map((item) => item.id);
+              const [reservasResponse, externasResponse] = await Promise.all([
+                supabase.from('reservas').select('id, alumno_id, disponibilidad_id').in('disponibilidad_id', idsBloquesDia),
+                supabase.from('reservas_externas').select('id, disponibilidad_id').in('disponibilidad_id', idsBloquesDia)
+              ]);
+              if (reservasResponse.error) throw new Error(reservasResponse.error.message + await limpiarBloqueNuevo());
+              if (externasResponse.error) throw new Error(externasResponse.error.message + await limpiarBloqueNuevo());
+              const bloquesPorId = new Map(bloquesDelDia.map((item) => [item.id, item]));
+              const reservaAlumnoEnConflicto = (reservasResponse.data || []).find((reserva) => {
+                if (reserva.alumno_id !== alumnoEncontrado.id) return false;
+                const bloqueReservado = bloquesPorId.get(reserva.disponibilidad_id);
+                if (!bloqueReservado) return false;
+                const inicioExistente = Number(bloqueReservado.hora_inicio?.slice(0, 2)) * 60 + Number(bloqueReservado.hora_inicio?.slice(3, 5));
+                const finExistente = Number(bloqueReservado.hora_fin?.slice(0, 2)) * 60 + Number(bloqueReservado.hora_fin?.slice(3, 5));
+                return inicioImportado < finExistente && finImportado > inicioExistente;
+              });
+              if (reservaAlumnoEnConflicto) {
+                throw new Error(`El alumno ya tiene una clase que se cruza el ${fecha} a las ${horaInicio}.` + await limpiarBloqueNuevo());
               }
-              if ((reservasExistentes || []).length >= (Number(bloque.cupos_max) || 1)) {
+              const cantidadReservas = (reservasResponse.data || []).filter((reserva) => reserva.disponibilidad_id === bloque.id).length +
+                (externasResponse.data || []).filter((reserva) => reserva.disponibilidad_id === bloque.id).length;
+              if (cantidadReservas >= (Number(bloque.cupos_max) || 1)) {
                 throw new Error(`No quedan cupos el ${fecha} a las ${horaInicio}.` + await limpiarBloqueNuevo());
               }
               const { error } = await supabase.from('reservas').insert([{
@@ -2325,6 +2350,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [recUbicacion, setRecUbicacion] = useState('Gimnasio Edificio');
   const [recModalidad, setRecModalidad] = useState('Presencial');
   const [recCuposMax, setRecCuposMax] = useState(1);
+  const [publicandoHorarios, setPublicandoHorarios] = useState(false);
 
   const [dirModo, setDirModo] = useState('unica');
   const [dirAlumnoId, setDirAlumnoId] = useState('');
@@ -2662,7 +2688,9 @@ function CoachDashboard({ session, profile, notify }) {
 
   const generarBloquesRecurrentes = async (e) => {
     e.preventDefault();
-    if (!recInicioFecha || !recFinFecha || recDias.length === 0) return;
+    if (publicandoHorarios) return;
+    if (!recInicioFecha || !recFinFecha) return alert('Selecciona las fechas de inicio y término.');
+    if (recDias.length === 0) return alert('Selecciona al menos un día de la semana.');
 
     const hoyStr = fechaLocalString();
     if (recInicioFecha < hoyStr) {
@@ -2678,53 +2706,92 @@ function CoachDashboard({ session, profile, notify }) {
     const [hEnd, mEnd] = recHoraHasta.split(':').map(Number);
     const minDesde = hStart * 60 + mStart;
     const minHasta = hEnd * 60 + mEnd;
-    const dur = parseInt(recDuracionMin, 10);
-    const cupos = parseInt(recCuposMax, 10) || 1;
-    if (minHasta <= minDesde || dur <= 0) {
+    const dur = Number(recDuracionMin);
+    const cupos = Number(recCuposMax);
+    if (minHasta <= minDesde || !Number.isInteger(dur) || dur <= 0 ||
+      !Number.isInteger(cupos) || cupos < 1 || cupos > 50) {
       alert('Revisa el rango horario y la duración de las clases.');
       return;
     }
 
-    const { data: existentes } = await supabase.from('disponibilidad').select('fecha, hora_inicio');
-    const setExistentes = new Set((existentes || []).map(b => `${b.fecha}_${b.hora_inicio?.slice(0, 5)}`));
+    setPublicandoHorarios(true);
+    try {
+      const { data: existentes, error: errorExistentes } = await supabase
+        .from('disponibilidad')
+        .select('fecha, hora_inicio, hora_fin')
+        .gte('fecha', recInicioFecha)
+        .lte('fecha', recFinFecha);
+      if (errorExistentes) return alert('No se pudo consultar la agenda existente: ' + errorExistentes.message);
 
-    const nuevosBloques = [];
-    let cursor = new Date(`${recInicioFecha}T00:00:00`);
-    const limite = new Date(`${recFinFecha}T00:00:00`);
+      const nuevosBloques = [];
+      let omitidosExistentes = 0;
+      let omitidosPorCruce = 0;
+      let omitidosPorHoraPasada = 0;
+      const ahora = new Date();
+      const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+      let cursor = new Date(`${recInicioFecha}T12:00:00`);
+      const limite = new Date(`${recFinFecha}T12:00:00`);
 
-    while (cursor <= limite) {
-      if (recDias.includes(cursor.getDay())) {
-        const fechaStr = fechaLocalString(cursor);
-        if (fechaStr >= hoyStr) {
+      while (cursor <= limite) {
+        if (recDias.includes(cursor.getDay())) {
+          const fechaStr = fechaLocalString(cursor);
           for (let t = minDesde; t + dur <= minHasta; t += dur) {
-            const iniH = String(Math.floor(t / 60)).padStart(2, '0');
-            const iniM = String(t % 60).padStart(2, '0');
-            const finH = String(Math.floor((t + dur) / 60)).padStart(2, '0');
-            const finM = String((t + dur) % 60).padStart(2, '0');
-            const horaInicioStr = `${iniH}:${iniM}`;
-            const claveUnica = `${fechaStr}_${horaInicioStr}`;
-
-            if (!setExistentes.has(claveUnica)) {
-              nuevosBloques.push({
-                fecha: fechaStr,
-                hora_inicio: horaInicioStr,
-                hora_fin: `${finH}:${finM}`,
-                ubicacion: recUbicacion,
-                modalidad: recModalidad,
-                cupos_max: cupos
-              });
-              setExistentes.add(claveUnica);
+            if (fechaStr === hoyStr && t <= minutosActuales) {
+              omitidosPorHoraPasada++;
+              continue;
             }
+
+            const horaInicioStr = formatearMinutosHora(t);
+            const horaFinStr = formatearMinutosHora(t + dur);
+            const bloqueCruzado = (existentes || []).find((bloque) => {
+              if (bloque.fecha !== fechaStr) return false;
+              const inicioExistente = obtenerMinutosHora(bloque.hora_inicio?.slice(0, 5));
+              const finExistente = obtenerMinutosHora(bloque.hora_fin?.slice(0, 5));
+              return t < finExistente && t + dur > inicioExistente;
+            });
+
+            if (bloqueCruzado) {
+              const mismoHorario = bloqueCruzado.hora_inicio?.slice(0, 5) === horaInicioStr &&
+                bloqueCruzado.hora_fin?.slice(0, 5) === horaFinStr;
+              if (mismoHorario) omitidosExistentes++;
+              else omitidosPorCruce++;
+              continue;
+            }
+
+            nuevosBloques.push({
+              fecha: fechaStr,
+              hora_inicio: horaInicioStr,
+              hora_fin: horaFinStr,
+              ubicacion: recUbicacion,
+              modalidad: recModalidad,
+              cupos_max: cupos
+            });
           }
         }
+        cursor.setDate(cursor.getDate() + 1);
       }
-      cursor.setDate(cursor.getDate() + 1);
-    }
 
-    if (nuevosBloques.length === 0) return alert('⚠️ Todos los horarios seleccionados ya existen y fueron omitidos para evitar duplicidad.');
-    const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
-    if (error) alert(error.message);
-    else { notify(`¡${nuevosBloques.length} horarios publicados sin duplicados!`); fetchCoachData(); }
+      if (nuevosBloques.length === 0) {
+        const detalles = [
+          omitidosExistentes ? `${omitidosExistentes} ya existían` : '',
+          omitidosPorCruce ? `${omitidosPorCruce} se cruzaban con otros horarios` : '',
+          omitidosPorHoraPasada ? `${omitidosPorHoraPasada} ya habían comenzado` : ''
+        ].filter(Boolean);
+        return alert(detalles.length
+          ? `No se publicaron horarios. ${detalles.join('; ')}.`
+          : 'No se generaron horarios. Revisa los días seleccionados, el período y el rango horario.');
+      }
+
+      const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
+      if (error) return alert('No se pudieron publicar los horarios: ' + error.message);
+      const omitidos = omitidosExistentes + omitidosPorCruce + omitidosPorHoraPasada;
+      notify(`Se publicaron ${nuevosBloques.length} horarios.${omitidos ? ` Se omitieron ${omitidos} por duplicidad, cruces o porque ya habían comenzado.` : ''}`);
+      fetchCoachData();
+    } catch (error) {
+      alert('No se pudieron publicar los horarios: ' + (error instanceof Error ? error.message : 'Error inesperado.'));
+    } finally {
+      setPublicandoHorarios(false);
+    }
   };
 
   const asignarClaseDirectaCoach = async (e) => {
@@ -2778,6 +2845,13 @@ function CoachDashboard({ session, profile, notify }) {
     }
     if (sesiones.some((s) => !s.fecha || !s.hora_inicio || !s.hora_fin || s.hora_fin <= s.hora_inicio)) {
       return alert('Revisa las fechas y horarios: cada clase debe terminar después de comenzar.');
+    }
+    const ahora = new Date();
+    const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+    if (sesiones.some((sesion) =>
+      sesion.fecha === hoyStr && obtenerMinutosHora(sesion.hora_inicio) <= minutosActuales
+    )) {
+      return alert('No puedes agendar una clase que ya comenzó o cuya hora ya pasó.');
     }
 
     const sesionesUnicas = new Map();
@@ -2893,6 +2967,16 @@ function CoachDashboard({ session, profile, notify }) {
         const bloques = bloquesPorHorario.get(key) || [];
         const inicioRequerido = obtenerMinutosHora(sesion.hora_inicio);
         const finRequerido = obtenerMinutosHora(sesion.hora_fin);
+        const bloqueQueSeCruza = (bloquesExistentes || []).find((bloque) => {
+          if (bloque.fecha !== sesion.fecha) return false;
+          const inicioExistente = obtenerMinutosHora(bloque.hora_inicio?.slice(0, 5));
+          const finExistente = obtenerMinutosHora(bloque.hora_fin?.slice(0, 5));
+          return inicioExistente < finRequerido && finExistente > inicioRequerido &&
+            (inicioExistente !== inicioRequerido || finExistente !== finRequerido);
+        });
+        if (bloqueQueSeCruza) {
+          return alert(`El horario del ${sesion.fecha} a las ${sesion.hora_inicio} se cruza con otro bloque disponible (${bloqueQueSeCruza.hora_inicio?.slice(0, 5)}–${bloqueQueSeCruza.hora_fin?.slice(0, 5)}).`);
+        }
         const seCruzaConUnaReserva = (reserva) => {
           const bloqueReservado = disponibilidadPorId.get(reserva.disponibilidad_id);
           if (!bloqueReservado || bloqueReservado.fecha !== sesion.fecha) return false;
@@ -3066,16 +3150,22 @@ function CoachDashboard({ session, profile, notify }) {
       return alert('La hora de inicio debe ser posterior a la hora actual.');
     }
 
-    const { data: conflicto, error: errorConflicto } = await supabase
+    const { data: bloquesMismoDia, error: errorConflicto } = await supabase
       .from('disponibilidad')
-      .select('id')
+      .select('id, hora_inicio, hora_fin')
       .eq('fecha', cambios.fecha)
-      .eq('hora_inicio', cambios.hora_inicio)
-      .neq('id', bloque.id)
-      .limit(1)
-      .maybeSingle();
+      .neq('id', bloque.id);
     if (errorConflicto) return alert('No se pudo validar el horario: ' + errorConflicto.message);
-    if (conflicto) return alert('Ya existe otro bloque que comienza en esa fecha y hora.');
+    const inicioCambio = obtenerMinutosHora(cambios.hora_inicio);
+    const finCambio = obtenerMinutosHora(cambios.hora_fin);
+    const conflicto = (bloquesMismoDia || []).find((otroBloque) => {
+      const inicioOtro = obtenerMinutosHora(otroBloque.hora_inicio?.slice(0, 5));
+      const finOtro = obtenerMinutosHora(otroBloque.hora_fin?.slice(0, 5));
+      return inicioCambio < finOtro && finCambio > inicioOtro;
+    });
+    if (conflicto) {
+      return alert(`El horario se cruza con otro bloque (${conflicto.hora_inicio?.slice(0, 5)}–${conflicto.hora_fin?.slice(0, 5)}).`);
+    }
 
     let asistentes;
     try {
@@ -4245,7 +4335,7 @@ function CoachDashboard({ session, profile, notify }) {
                 <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-cyan-300 transition-transform group-open:rotate-90" />
               </summary>
               <div className="space-y-3 border-t border-cyan-400/15 px-4 pb-4 pt-3 text-xs leading-relaxed text-slate-300">
-                <p><b className="text-white">Publicar Horarios</b> crea espacios para que los alumnos puedan reservar. Define el período, los días disponibles, el horario, duración y cupos.</p>
+                <p><b className="text-white">Publicar Horarios</b> crea bloques de disponibilidad, pero no asigna alumnos ni ofrece reserva autónoma desde el portal del alumno. Para confirmar una cita, usa <b>Asignación Directa</b>.</p>
                 <p><b className="text-white">Asignación Directa</b> reserva clases para alumnos específicos y les envía una notificación.</p>
                 <ol className="list-inside list-decimal space-y-2 pl-1">
                   <li><b className="text-white">Elige alumno(s).</b> Puedes buscar y marcar varios. El orden de selección determina quién recibe el primer turno.</li>
@@ -4258,6 +4348,9 @@ function CoachDashboard({ session, profile, notify }) {
             </details>
             <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
+              <p className="rounded-xl bg-cyan-500/10 p-3 text-[11px] leading-relaxed text-cyan-100 ring-1 ring-cyan-400/20">
+                Esto crea bloques en tu agenda; no asigna alumnos. Para dejar una clase confirmada, usa Asignación Directa.
+              </p>
               <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   <label className="min-w-0 text-[11px] font-semibold text-slate-300">Fecha de inicio
@@ -4287,6 +4380,11 @@ function CoachDashboard({ session, profile, notify }) {
                     </button>
                   ))}
                   </div>
+                  <p className="text-[10px] text-slate-400" aria-live="polite">
+                    {recDias.length
+                      ? `Seleccionados: ${diasSemanaLabels.filter((dia) => recDias.includes(dia.num)).map((dia) => dia.label).join(', ')}`
+                      : 'Selecciona uno o más días para publicar.'}
+                  </p>
                 </fieldset>
                 <div className="grid grid-cols-3 gap-2">
                   <label className="min-w-0 text-[10px] font-semibold text-slate-300">Hora de inicio
@@ -4316,7 +4414,13 @@ function CoachDashboard({ session, profile, notify }) {
                 <label className="block text-[10px] font-semibold text-slate-300">Ubicación o enlace
                   <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
                 </label>
-                <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg`}>Publicar Semana</button>
+                <button
+                  type="submit"
+                  disabled={publicandoHorarios || recDias.length === 0}
+                  className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {publicandoHorarios ? 'Publicando horarios...' : 'Publicar Horarios'}
+                </button>
               </form>
             </div>
 
@@ -5016,9 +5120,16 @@ function StudentDashboard({ session, profile, notify }) {
   };
 
   const cancelarMiReserva = async (id) => {
+    const reservaObj = misReservas.find((r) => r.id === id);
+    const inicioClase = fechaHoraClase(reservaObj?.disponibilidad?.fecha, reservaObj?.disponibilidad?.hora_inicio);
+    const finClase = fechaHoraClase(reservaObj?.disponibilidad?.fecha, reservaObj?.disponibilidad?.hora_fin);
+    const ahora = new Date();
+    if (inicioClase && finClase && inicioClase <= ahora && ahora < finClase) {
+      alert('No se puede cancelar una clase mientras está en curso.');
+      return;
+    }
     if (!confirm('¿Cancelar asistencia?')) return;
 
-    const reservaObj = misReservas.find((r) => r.id === id);
     const fechaClase = reservaObj?.disponibilidad?.fecha;
     const horaClase = reservaObj?.disponibilidad?.hora_inicio?.slice(0, 5);
     const correoAlumno = profile?.email || session.user.email;
