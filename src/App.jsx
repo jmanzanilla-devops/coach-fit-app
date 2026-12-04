@@ -2413,6 +2413,10 @@ function CoachDashboard({ session, profile, notify }) {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [reservaACancelar, setReservaACancelar] = useState(null);
   const [bloqueEditando, setBloqueEditando] = useState(null);
+  const bloquesFuturos = useMemo(() => disponibilidad.filter((bloque) => {
+    const inicio = fechaHoraClase(bloque.fecha, bloque.hora_inicio);
+    return inicio !== null && inicio > fechaActual;
+  }), [disponibilidad, fechaActual]);
 
   useEffect(() => {
     const interval = setInterval(() => setFechaActual(new Date()), 30000);
@@ -3734,7 +3738,7 @@ function CoachDashboard({ session, profile, notify }) {
     return [...grupos.entries()];
   }, [reservasOrdenadas]);
 
-  const agendaVacia = disponibilidad.length === 0;
+  const agendaVacia = bloquesFuturos.length === 0;
 
   const diasSemanaLabels = [
     { num: 1, label: 'Lun' }, { num: 2, label: 'Mar' }, { num: 3, label: 'Mié' },
@@ -3743,7 +3747,7 @@ function CoachDashboard({ session, profile, notify }) {
 
   const tabs = [
     { id: 'agenda', label: 'Agenda', icon: Calendar, badge: reservasFiltradas.length },
-    { id: 'horarios', label: 'Horarios', icon: Clock, badge: disponibilidad.length },
+    { id: 'horarios', label: 'Horarios', icon: Clock, badge: bloquesFuturos.length },
     { id: 'cargas', label: 'Cargas', icon: Dumbbell },
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
@@ -3904,8 +3908,8 @@ function CoachDashboard({ session, profile, notify }) {
               <AlertTriangle className="w-6 h-6 animate-pulse" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Sin horarios publicados</h3>
-              <p className="text-sm text-amber-100/90 mt-1">Tus alumnos no podrán reservar hasta que cargues disponibilidad.</p>
+              <h3 className="text-base font-black text-white">Sin bloques futuros</h3>
+              <p className="text-sm text-amber-100/90 mt-1">No hay horarios próximos disponibles. Publica nuevos bloques o agenda una clase directamente.</p>
             </div>
           </div>
           <button
@@ -4730,9 +4734,14 @@ function CoachDashboard({ session, profile, notify }) {
           </div>
 
           <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
-            <h2 className="text-lg font-black mb-4 text-white">Bloques Activos ({disponibilidad.length})</h2>
+            <h2 className="text-lg font-black mb-1 text-white">Próximos bloques ({bloquesFuturos.length})</h2>
+            <p className="text-xs text-slate-400 mb-4">Los bloques que ya comenzaron o vencieron no aparecen en esta lista.</p>
             <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
-              {disponibilidad.map((d) => (
+              {bloquesFuturos.length === 0 ? (
+                <p className="rounded-2xl bg-slate-950/70 px-4 py-6 text-center text-sm text-slate-400">
+                  No hay bloques próximos. Publica disponibilidad para nuevas fechas.
+                </p>
+              ) : bloquesFuturos.map((d) => (
                 <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
