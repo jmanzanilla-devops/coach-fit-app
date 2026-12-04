@@ -39,8 +39,6 @@ import {
   AlertTriangle,
   HelpCircle,
   X,
-  MessageCircle,
-  Power,
   UserCheck,
   Info,
   Plus,
@@ -392,311 +390,6 @@ function fechaHoraClase(fecha, hora = '23:59') {
   if (!fecha) return null;
   const date = new Date(`${fecha}T${(hora || '23:59').slice(0, 5)}:00`);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function formatHoraMensaje(isoStr) {
-  if (!isoStr) return '';
-  const d = new Date(isoStr);
-  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-}
-
-// ----------------------------------------------------
-// CHAT EN VIVO REDISEÑADO
-// ----------------------------------------------------
-function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNotify }) {
-  const isCoach = profile?.rol === 'coach';
-  const temaActual = TEMAS[profile?.tema_color] || TEMAS.emerald;
-  const [chatActivo, setChatActivo] = useState(false);
-  const [coachId, setCoachId] = useState(isCoach ? session.user.id : null);
-  const [selectedPeerId, setSelectedPeerId] = useState(isCoach ? (alumnos[0]?.id || '') : null);
-  const [mensajes, setMensajes] = useState([]);
-  const [nuevoTexto, setNuevoTexto] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const chatEndRef = useRef(null);
-
-  useEffect(() => {
-    supabase
-      .from('configuracion_app')
-      .select('valor')
-      .eq('clave', 'chat_activo')
-      .single()
-      .then(({ data }) => {
-        if (data) setChatActivo(data.valor);
-      });
-
-    const configChannel = supabase
-      .channel('config-chat-status')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'configuracion_app' }, (payload) => {
-        if (payload.new.clave === 'chat_activo') {
-          setChatActivo(payload.new.valor);
-        }
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(configChannel);
-    };
-  }, []);
-
-  const toggleSwitchChat = async () => {
-    const nuevoEstado = !chatActivo;
-    const { error } = await supabase
-      .from('configuracion_app')
-      .update({ valor: nuevoEstado })
-      .eq('clave', 'chat_activo');
-
-    if (!error) {
-      setChatActivo(nuevoEstado);
-      notify(nuevoEstado ? '🟢 Canal de chat abierto para alumnos' : '🔴 Canal de chat cerrado (Offline)');
-    }
-  };
-
-  useEffect(() => {
-    if (!isCoach) {
-      supabase
-        .from('profiles')
-        .select('id, nombre, avatar')
-        .eq('rol', 'coach')
-        .limit(1)
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            setCoachId(data.id);
-            setSelectedPeerId(data.id);
-          }
-        });
-    }
-  }, [isCoach]);
-
-  const activePeerId = isCoach ? (selectedPeerId || alumnos[0]?.id || null) : coachId;
-
-  useEffect(() => {
-    let ignore = false;
-    if (!activePeerId) return;
-    const myId = session.user.id;
-    supabase
-      .from('mensajes')
-      .select('*')
-      .or(`and(remitente_id.eq.${myId},destinatario_id.eq.${activePeerId}),and(remitente_id.eq.${activePeerId},destinatario_id.eq.${myId})`)
-      .order('created_at', { ascending: true })
-      .then(({ data, error }) => {
-        if (!ignore && !error && data) setMensajes(data);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [activePeerId, session.user.id]);
-
-  useEffect(() => {
-    const myId = session.user.id;
-    const channel = supabase
-      .channel(`chat-global-${myId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensajes' }, (payload) => {
-        const msg = payload.new;
-        const esParaMi = msg.destinatario_id === myId;
-        const esDelHiloActual =
-          (msg.remitente_id === myId && msg.destinatario_id === activePeerId) ||
-          (msg.remitente_id === activePeerId && msg.destinatario_id === myId);
-
-        if (esDelHiloActual) {
-          setMensajes((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-        } else if (esParaMi) {
-          onNewMessageNotify('💬 ¡Nuevo mensaje recibido!');
-        }
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [activePeerId, session.user.id, onNewMessageNotify]);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [mensajes]);
-
-  const enviarMensaje = async (e) => {
-    e.preventDefault();
-    if (!chatActivo && !isCoach) return;
-    if (!nuevoTexto.trim() || !activePeerId || enviando) return;
-    setEnviando(true);
-    const contenidoLimpio = nuevoTexto.trim();
-    setNuevoTexto('');
-
-    const { error } = await supabase.from('mensajes').insert([
-      {
-        remitente_id: session.user.id,
-        destinatario_id: activePeerId,
-        contenido: contenidoLimpio
-      }
-    ]);
-
-    if (error) {
-      notify('Error al enviar: ' + error.message, 'warning');
-      setNuevoTexto(contenidoLimpio);
-    }
-    setEnviando(false);
-  };
-
-  const peerActivoObj = isCoach
-    ? alumnos.find((a) => a.id === selectedPeerId)
-    : { nombre: 'Carlos Curinao (Coach)', avatar: '🏋️‍♂️' };
-
-  return (
-    <div className="space-y-4">
-      {isCoach && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
-          <div className="flex items-center gap-3.5">
-            <div className={`p-3 rounded-2xl ring-1 ${chatActivo ? 'bg-emerald-500/15 ring-emerald-500/40 text-emerald-400' : 'bg-rose-500/15 ring-rose-500/40 text-rose-400'}`}>
-              <Power className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-black text-white">Disponibilidad del Chat</h4>
-                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${chatActivo ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
-                  {chatActivo ? 'ONLINE' : 'OFFLINE'}
-                </span>
-              </div>
-              <p className="text-sm text-slate-300 mt-1">Controla cuándo tus alumnos pueden enviarte consultas directas.</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={toggleSwitchChat}
-            className={`w-full sm:w-auto px-5 py-2.5 rounded-2xl font-black text-xs transition-all shadow-lg active:scale-95 ${
-              chatActivo
-                ? 'bg-rose-500/90 hover:bg-rose-500 text-white shadow-rose-500/20'
-                : `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-lg`
-            }`}
-          >
-            {chatActivo ? 'Cerrar Canal' : 'Abrir Canal'}
-          </button>
-        </div>
-      )}
-
-      {!chatActivo && !isCoach ? (
-        <div className="bg-slate-900/50 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-12 text-center space-y-4 shadow-2xl">
-          <div className="w-16 h-16 bg-amber-500/10 ring-1 ring-amber-500/30 rounded-3xl flex items-center justify-center text-amber-400 mx-auto">
-            <AlertTriangle className="w-8 h-8 animate-pulse" />
-          </div>
-          <h3 className="text-xl font-black text-white tracking-tight">Canal de Consultas Pausado</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-            Carlos mantiene el chat cerrado fuera de horario de atención. Se habilitará automáticamente en el próximo bloque operativo.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-slate-900/60 backdrop-blur-2xl ring-1 ring-white/10 rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-3 min-h-[520px]">
-          <div className="border-b md:border-b-0 md:border-r border-white/10 bg-[#050914]/80 p-4 space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <h3 className={`text-xs font-black uppercase tracking-widest ${temaActual.textPrimary} flex items-center gap-1.5`}>
-                <MessageCircle className="w-4 h-4" /> Conversaciones
-              </h3>
-              <span className={`w-2.5 h-2.5 rounded-full ${chatActivo ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
-            </div>
-
-            {isCoach ? (
-              alumnos.length === 0 ? (
-                <p className="text-sm text-slate-400 py-4 text-center">Sin alumnos registrados.</p>
-              ) : (
-                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto max-h-[420px] pb-1">
-                  {alumnos.map((al) => {
-                    const selected = al.id === selectedPeerId;
-                    return (
-                      <button
-                        key={al.id}
-                        type="button"
-                        onClick={() => setSelectedPeerId(al.id)}
-                        className={`flex items-center gap-3 p-3 rounded-2xl text-left transition-all shrink-0 md:shrink ring-1 ${
-                          selected
-                            ? 'bg-white/10 ring-white/30 text-white shadow-md'
-                            : 'bg-slate-900/60 ring-white/5 text-slate-400 hover:text-white hover:bg-slate-900'
-                        }`}
-                      >
-                        <span className="w-10 h-10 rounded-xl bg-slate-950 ring-1 ring-white/10 flex items-center justify-center text-lg shrink-0">
-                          <ProfileAvatar value={al.avatar} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-black truncate">{al.nombre}</p>
-                          <p className="text-xs text-slate-300 truncate">{al.objetivo || 'Alumno CC Athletics'}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )
-            ) : (
-              <div className="bg-slate-900/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl">
-                  🏋️‍♂️
-                </div>
-                <div>
-                  <p className="text-sm font-black text-white">Carlos Curinao</p>
-                  <p className={`text-[11px] ${temaActual.textPrimary} font-semibold flex items-center gap-1.5`}>
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Head Coach
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="md:col-span-2 flex flex-col justify-between h-[480px] md:h-[540px]">
-            <div className="px-5 py-3.5 border-b border-white/10 bg-[#050914]/50 flex items-center gap-3">
-              <span className="w-9 h-9 rounded-xl bg-slate-900 ring-1 ring-white/10 flex items-center justify-center text-lg">
-                <ProfileAvatar value={peerActivoObj?.avatar || '💬'} />
-              </span>
-              <div>
-                <p className="text-sm font-black text-white">{peerActivoObj?.nombre || 'Selecciona un atleta'}</p>
-                <p className="text-[11px] text-slate-400">Canal directo • Respuesta encriptada</p>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[#03060c]/80">
-              {!activePeerId ? (
-                <div className="h-full flex items-center justify-center text-xs text-slate-500">Selecciona una conversación</div>
-              ) : mensajes.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2">
-                  <div className="p-3 bg-white/5 rounded-2xl text-slate-600"><MessageCircle className="w-7 h-7" /></div>
-                  <p className="text-xs font-bold text-slate-400">Inicia la conversación</p>
-                </div>
-              ) : (
-                mensajes.map((m) => {
-                  const esMio = m.remitente_id === session.user.id;
-                  return (
-                    <div key={m.id} className={`flex flex-col ${esMio ? 'items-end' : 'items-start'}`}>
-                      <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed shadow-lg ${esMio ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-bold rounded-br-sm` : 'bg-slate-800/90 text-slate-100 ring-1 ring-white/10 rounded-bl-sm'}`}>
-                        <p className="whitespace-pre-wrap">{m.contenido}</p>
-                      </div>
-                      <span className="text-[9px] font-medium text-slate-500 mt-1 px-1">{formatHoraMensaje(m.created_at)}</span>
-                    </div>
-                  );
-                })
-              )}
-              <div ref={chatEndRef} />
-            </div>
-
-            <form onSubmit={enviarMensaje} className="p-3.5 border-t border-white/10 bg-[#050914]/90 flex gap-2">
-              <input
-                type="text"
-                disabled={!activePeerId}
-                value={nuevoTexto}
-                onChange={(e) => setNuevoTexto(e.target.value)}
-                placeholder="Escribe tu mensaje aquí..."
-                className="flex-1 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-emerald-500 transition-all"
-              />
-              <button
-                type="submit"
-                disabled={!activePeerId || !nuevoTexto.trim() || enviando}
-                className={`px-5 py-3 bg-gradient-to-r ${temaActual.gradient} hover:opacity-90 disabled:opacity-40 text-slate-950 font-black rounded-2xl text-xs flex items-center gap-1.5 transition-all active:scale-95 shadow-lg`}
-              >
-                <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Enviar</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 // ----------------------------------------------------
@@ -4228,10 +3921,6 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </nav>
 
-      {activeTab === 'chat' && (
-        <LiveChatPanel session={session} profile={profile} alumnos={alumnos} notify={notify} onNewMessageNotify={notify} />
-      )}
-
       {activeTab === 'agenda' && (
         <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -5614,10 +5303,6 @@ function StudentDashboard({ session, profile, notify }) {
         })}
       </nav>
 
-      {activeTab === 'chat' && (
-        <LiveChatPanel session={session} profile={profile} notify={notify} onNewMessageNotify={notify} />
-      )}
-
       {activeTab === 'mis-reservas' && (
         <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
           <h3 className="text-lg font-black mb-4 text-white">Mis Clases</h3>
@@ -5627,9 +5312,7 @@ function StudentDashboard({ session, profile, notify }) {
             <EmptyState
               icon={Calendar}
               title="No tienes clases agendadas"
-              description="Tu coach agenda tus clases. Escríbele por el chat para coordinar tu próximo entrenamiento."
-              actionLabel="Escribir a mi coach"
-              onAction={() => setActiveTab('chat')}
+              description="Tu coach agenda tus clases. Aquí verás tus próximas sesiones apenas las programe."
             />
           ) : (
             <div className="space-y-6">
@@ -5725,8 +5408,6 @@ function StudentDashboard({ session, profile, notify }) {
                 icon={Dumbbell}
                 title="Aún no tienes entrenamientos asignados"
                 description="Cuando tu coach te asigne una rutina aparecerá aquí para que registres tus resultados."
-                actionLabel="Escribir a mi coach"
-                onAction={() => setActiveTab('chat')}
               />
             ) : (
               <div className="space-y-2.5">
