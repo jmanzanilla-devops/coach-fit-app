@@ -3769,9 +3769,12 @@ function CoachDashboard({ session, profile, notify }) {
     { num: 4, label: 'Jue' }, { num: 5, label: 'Vie' }, { num: 6, label: 'Sáb' }, { num: 0, label: 'Dom' }
   ];
 
+  const reservasEnStandby = reservas.filter((r) => r.standby);
+
   const tabs = [
     { id: 'agenda', label: 'Agenda', icon: Calendar, badge: reservasFiltradas.length },
     { id: 'horarios', label: 'Horarios', icon: Clock, badge: bloquesFuturos.length },
+    { id: 'reprogramar', label: 'Reprogramar', icon: Timer, badge: reservasEnStandby.length },
     { id: 'cargas', label: 'Cargas', icon: Dumbbell },
     { id: 'notas', label: 'Avisos', icon: Send }
   ];
@@ -4170,7 +4173,7 @@ function CoachDashboard({ session, profile, notify }) {
       </section>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
-      <div role="navigation" aria-label="Secciones del coach" className="hidden sm:grid lg:hidden sticky top-[4.75rem] z-30 grid-cols-4 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
+      <div role="navigation" aria-label="Secciones del coach" className="hidden sm:grid lg:hidden sticky top-[4.75rem] z-30 grid-cols-5 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4192,7 +4195,7 @@ function CoachDashboard({ session, profile, notify }) {
         })}
       </div>
 
-      <nav aria-label="Navegación principal del coach" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
+      <nav aria-label="Navegación principal del coach" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 gap-1 border-t border-lime-300/15 bg-[#080c0a]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_30px_rgba(0,0,0,0.3)] backdrop-blur-2xl sm:hidden">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4248,6 +4251,22 @@ function CoachDashboard({ session, profile, notify }) {
         </nav>
 
         <div className="min-w-0 space-y-6">
+
+      {activeTab === 'reprogramar' && (
+        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-amber-400/20 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+          <div>
+            <h2 className="text-xl font-black text-white">Clases por reprogramar</h2>
+            <p className="text-sm text-slate-300 mt-1">
+              {reservasEnStandby.length} {reservasEnStandby.length === 1 ? 'clase en standby' : 'clases en standby'} esperando nueva fecha
+            </p>
+          </div>
+          {reservasEnStandby.length === 0 ? (
+            <EmptyState icon={Timer} title="Nada por reprogramar" description="Cuando pongas una clase en standby aparecerá aquí." />
+          ) : (
+            <div className="space-y-3">{reservasEnStandby.map(renderReservaAgenda)}</div>
+          )}
+        </div>
+      )}
 
       {activeTab === 'agenda' && (
         <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
@@ -5576,6 +5595,18 @@ function StudentDashboard({ session, profile, notify }) {
                   <p className="text-[10px] font-black uppercase tracking-widest text-amber-200/80">Próxima clase en</p>
                   <p role="timer" className="text-xl sm:text-2xl font-black text-amber-300 tabular-nums leading-tight">{tiempoRestante}</p>
                 </div>
+              </div>
+            )}
+            {reservasStandby.length > 0 && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('mis-reservas')}
+                  className="mt-2 inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-amber-500/15 ring-1 ring-amber-400/40 text-amber-200 text-xs font-black active:scale-95 transition-all"
+                >
+                  <Timer className="w-4 h-4" />
+                  {reservasStandby.length === 1 ? 'Tienes 1 clase por reprogramar' : `Tienes ${reservasStandby.length} clases por reprogramar`}
+                </button>
               </div>
             )}
             {entrenamientosPendientes > 0 && (
