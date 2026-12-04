@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import {
@@ -6,9 +6,7 @@ import {
   LogOut,
   KeyRound,
   CheckCircle2,
-  Download,
   Upload,
-  Zap,
   Settings,
   User,
   Bell,
@@ -17,7 +15,6 @@ import {
   Check,
   Calendar,
   Users,
-  Video,
   Inbox,
   Clock,
   TrendingUp,
@@ -44,24 +41,21 @@ import {
   X,
   MessageCircle,
   Power,
-  Monitor,
   UserCheck,
   Info,
-  Sliders,
   Plus,
   Award,
   HeartPulse,
   Target,
   Palette,
   Star,
-  Navigation,
   ExternalLink,
   Timer
 } from 'lucide-react';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const APP_VERSION = 'v3.13.0 PRO';
 const COACH_INSTAGRAM_URL = 'https://www.instagram.com/carloscurinao_/';
@@ -294,7 +288,7 @@ function parseExcelDate(val) {
   }
   const str = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  const parts = str.split(/[\/\-]/);
+  const parts = str.split(/[/-]/);
   if (parts.length === 3 && parts[2].length === 4) {
     return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
   }
@@ -423,28 +417,27 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
             setSelectedPeerId(data.id);
           }
         });
-    } else if (alumnos.length > 0 && !selectedPeerId) {
-      setSelectedPeerId(alumnos[0].id);
     }
-  }, [isCoach, alumnos, selectedPeerId]);
+  }, [isCoach]);
 
-  const activePeerId = isCoach ? selectedPeerId : coachId;
+  const activePeerId = isCoach ? (selectedPeerId || alumnos[0]?.id || null) : coachId;
 
-  const fetchMensajes = async () => {
+  useEffect(() => {
+    let ignore = false;
     if (!activePeerId) return;
     const myId = session.user.id;
-    const { data, error } = await supabase
+    supabase
       .from('mensajes')
       .select('*')
       .or(`and(remitente_id.eq.${myId},destinatario_id.eq.${activePeerId}),and(remitente_id.eq.${activePeerId},destinatario_id.eq.${myId})`)
-      .order('created_at', { ascending: true });
-
-    if (!error && data) setMensajes(data);
-  };
-
-  useEffect(() => {
-    fetchMensajes();
-  }, [activePeerId]);
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!ignore && !error && data) setMensajes(data);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [activePeerId, session.user.id]);
 
   useEffect(() => {
     const myId = session.user.id;
@@ -468,7 +461,7 @@ function LiveChatPanel({ session, profile, alumnos = [], notify, onNewMessageNot
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activePeerId, session.user.id]);
+  }, [activePeerId, session.user.id, onNewMessageNotify]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1094,13 +1087,9 @@ function ProgressChart({ records, tema }) {
   const ejerciciosUnicos = useMemo(() => [...new Set(records.map((r) => r.ejercicio))], [records]);
   const [selectedEx, setSelectedEx] = useState('');
 
-  useEffect(() => {
-    if (ejerciciosUnicos.length > 0 && !ejerciciosUnicos.includes(selectedEx)) {
-      setSelectedEx(ejerciciosUnicos[0]);
-    }
-  }, [ejerciciosUnicos, selectedEx]);
+  const activeEx = ejerciciosUnicos.includes(selectedEx) ? selectedEx : (ejerciciosUnicos[0] || '');
 
-  const datosFiltrados = useMemo(() => records.filter((r) => r.ejercicio === selectedEx).slice().reverse(), [records, selectedEx]);
+  const datosFiltrados = useMemo(() => records.filter((r) => r.ejercicio === activeEx).slice().reverse(), [records, activeEx]);
   if (records.length === 0) return null;
 
   const maxPeso = Math.max(...datosFiltrados.map((d) => Number(d.peso_kg) || 0), 1);
@@ -1191,6 +1180,18 @@ export default function App() {
     setTimeout(() => setGlobalToast(null), 3500);
   };
 
+  const fetchProfile = async (userId) => {
+    try {
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
+      if (error) throw error;
+      setProfile(data);
+    } catch (err) {
+      console.error('Error cargando perfil:', err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -1245,19 +1246,7 @@ export default function App() {
       if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
       events.forEach((ev) => window.removeEventListener(ev, handleUserActivity));
     };
-  }, [session, showInactivityWarning]);
-
-  const fetchProfile = async (userId) => {
-    try {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
-      if (error) throw error;
-      setProfile(data);
-    } catch (err) {
-      console.error('Error cargando perfil:', err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [session, showInactivityWarning, IDLE_LIMIT_MS, WARNING_LIMIT_MS]);
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -2474,7 +2463,13 @@ function CoachDashboard({ session, profile, notify }) {
 
   }, [session.user.id]);
 
-  useEffect(() => { fetchCoachData(); }, [fetchCoachData]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchCoachData();
+    });
+    return () => { active = false; };
+  }, [fetchCoachData]);
 
   const obtenerAsistentesBloques = async (bloqueIds) => {
     if (bloqueIds.length === 0) return [];
@@ -5083,7 +5078,45 @@ function StudentDashboard({ session, profile, notify }) {
   const [planACompletar, setPlanACompletar] = useState(null);
   const [guardandoResultado, setGuardandoResultado] = useState(false);
 
-  useEffect(() => { fetchStudentData(); }, []);
+  const fetchStudentData = useCallback(async () => {
+    const [reservasResponse, resenasResponse] = await Promise.all([
+      supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false }),
+      supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id)
+    ]);
+    if (reservasResponse.error) alert('No se pudieron cargar tus clases: ' + reservasResponse.error.message);
+    else setMisReservas(reservasResponse.data || []);
+    if (resenasResponse.error) alert('No se pudieron cargar tus valoraciones: ' + resenasResponse.error.message);
+    else {
+      const resenas = resenasResponse.data || [];
+      setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
+      setResenasClases(resenas);
+    }
+    setDatosFeedbackCargados(!reservasResponse.error && !resenasResponse.error);
+
+    const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
+    if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
+    else setMiHistorial(hist || []);
+
+    const { data: entrenamientos, error: errorEntrenamientos } = await supabase
+      .from('entrenamientos_asignados')
+      .select('*')
+      .eq('alumno_id', session.user.id)
+      .order('fecha', { ascending: true });
+    if (errorEntrenamientos) alert('No se pudieron cargar tus entrenamientos. Revisa que la migración de base de datos esté aplicada: ' + errorEntrenamientos.message);
+    else setMisEntrenamientos(entrenamientos || []);
+
+    const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
+    if (notas) setMisNotas(notas);
+
+  }, [session.user.id]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchStudentData();
+    });
+    return () => { active = false; };
+  }, [fetchStudentData]);
 
   useEffect(() => {
     const interval = setInterval(() => setFechaActual(new Date()), 30000);
@@ -5129,38 +5162,6 @@ function StudentDashboard({ session, profile, notify }) {
     const interval = setInterval(actualizarTimer, 1000);
     return () => clearInterval(interval);
   }, [misReservas]);
-
-  const fetchStudentData = async () => {
-    const [reservasResponse, resenasResponse] = await Promise.all([
-      supabase.from('reservas').select('*, disponibilidad(*)').eq('alumno_id', session.user.id).order('created_at', { ascending: false }),
-      supabase.from('resenas_clases').select('reserva_id, estrellas, comentario').eq('alumno_id', session.user.id)
-    ]);
-    if (reservasResponse.error) alert('No se pudieron cargar tus clases: ' + reservasResponse.error.message);
-    else setMisReservas(reservasResponse.data || []);
-    if (resenasResponse.error) alert('No se pudieron cargar tus valoraciones: ' + resenasResponse.error.message);
-    else {
-      const resenas = resenasResponse.data || [];
-      setResenasEnviadas(resenas.map((resena) => resena.reserva_id));
-      setResenasClases(resenas);
-    }
-    setDatosFeedbackCargados(!reservasResponse.error && !resenasResponse.error);
-
-    const { data: hist, error: errorHistorial } = await supabase.from('historial_cargas').select('*').eq('alumno_id', session.user.id).eq('origen', 'alumno').order('fecha', { ascending: false });
-    if (errorHistorial) alert('No se pudo cargar tu historial real: ' + errorHistorial.message);
-    else setMiHistorial(hist || []);
-
-    const { data: entrenamientos, error: errorEntrenamientos } = await supabase
-      .from('entrenamientos_asignados')
-      .select('*')
-      .eq('alumno_id', session.user.id)
-      .order('fecha', { ascending: true });
-    if (errorEntrenamientos) alert('No se pudieron cargar tus entrenamientos. Revisa que la migración de base de datos esté aplicada: ' + errorEntrenamientos.message);
-    else setMisEntrenamientos(entrenamientos || []);
-
-    const { data: notas } = await supabase.from('comunicados').select('*').order('created_at', { ascending: false });
-    if (notas) setMisNotas(notas);
-
-  };
 
   const cancelarMiReserva = async (id) => {
     const reservaObj = misReservas.find((r) => r.id === id);
