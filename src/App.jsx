@@ -4633,8 +4633,8 @@ function CoachDashboard({ session, profile, notify }) {
                 <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                   {[
                     { id: 'unica', label: 'Una clase' },
-                    { id: 'semanal', label: 'Semanal' },
-                    { id: 'fechas', label: 'Varias fechas' }
+                    { id: 'semanal', label: 'Repetir cada semana' },
+                    { id: 'fechas', label: 'Elegir fechas' }
                   ].map((modo) => (
                     <button
                       key={modo.id}
@@ -4649,6 +4649,42 @@ function CoachDashboard({ session, profile, notify }) {
 
                 {dirModo === 'semanal' ? (
                   <>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-200">1. ¿Por cuánto tiempo?</p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { label: 'Solo esta semana', dias: 'semana-actual' },
+                          { label: 'Próxima semana', dias: 'semana-proxima' },
+                          { label: 'Próximas 4 semanas', dias: 28 },
+                          { label: 'Hasta fin de mes', dias: 'fin-mes' }
+                        ].map((atajo) => (
+                          <button
+                            key={atajo.label}
+                            type="button"
+                            onClick={() => {
+                              const hoy = new Date();
+                              hoy.setHours(12, 0, 0, 0);
+                              const finSemana = new Date(hoy);
+                              finSemana.setDate(hoy.getDate() + ((7 - hoy.getDay()) % 7));
+                              let ini = hoy;
+                              let fin;
+                              if (atajo.dias === 'semana-actual') fin = finSemana;
+                              else if (atajo.dias === 'semana-proxima') {
+                                ini = new Date(finSemana); ini.setDate(ini.getDate() + 1);
+                                fin = new Date(ini); fin.setDate(ini.getDate() + 6);
+                              } else if (atajo.dias === 'fin-mes') fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0, 12);
+                              else { fin = new Date(hoy); fin.setDate(hoy.getDate() + atajo.dias - 1); }
+                              setDirFechaInicio(fechaLocalString(ini));
+                              setDirFechaFin(fechaLocalString(fin));
+                            }}
+                            className="min-h-11 rounded-xl bg-cyan-500/10 px-2 text-[11px] font-bold text-cyan-200 ring-1 ring-cyan-400/25 hover:bg-cyan-500/20 active:scale-95"
+                          >
+                            {atajo.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-slate-500">O elige las fechas a mano:</p>
+                    </div>
                     <div className="grid min-w-0 grid-cols-2 gap-2">
                       <label className="min-w-0 text-[10px] text-slate-400">Desde
                         <input type="date" min={fechaLocalString()} required value={dirFechaInicio} onChange={(e) => setDirFechaInicio(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
@@ -4657,6 +4693,7 @@ function CoachDashboard({ session, profile, notify }) {
                         <input type="date" min={dirFechaInicio || fechaLocalString()} required value={dirFechaFin} onChange={(e) => setDirFechaFin(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
                       </label>
                     </div>
+                    <p className="text-[11px] font-bold text-slate-200">2. ¿Qué días de la semana?</p>
                     <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1 rounded-xl ring-1 ring-white/10">
                       {diasSemanaLabels.map((dia) => (
                         <button
