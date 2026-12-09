@@ -225,18 +225,38 @@ button:disabled {
   cursor: not-allowed;
 }
 
+:root {
+  --bg-canvas: #0b0f14;
+  --bg-surface: #121820;
+  --bg-raised: #19212c;
+  --bg-sunken: #080c10;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+}
+
+h1, h2 {
+  letter-spacing: -0.025em;
+}
+
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
 textarea,
 select {
-  color: #f8fafc;
-  caret-color: #f8fafc;
+  color: #f1f5f9;
+  caret-color: #f1f5f9;
   color-scheme: dark;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45);
 }
 
 input:-webkit-autofill,
 textarea:-webkit-autofill,
 select:-webkit-autofill {
-  -webkit-text-fill-color: #f8fafc;
+  -webkit-text-fill-color: #f1f5f9;
 }
 
 @media (prefers-reduced-motion: reduce) {
