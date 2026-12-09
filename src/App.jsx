@@ -70,7 +70,7 @@ function SkeletonList({ rows = 3, label = 'Cargando…' }) {
   return (
     <div className="space-y-3" role="status" aria-live="polite" aria-label={label}>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex items-center justify-between gap-3 animate-pulse">
+        <div key={i} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex items-center justify-between gap-3 animate-pulse">
           <div className="flex-1 space-y-2">
             <div className="h-4 w-2/3 rounded bg-slate-800" />
             <div className="h-3 w-1/2 rounded bg-slate-800/70" />
@@ -980,7 +980,7 @@ function ProgressChart({ records, tema }) {
   const areaPoints = points.length > 1 ? `${points[0].x},${height - 8} ${polylinePoints} ${points[points.length - 1].x},${height - 8}` : '';
 
   return (
-    <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+    <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className={`text-[10px] font-black uppercase tracking-widest ${tema.textPrimary} flex items-center gap-1.5`}><Activity className="w-3.5 h-3.5" /> Analítica de Rendimiento</span>
@@ -1214,7 +1214,7 @@ export default function App() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Nueva clave"
-              className="w-full bg-slate-950/90 ring-1 ring-white/10 rounded-2xl px-4 py-3.5 text-sm text-white"
+              className="w-full bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl px-4 py-3.5 text-sm text-white"
             />
             <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black py-3.5 rounded-2xl">
               Guardar Nueva Clave
@@ -1227,7 +1227,7 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="auth-screen-enter min-h-screen bg-[#05080b] flex items-center justify-center px-4 py-6 sm:p-8 text-slate-100 font-sans relative overflow-hidden">
+      <div className="auth-screen-enter min-h-screen bg-[#0b0f14] flex items-center justify-center px-4 py-6 sm:p-8 text-slate-100 font-sans relative overflow-hidden">
         <div className="auth-orb auth-orb-lime absolute -top-40 -left-28 w-[460px] h-[460px] bg-lime-400/10 rounded-full blur-[140px] pointer-events-none" />
         <div className="auth-orb auth-orb-orange absolute -bottom-40 -right-28 w-[480px] h-[480px] bg-orange-500/10 rounded-full blur-[140px] pointer-events-none" />
 
@@ -1284,7 +1284,7 @@ export default function App() {
           </section>
 
           <div className="flex items-center">
-            <div className="auth-panel-enter auth-panel-delay w-full bg-slate-900/85 backdrop-blur-2xl ring-1 ring-white/10 rounded-[2rem] p-6 sm:p-8 shadow-2xl">
+            <div className="auth-panel-enter auth-panel-delay w-full bg-[#121820]/90 backdrop-blur-2xl ring-1 ring-white/[0.08] border-t border-white/[0.12] rounded-[2rem] p-6 sm:p-8 shadow-2xl shadow-black/40">
               <div className="auth-intro-item auth-intro-delay-1 flex items-center gap-3 mb-6">
                 <div className="auth-brand-icon p-2.5 rounded-2xl bg-lime-400/10 ring-1 ring-lime-300/20 text-lime-300">
                   <Dumbbell className="w-6 h-6" />
@@ -1679,7 +1679,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         </div>
       </div>
 
-      <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4 shadow-xl">
+      <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-6 space-y-4 shadow-xl">
         <h3 className="font-black text-base flex items-center gap-2 text-white"><Palette className="w-5 h-5 text-cyan-400" /> Personalización Visual de la App</h3>
         <p className="text-xs text-slate-400">Elige la paleta de colores para darle identidad propia a tu portal.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1700,7 +1700,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         </div>
       </div>
 
-      <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-5 shadow-xl">
+      <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-6 space-y-5 shadow-xl">
         <h3 className="font-black text-base flex items-center gap-2 text-white"><User className={`w-5 h-5 ${temaActual.textPrimary}`} /> Datos Personales y Ficha Deportiva</h3>
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
@@ -1754,7 +1754,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         </form>
       </div>
 
-      <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-6 space-y-4">
+      <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-6 space-y-4">
         <h3 className="font-bold text-base text-white flex items-center gap-2"><KeyRound className="w-5 h-5 text-rose-400" /> Seguridad • Cambiar contraseña</h3>
         <form onSubmit={cambiarPassword} className="flex flex-col sm:flex-row gap-3">
           <label htmlFor="profile-new-password" className="sr-only">Nueva contraseña</label>
@@ -1897,7 +1897,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
           </div>
         </div>
       ) : (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
           <h3 className="text-lg font-black text-white flex items-center gap-2">
             <Users className={`w-5 h-5 ${tema.textPrimary}`} /> Directorio de Alumnos ({alumnos.length})
           </h3>
@@ -1913,7 +1913,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
                 <div
                   key={al.id}
                   onClick={() => setAlumnoSeleccionadoDetalle(al)}
-                  className="bg-slate-950/90 ring-1 ring-white/10 hover:ring-white/30 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
+                  className="bg-[#090d12]/90 ring-1 ring-white/[0.07] hover:ring-white/30 rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all group"
                 >
                   <div className="w-12 h-12 bg-white/5 ring-1 ring-white/10 rounded-2xl flex items-center justify-center text-2xl shrink-0 overflow-hidden group-hover:scale-105 transition-transform">
                     <ProfileAvatar value={al.avatar} />
@@ -3792,7 +3792,7 @@ function CoachDashboard({ session, profile, notify }) {
     const enCurso = esClaseEnCurso(r);
     const bloque = r.disponibilidad;
     return (
-      <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div key={r.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
           <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
             <ProfileAvatar value={r.profiles?.avatar || '👤'} />
@@ -4086,7 +4086,7 @@ function CoachDashboard({ session, profile, notify }) {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2" aria-label="Pendientes de gestión">
-        <div className="bg-slate-900/60 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-300"><MessageSquarePlus className="w-5 h-5" /></div>
@@ -4128,7 +4128,7 @@ function CoachDashboard({ session, profile, notify }) {
           </button>
         </div>
 
-        <div className="bg-slate-900/60 ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-300"><Dumbbell className="w-5 h-5" /></div>
@@ -4269,7 +4269,7 @@ function CoachDashboard({ session, profile, notify }) {
       )}
 
       {activeTab === 'agenda' && (
-        <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+        <div ref={agendaSectionRef} id="coach-agenda" className="scroll-mt-24 bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-black text-white">
@@ -4472,7 +4472,7 @@ function CoachDashboard({ session, profile, notify }) {
                 <p className="border-t border-white/10 pt-3 text-[11px] text-slate-400">Para alguien sin cuenta, cambia “Tipo de cliente” a “Cliente sin cuenta” y completa sus datos. Si el alumno no aparece, usa el buscador antes de seleccionar.</p>
               </div>
             </details>
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
               <p className="rounded-xl bg-cyan-500/10 p-3 text-[11px] leading-relaxed text-cyan-100 ring-1 ring-cyan-400/20">
                 Esto crea bloques en tu agenda; no asigna alumnos. Para dejar una clase confirmada, usa Asignación Directa.
@@ -4550,7 +4550,7 @@ function CoachDashboard({ session, profile, notify }) {
               </form>
             </div>
 
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa de Clases
               </h3>
@@ -4881,7 +4881,7 @@ function CoachDashboard({ session, profile, notify }) {
             </div>
           </div>
 
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+          <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
             <h2 className="text-lg font-black mb-1 text-white">Próximos bloques ({bloquesFuturos.length})</h2>
             <p className="text-xs text-slate-400 mb-4">Los bloques que ya comenzaron o vencieron no aparecen en esta lista.</p>
             <div className="space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
@@ -4892,7 +4892,7 @@ function CoachDashboard({ session, profile, notify }) {
                   No hay bloques próximos. Publica disponibilidad para nuevas fechas.
                 </p>
               ) : bloquesFuturos.map((d) => (
-                <div key={d.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 flex items-center justify-between">
+                <div key={d.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="text-xs font-black text-white capitalize">{formatFechaBonita(d.fecha)} • {d.hora_inicio?.slice(0, 5)}</p>
                     <p className={`text-[11px] ${temaActual.textPrimary} font-semibold mt-0.5`}>{d.modalidad || 'Presencial'} • Ubicación: {d.ubicacion} • Máx: {d.cupos_max || 1}</p>
@@ -4913,7 +4913,7 @@ function CoachDashboard({ session, profile, notify }) {
       {activeTab === 'cargas' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-6">
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 flex items-center justify-between shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 flex items-center justify-between shadow-xl">
               <div>
                 <h2 className="text-base font-black text-white">Importar agenda y entrenamientos</h2>
                 <p className="text-sm text-slate-300">Carga clases y planes desde Excel/CSV</p>
@@ -4926,7 +4926,7 @@ function CoachDashboard({ session, profile, notify }) {
               </button>
             </div>
 
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <h2 className="text-lg font-black text-white">{planEditandoId ? 'Editar entrenamiento asignado' : 'Asignar entrenamiento al alumno'}</h2>
               <form onSubmit={registrarCarga} className="space-y-3.5">
                 <select
@@ -5062,7 +5062,7 @@ function CoachDashboard({ session, profile, notify }) {
 
           <div className="space-y-4">
             {historialAlumno.length > 0 && <ProgressChart records={historialAlumno} tema={temaActual} />}
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
               <h2 className="text-base font-black mb-3 text-white">Entrenamientos asignados</h2>
               {!alumnoSeleccionado ? (
                 <p className="text-xs text-slate-400">Selecciona un alumno para revisar sus entrenamientos.</p>
@@ -5073,7 +5073,7 @@ function CoachDashboard({ session, profile, notify }) {
                   {entrenamientosAlumno.map((plan) => {
                     const realizado = historialAlumno.some((registro) => registro.entrenamiento_asignado_id === plan.id);
                     return (
-                      <div key={plan.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
+                      <div key={plan.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-3.5">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className={`text-sm font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
@@ -5109,7 +5109,7 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
               )}
             </div>
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
               <h2 className="text-base font-black mb-3 text-white">Valoraciones de clases</h2>
               {!alumnoSeleccionado ? (
                 <p className="text-xs text-slate-400">Selecciona un alumno para revisar sus valoraciones.</p>
@@ -5120,7 +5120,7 @@ function CoachDashboard({ session, profile, notify }) {
                   {resenasAlumno.map((resena, index) => {
                     const autorResena = alumnos.find((alumno) => alumno.id === resena.alumno_id);
                     return (
-                      <div key={`${resena.reserva_id || 'resena'}-${index}`} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5">
+                      <div key={`${resena.reserva_id || 'resena'}-${index}`} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-3.5">
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-1" aria-label={`${resena.estrellas} de 5 estrellas`}>
                             {[1, 2, 3, 4, 5].map((estrella) => (
@@ -5143,7 +5143,7 @@ function CoachDashboard({ session, profile, notify }) {
                 </div>
               )}
             </div>
-            <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
               <h2 className="text-base font-black mb-3 text-white">Resultados reales del atleta</h2>
               {!alumnoSeleccionado ? (
                 <p className="text-xs text-slate-400">Selecciona un alumno arriba para ver su gráfico y registros automáticamente.</p>
@@ -5152,7 +5152,7 @@ function CoachDashboard({ session, profile, notify }) {
               ) : (
                 <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                   {historialAlumno.map((h) => (
-                    <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-3.5 space-y-1.5">
+                    <div key={h.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-3.5 space-y-1.5">
                       <div className="flex justify-between items-center">
                         <div>
                           <p className={`text-sm font-black ${temaActual.textPrimary}`}>{h.ejercicio}</p>
@@ -5176,7 +5176,7 @@ function CoachDashboard({ session, profile, notify }) {
 
       {activeTab === 'notas' && (
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+          <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
             <h2 className="text-lg font-black text-white">Enviar Comunicado</h2>
             <form onSubmit={publicarComunicado} className="space-y-3.5">
               <select value={destinatarioNota} onChange={(e) => setDestinatarioNota(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white">
@@ -5188,14 +5188,14 @@ function CoachDashboard({ session, profile, notify }) {
               <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-95 transition-all shadow-lg`}>Enviar Aviso</button>
             </form>
           </div>
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+          <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
             <h2 className="text-lg font-black text-white">Avisos Enviados</h2>
             {cargandoCoach ? (
               <SkeletonList rows={2} label="Cargando avisos…" />
             ) : comunicados.length === 0 ? (
               <EmptyState icon={Send} title="Aún no has enviado avisos" description="Los comunicados que publiques aparecerán aquí." />
             ) : comunicados.map((c) => (
-              <div key={c.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex justify-between">
+              <div key={c.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex justify-between">
                 <div><h3 className="font-black text-white text-sm">{c.titulo}</h3><p className="text-xs text-slate-300 mt-1 leading-relaxed">{c.contenido}</p></div>
                 <button onClick={() => eliminarComunicado(c.id)} className="text-slate-500 hover:text-rose-400"><Trash className="w-4 h-4" /></button>
               </div>
@@ -5719,7 +5719,7 @@ function StudentDashboard({ session, profile, notify }) {
       </nav>
 
       {activeTab === 'mis-reservas' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+        <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
           <h3 className="text-lg font-black mb-4 text-white">Mis Clases</h3>
           {cargandoDatos ? (
             <SkeletonList rows={3} label="Cargando tus clases…" />
@@ -5749,7 +5749,7 @@ function StudentDashboard({ session, profile, notify }) {
                 {reservasProximas.length === 0 ? (
                   <p className="text-xs text-slate-400 bg-slate-950/60 rounded-xl p-4">No tienes clases próximas.</p>
                 ) : reservasProximas.map((r) => (
-                  <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div key={r.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="font-black text-white capitalize text-base">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                       <p className="text-sm text-slate-300 mt-1">
@@ -5779,7 +5779,7 @@ function StudentDashboard({ session, profile, notify }) {
                   {reservasFinalizadas.map((r) => {
                     const yaReseno = resenasEnviadas.includes(r.id);
                     return (
-                      <div key={r.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div key={r.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <p className="font-black text-white capitalize text-base">{formatFechaBonita(r.disponibilidad?.fecha)} • {r.disponibilidad?.hora_inicio?.slice(0, 5)}</p>
                           <p className="text-sm text-slate-300 mt-1">
@@ -5824,7 +5824,7 @@ function StudentDashboard({ session, profile, notify }) {
 
       {activeTab === 'progreso' && (
         <div className="space-y-5">
-          <section className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl space-y-3">
+          <section className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl space-y-3">
             <div>
               <h3 className="text-lg font-black text-white">Entrenamientos indicados por tu coach</h3>
               <p className="text-xs text-slate-400 mt-1">Las cargas planificadas no cuentan como récord. Registra el resultado real al completar cada ejercicio.</p>
@@ -5842,7 +5842,7 @@ function StudentDashboard({ session, profile, notify }) {
                 {misEntrenamientos.map((plan) => {
                   const completado = miHistorial.some((registro) => registro.entrenamiento_asignado_id === plan.id);
                   return (
-                    <div key={plan.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div key={plan.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <p className={`font-black ${temaActual.textPrimary}`}>{plan.ejercicio}</p>
                         <p className="text-xs text-slate-300 mt-0.5">{plan.fecha} • {plan.series} × {plan.repeticiones_min || plan.repeticiones}{(plan.repeticiones_max || plan.repeticiones) !== (plan.repeticiones_min || plan.repeticiones) ? `–${plan.repeticiones_max}` : ''} reps • {plan.peso_objetivo_kg == null ? 'Peso libre' : `${plan.peso_objetivo_kg} kg objetivo`}</p>
@@ -5862,7 +5862,7 @@ function StudentDashboard({ session, profile, notify }) {
             )}
           </section>
           {miHistorial.length > 0 && <ProgressChart records={miHistorial} tema={temaActual} />}
-          <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 shadow-xl">
+          <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 shadow-xl">
             <h3 className="text-lg font-black mb-4 text-white">Mi Historial de Levantamientos</h3>
             {cargandoDatos ? (
               <SkeletonList rows={2} label="Cargando tu historial…" />
@@ -5875,7 +5875,7 @@ function StudentDashboard({ session, profile, notify }) {
             ) : (
               <div className="space-y-3">
                 {miHistorial.map((h) => (
-                  <div key={h.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4 space-y-2">
+                  <div key={h.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 space-y-2">
                     <div className="flex justify-between items-center">
                       <div>
                         <p className={`font-black ${temaActual.textPrimary}`}>{h.ejercicio}</p>
@@ -5915,10 +5915,10 @@ function StudentDashboard({ session, profile, notify }) {
       {activeTab === 'coach' && <CoachProfileCard />}
 
       {activeTab === 'notas' && (
-        <div className="bg-slate-900/60 backdrop-blur-xl ring-1 ring-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
+        <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
           <h3 className="text-lg font-black mb-2 text-white">Comunicados de Carlos</h3>
           {misNotas.map((n) => (
-            <div key={n.id} className="bg-slate-950/90 ring-1 ring-white/10 rounded-2xl p-4">
+            <div key={n.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4">
               <h4 className="font-black text-white text-sm">{n.titulo}</h4>
               <p className="text-xs text-slate-300 mt-1 leading-relaxed">{n.contenido}</p>
             </div>
