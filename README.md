@@ -1,113 +1,86 @@
-# CC Athletics
+<div align="center">
 
-Plataforma web de gestión de entrenamiento para conectar el trabajo del coach con el seguimiento del alumno. Centraliza clases, planificación, resultados y feedback en una experiencia adaptable a móvil y escritorio.
+# CC Athletics — Coach Fit App
 
-## Propósito
+**Plataforma PWA de alto rendimiento para entrenadores personales y alumnos.**  
+Agenda inteligente, standby y reprogramación de clases, seguimiento de cargas y notificaciones automáticas.
 
-CC Athletics ayuda a organizar la operación diaria de un servicio de entrenamiento personal: el coach planifica y acompaña; el alumno consulta sus clases y registra su progreso real.
+[![Abrir App en Vivo](https://img.shields.io/badge/Abrir_App_en_Vivo-coach--fit--app.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=white)](https://coach-fit-app.vercel.app)
 
-## Funcionalidades
+![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Auth_&_DB-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+![PWA Ready](https://img.shields.io/badge/PWA-Instalable_M%C3%B3vil_y_PC-a3e635?style=flat-square)
 
-### Coach
+</div>
 
-- Consultar y administrar la agenda de clases, con vistas semanal y de lista, filtros y búsqueda.
-- Publicar horarios recurrentes y programar clases para alumnos o clientes externos.
-- Editar o cancelar clases y enviar avisos relacionados con los cambios.
-- Asignar entrenamientos con uno o varios ejercicios, incluyendo series, repeticiones, carga objetivo y notas técnicas.
-- Consultar el directorio y las fichas de alumnos, junto con su historial de resultados y feedback.
-- Importar clases y entrenamientos desde hojas de cálculo y exportar reportes de asistencia.
-- Publicar comunicados para alumnos.
+---
 
-### Alumno
+## Vista rápida
 
-- Consultar clases próximas y finalizadas, cancelar una reserva futura y revisar el historial de una clase.
-- Dejar una valoración después de completar una clase.
-- Consultar el plan asignado por el coach y registrar por separado el resultado real de cada ejercicio.
-- Revisar el historial de cargas, gráficos de progreso y notas asociadas a sus resultados.
-- Leer los comunicados del coach.
+> **¿Quieres mostrar capturas aquí?** Sube tus imágenes a `docs/screenshots/` (`login.png`, `coach.png`, `alumno.png`) y se mostrarán automáticamente en esta galería.
 
-### Cuenta y experiencia
+| Login | Panel del Coach | Panel del Alumno |
+| :---: | :---: | :---: |
+| *Captura pendiente (`docs/screenshots/login.png`)* | *Captura pendiente (`docs/screenshots/coach.png`)* | *Captura pendiente (`docs/screenshots/alumno.png`)* |
 
-- Crear una cuenta de alumno, iniciar sesión y recuperar el acceso.
-- Editar el perfil y las preferencias visuales.
-- Usar una interfaz adaptable a móvil y escritorio, con metadatos de instalación web para dispositivos compatibles.
+---
 
-## Alcance actual
+## Qué hace cada rol
 
-El proyecto contiene el cliente web de CC Athletics y contempla dos roles: `coach` y `alumno`. El registro público crea cuentas de alumno; las cuentas de coach deben habilitarse mediante el proceso administrativo configurado en el backend.
+| Coach | Alumno |
+| :--- | :--- |
+| **Agenda completa** con filtros (Hoy, Próximas, Finalizadas, En standby, Todas) y exportación de reportes. | **Hero con cuenta regresiva** en vivo para la próxima clase y alertas de entrenamientos pendientes. |
+| **Horarios y asignación directa**: una clase, repetición semanal con atajos (*Solo esta semana*, *Próxima semana*, *4 semanas*, *Fin de mes*) o fechas puntuales. | **Mis Clases**: próximas sesiones, clases en standby pendientes de reprogramar y reseñas post-clase. |
+| **Standby y reprogramación**: pausa una clase con motivo/aviso y defínele nueva fecha cuando corresponda. | **Progreso y cargas**: registro de entrenamientos asignados y seguimiento de marcas. |
+| **Clientes sin cuenta**: agenda a alumnos externos enviando confirmación directa por correo. | **Perfil y avisos**: historial de notificaciones y ficha del coach. |
 
-El frontend se integra con Supabase para autenticación, datos y almacenamiento de avatares. Las notificaciones por correo y los recordatorios programados dependen de funciones y configuración del backend.
+---
 
-Este repositorio **no incluye actualmente el esquema completo de base de datos, las políticas RLS ni las funciones Edge de Supabase**; esos recursos se administran por separado y están excluidos por `.gitignore`. Para desplegar el proyecto en otro entorno, primero hay que preparar el backend con las tablas, permisos, almacenamiento y funciones que utiliza la aplicación.
+## Arquitectura
 
-La aplicación cuenta con un manifiesto web, pero no ofrece funcionamiento offline completo. Pagos, suscripciones y una aplicación móvil nativa no forman parte del alcance actual.
+```mermaid
+flowchart LR
+  User["Coach / Alumno (PC & Móvil PWA)"] --> UI["React 19 + Vite 8 + Tailwind 4"]
+  UI --> Auth["Supabase Auth & PostgreSQL (RLS)"]
+  UI --> Edge["Supabase Edge Functions"]
+  Edge --> Mail["Brevo / Resend (Correos HTML)"]
+  UI -. "Deploy continuo" .-> Vercel["Vercel"]
+```
 
-## Tecnologías
+---
 
-- React 19 y Vite 8
-- Supabase JavaScript SDK para autenticación y acceso al backend
-- Tailwind CSS 4 para estilos
-- Lucide React para iconografía
-- SheetJS (`xlsx`) para importar y exportar hojas de cálculo
+## Inicio rápido (desarrollo local)
 
-## Requisitos
-
-- Node.js `^20.19.0` o `>=22.12.0`
-- npm
-- Un proyecto Supabase configurado para la aplicación
-
-## Inicio local
-
-1. Instala las dependencias:
-
+1. **Clona el repositorio e instala dependencias:**
    ```bash
+   git clone https://github.com/jmanzanilla-devops/coach-fit-app.git
+   cd coach-fit-app
    npm install
    ```
 
-2. Crea un archivo `.env.local` en la raíz y configura las credenciales públicas del proyecto Supabase:
-
-   ```dotenv
-   VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-   VITE_SUPABASE_ANON_KEY=<publishable-or-anon-key>
+2. **Configura tus variables de entorno** en `.env.local`:
+   ```env
+   VITE_SUPABASE_URL=tu_url_de_supabase
+   VITE_SUPABASE_ANON_KEY=tu_anon_key_de_supabase
+   VITE_APP_URL=https://coach-fit-app.vercel.app
    ```
 
-   Usa únicamente la clave pública `anon`/publishable en el frontend. **Nunca incluyas una clave `service_role` en variables `VITE_*`, en el código del cliente ni en el repositorio.**
-
-3. Inicia el servidor de desarrollo:
-
+3. **Inicia el servidor local:**
    ```bash
    npm run dev
    ```
 
-## Comandos
+---
 
-| Comando | Descripción |
-| --- | --- |
-| `npm run dev` | Inicia Vite en modo desarrollo. |
-| `npm run build` | Genera la compilación de producción en `dist/`. |
-| `npm run preview` | Sirve localmente la compilación generada. |
-| `npm run lint` | Ejecuta ESLint sobre el proyecto. |
+## Documentación útil
 
-## Servicios del backend requeridos
+- [Manual para el coach: cómo agendar clases](docs/manual-agendar-clases.md)
+- [SQL de soporte para clases en standby](docs/sql/001_clase_standby.sql)
 
-- **Supabase Auth y base de datos:** perfiles y registros de clases, planificación, resultados, feedback y comunicados, con políticas de acceso por rol.
-- **Storage:** bucket `avatars` para fotos de perfil.
-- **Correo:** la aplicación invoca la función Edge `resend-email` para enviar avisos.
-- **Recordatorios de clases:** el backend puede programar el envío mediante `send-class-reminders`; requiere que la función y el programador estén configurados en Supabase.
+---
 
-Las claves privadas y los secretos de funciones deben permanecer en el backend, nunca en el cliente web.
-
-### Recuperación de contraseña
-
-El enlace de recuperación lo envía Supabase Auth. Que la solicitud sea aceptada por la API no confirma que el mensaje haya llegado al buzón. Si no se recibe, revisa spam/promociones, el remitente y la configuración SMTP de Auth, la plantilla de recuperación y que la URL de la aplicación esté permitida en la lista de redirecciones de Supabase Auth.
-
-## Estructura principal
-
-```text
-public/
-  manifest.json       Identidad de instalación web
-src/
-  App.jsx             Autenticación, vistas de coach y alumno
-  index.css           Estilos globales
-  main.jsx            Punto de entrada de React
-```
+<div align="center">
+  <sub>Construido para <strong>CC Athletics</strong> · Desplegado en Vercel</sub>
+</div>
