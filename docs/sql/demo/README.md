@@ -11,4 +11,4 @@
 Notas:
 - La Edge Function `resend-email` no existe en el proyecto demo: no se envían correos (la app lo tolera).
 - Para refrescar las fechas de la demo, vuelve a ejecutar `003_datos_demo.sql`.
-- Las políticas RLS de `002_seguridad.sql` están hechas para la demo; no son copia de producción.
+- Las políticas RLS de `002_seguridad.sql` son copia de producción; las funciones y el storage son equivalentes hechos para la demo.

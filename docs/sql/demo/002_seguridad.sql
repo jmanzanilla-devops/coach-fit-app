@@ -1,15 +1,16 @@
 -- =====================================================================
--- DEMO · Paso 2: seguridad (RLS), función de coach y alta de usuarios.
--- OJO: estas políticas fueron diseñadas para la DEMO a partir del uso
--- que hace la app; no son una copia de producción.
+-- DEMO · Paso 2: seguridad (RLS) idéntica a producción + funciones.
+-- Las políticas son copia exacta de las exportadas desde producción.
+-- Las funciones (es_coach, handle_new_user, coach_update_student_avatar)
+-- y las políticas de storage NO se exportaron: son equivalentes hechas
+-- para la demo.
 -- =====================================================================
 
-create or replace function public.es_coach()
+create or replace function public.is_coach()
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and rol = 'coach');
 $$;
 
--- Alta automática de perfil al registrarse (rol alumno por defecto)
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -27,11 +28,10 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
 for each row execute function public.handle_new_user();
 
--- El coach puede cambiar el avatar de un alumno (la app llama a este RPC)
 create or replace function public.coach_update_student_avatar(p_student_id uuid, p_avatar text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not public.es_coach() then raise exception 'Solo el coach puede hacerlo'; end if;
+  if not public.is_coach() then raise exception 'Solo el coach puede hacerlo'; end if;
   update public.profiles set avatar = p_avatar where id = p_student_id and rol = 'alumno';
 end $$;
 
@@ -48,78 +48,84 @@ alter table public.mensajes enable row level security;
 alter table public.configuracion_app enable row level security;
 alter table public.resenas_clases enable row level security;
 
--- profiles: cada uno ve/edita el suyo; el coach ve y edita todos; el alumno ve al coach
-create policy profiles_select on public.profiles for select to authenticated
-  using (id = auth.uid() or public.es_coach() or rol = 'coach');
-create policy profiles_update on public.profiles for update to authenticated
-  using (id = auth.uid() or public.es_coach()) with check (id = auth.uid() or public.es_coach());
-create policy profiles_insert on public.profiles for insert to authenticated
-  with check (id = auth.uid() and rol = 'alumno');
+-- comunicados
+create policy "Solo coach publica comunicados" on public.comunicados for all to public using (is_coach());
+create policy "Ver avisos globales, propios o todos si es coach" on public.comunicados for select to public
+  using ((alumno_id is null) or (auth.uid() = alumno_id) or is_coach());
 
--- disponibilidad: todos los autenticados leen; solo el coach escribe
-create policy disp_select on public.disponibilidad for select to authenticated using (true);
-create policy disp_write on public.disponibilidad for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
+-- configuracion_app
+create policy "Coach puede actualizar configuracion" on public.configuracion_app for update to public
+  using (auth.role() = 'authenticated');
+create policy "Todos pueden leer configuracion" on public.configuracion_app for select to public
+  using (auth.role() = 'authenticated');
 
--- reservas: el alumno gestiona las suyas; el coach todas
-create policy res_select on public.reservas for select to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
-create policy res_insert on public.reservas for insert to authenticated
-  with check (alumno_id = auth.uid() or public.es_coach());
-create policy res_update on public.reservas for update to authenticated
-  using (alumno_id = auth.uid() or public.es_coach()) with check (alumno_id = auth.uid() or public.es_coach());
-create policy res_delete on public.reservas for delete to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
+-- disponibilidad
+create policy "Cualquiera autenticado ve disponibilidad" on public.disponibilidad for select to authenticated using (true);
+create policy "Solo coach gestiona disponibilidad" on public.disponibilidad for all to public using (is_coach());
 
--- reservas_externas: solo coach
-create policy rext_all on public.reservas_externas for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
+-- ejercicios
+create policy "Permitir gestion de ejercicios solo al coach" on public.ejercicios for all to public using (is_coach());
+create policy "Permitir lectura de ejercicios a autenticados" on public.ejercicios for select to public
+  using (auth.role() = 'authenticated');
 
--- entrenamientos_asignados: coach todo; alumno lee y actualiza los suyos
-create policy ent_select on public.entrenamientos_asignados for select to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
-create policy ent_coach on public.entrenamientos_asignados for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
-create policy ent_update_alumno on public.entrenamientos_asignados for update to authenticated
-  using (alumno_id = auth.uid()) with check (alumno_id = auth.uid());
+-- entrenamientos_asignados
+create policy coaches_manage_assigned_workouts on public.entrenamientos_asignados for all to authenticated
+  using ((coach_id = auth.uid()) and exists (select 1 from profiles p where p.id = auth.uid() and p.rol = 'coach'))
+  with check ((coach_id = auth.uid()) and exists (select 1 from profiles p where p.id = auth.uid() and p.rol = 'coach'));
+create policy students_read_assigned_workouts on public.entrenamientos_asignados for select to authenticated
+  using (alumno_id = auth.uid());
 
--- historial_cargas: alumno ve/crea las suyas; coach todo
-create policy hist_select on public.historial_cargas for select to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
-create policy hist_insert on public.historial_cargas for insert to authenticated
-  with check (alumno_id = auth.uid() or public.es_coach());
-create policy hist_update on public.historial_cargas for update to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
-create policy hist_delete on public.historial_cargas for delete to authenticated
-  using (public.es_coach());
+-- historial_cargas
+create policy "Alumno puede agregar su feedback en cargas" on public.historial_cargas for update to public
+  using (auth.uid() = alumno_id);
+create policy "Alumno ve sus cargas, coach ve todas" on public.historial_cargas for select to public
+  using ((auth.uid() = alumno_id) or is_coach());
+create policy "Solo coach registra o edita cargas" on public.historial_cargas for all to public using (is_coach());
+create policy students_insert_own_workout_results on public.historial_cargas for insert to authenticated
+  with check ((alumno_id = auth.uid()) and (origen = 'alumno') and (entrenamiento_asignado_id is not null)
+    and exists (select 1 from entrenamientos_asignados a
+                where a.id = historial_cargas.entrenamiento_asignado_id and a.alumno_id = auth.uid()));
+create policy users_read_own_or_coached_workout_results on public.historial_cargas for select to authenticated
+  using ((alumno_id = auth.uid()) or exists (select 1 from entrenamientos_asignados a
+    where a.id = historial_cargas.entrenamiento_asignado_id and a.coach_id = auth.uid()));
 
--- comunicados: alumno lee los suyos y los generales (alumno_id null); coach todo
-create policy com_select on public.comunicados for select to authenticated
-  using (alumno_id = auth.uid() or alumno_id is null or public.es_coach());
-create policy com_write on public.comunicados for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
+-- mensajes
+create policy "Usuarios autenticados pueden enviar mensajes" on public.mensajes for insert to public
+  with check (auth.uid() = remitente_id);
+create policy "Usuarios autenticados pueden ver mensajes" on public.mensajes for select to public
+  using (auth.role() = 'authenticated');
 
--- ejercicios y configuración: todos leen; coach escribe
-create policy ejer_select on public.ejercicios for select to authenticated using (true);
-create policy ejer_write on public.ejercicios for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
-create policy conf_select on public.configuracion_app for select to authenticated using (true);
-create policy conf_write on public.configuracion_app for all to authenticated
-  using (public.es_coach()) with check (public.es_coach());
+-- profiles
+create policy "Editar perfil propio" on public.profiles for update to public using (auth.uid() = id);
+create policy "Usuarios autenticados leen perfiles" on public.profiles for select to authenticated using (true);
 
--- mensajes (chat retirado en la app; se mantiene por compatibilidad)
-create policy msg_select on public.mensajes for select to authenticated
-  using (remitente_id = auth.uid() or destinatario_id = auth.uid() or public.es_coach());
-create policy msg_insert on public.mensajes for insert to authenticated
-  with check (remitente_id = auth.uid());
+-- resenas_clases
+create policy "Permitir insertar reseñas propias" on public.resenas_clases for insert to public
+  with check (auth.uid() = alumno_id);
+create policy "Permitir leer reseñas" on public.resenas_clases for select to public using (true);
+create policy coaches_read_class_reviews on public.resenas_clases for select to authenticated
+  using (exists (select 1 from profiles p where p.id = auth.uid() and p.rol = 'coach'));
 
--- reseñas: alumno crea y ve las suyas; coach ve todas
-create policy rsn_select on public.resenas_clases for select to authenticated
-  using (alumno_id = auth.uid() or public.es_coach());
-create policy rsn_insert on public.resenas_clases for insert to authenticated
-  with check (alumno_id = auth.uid());
+-- reservas
+create policy "Alumno crea su propia reserva" on public.reservas for insert to public
+  with check ((auth.uid() = alumno_id) or is_coach());
+create policy "Cancelar/actualizar reserva propia o coach" on public.reservas for update to public
+  using ((auth.uid() = alumno_id) or is_coach());
+create policy "Eliminar reserva propia o si es coach" on public.reservas for delete to public
+  using ((auth.uid() = alumno_id) or is_coach());
+create policy "Permitir actualizar reservas propias o coach" on public.reservas for update to public
+  using ((auth.uid() = alumno_id) or is_coach());
+create policy "Ver reservas propias o todas si es coach" on public.reservas for select to public
+  using ((auth.uid() = alumno_id) or is_coach());
 
--- Storage: fotos de perfil legibles por todos; cada usuario sube en su carpeta
+-- reservas_externas
+create policy coaches_manage_external_reservations on public.reservas_externas for all to authenticated
+  using (exists (select 1 from profiles p where p.id = auth.uid() and p.rol = 'coach'))
+  with check ((coach_id = auth.uid()) and exists (select 1 from profiles p where p.id = auth.uid() and p.rol = 'coach'));
+create policy students_read_linked_external_reservations on public.reservas_externas for select to authenticated
+  using (alumno_id = auth.uid());
+
+-- Storage: fotos de perfil (no exportadas; equivalentes para la demo)
 create policy avatars_read on storage.objects for select using (bucket_id = 'avatars');
 create policy avatars_insert on storage.objects for insert to authenticated with check (bucket_id = 'avatars');
 create policy avatars_update on storage.objects for update to authenticated using (bucket_id = 'avatars');
