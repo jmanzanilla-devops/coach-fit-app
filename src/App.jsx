@@ -2240,6 +2240,7 @@ function CoachDashboard({ session, profile, notify }) {
   const [semanaAgenda, setSemanaAgenda] = useState(() => new Date());
   const [filtroAgendaAlumno, setFiltroAgendaAlumno] = useState('todos');
   const [filtroAgendaTexto, setFiltroAgendaTexto] = useState('');
+  const [mostrarFiltrosAgenda, setMostrarFiltrosAgenda] = useState(false);
   const [resenasReservasIds, setResenasReservasIds] = useState(null);
   const [alumnosConPlanIds, setAlumnosConPlanIds] = useState(null);
   const [errorResenasAgenda, setErrorResenasAgenda] = useState(false);
@@ -3670,7 +3671,7 @@ function CoachDashboard({ session, profile, notify }) {
     const enCurso = esClaseEnCurso(r);
     const bloque = r.disponibilidad;
     return (
-      <div key={r.id} className="bg-[#090d12]/90 ring-1 ring-white/[0.07] rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div key={r.id} className={`bg-[#090d12]/90 ring-1 ring-white/[0.07] border-l-4 ${r.standby ? 'border-l-amber-400' : finalizada ? 'border-l-slate-600' : enCurso ? 'border-l-emerald-400' : 'border-l-cyan-400'} rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4`}>
         <div className="flex items-start gap-3.5 min-w-0">
           <span className="w-11 h-11 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-2xl shrink-0">
             <ProfileAvatar value={r.profiles?.avatar || '👤'} />
@@ -3678,7 +3679,7 @@ function CoachDashboard({ session, profile, notify }) {
           <div className="min-w-0">
             <p className="font-black text-white text-sm sm:text-base truncate">{r.profiles?.nombre || 'Alumno sin nombre'}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-              <span className={`font-semibold ${temaActual.textPrimary}`}>
+              <span className={`font-semibold tabular-nums ${temaActual.textPrimary}`}>
                 {bloque?.hora_inicio?.slice(0, 5) || 'Hora pendiente'}
                 {bloque?.hora_fin && ` – ${bloque.hora_fin.slice(0, 5)}`}
               </span>
@@ -4019,9 +4020,18 @@ function CoachDashboard({ session, profile, notify }) {
                 {reservasFiltradas.length} {reservasFiltradas.length === 1 ? 'clase' : 'clases'} en la vista actual
               </p>
             </div>
-            <button onClick={exportarReporteCoach} className={`px-3.5 py-2.5 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-sm font-bold ${temaActual.textPrimary} flex items-center gap-2 active:scale-95 transition-all`}>
-              <FileText className="w-4 h-4" /> Exportar reporte
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={irAHorarios}
+                className={`px-3.5 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 rounded-xl text-sm font-black flex items-center gap-1.5 shadow-lg active:scale-95 transition-all`}
+              >
+                <Plus className="w-4 h-4" /> Agendar
+              </button>
+              <button onClick={exportarReporteCoach} className={`px-3.5 py-2.5 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-sm font-bold ${temaActual.textPrimary} flex items-center gap-2 active:scale-95 transition-all`}>
+                <FileText className="w-4 h-4" /> Exportar reporte
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clases por estado">
@@ -4059,7 +4069,17 @@ function CoachDashboard({ session, profile, notify }) {
             </button>
           )}
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]">
+          <div className="sm:hidden">
+            <button
+              type="button"
+              onClick={() => setMostrarFiltrosAgenda((v) => !v)}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#080c10] ring-1 ring-white/[0.08] text-xs font-bold text-slate-200"
+            >
+              <span className="flex items-center gap-2"><Search className="w-4 h-4 text-slate-400" /> Buscar o filtrar por alumno</span>
+              <span className="text-slate-400">{mostrarFiltrosAgenda ? 'Ocultar' : 'Mostrar'}</span>
+            </button>
+          </div>
+          <div className={`${mostrarFiltrosAgenda ? 'grid' : 'hidden sm:grid'} gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]`}>
             <label className="relative block">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
