@@ -4033,144 +4033,6 @@ function CoachDashboard({ session, profile, notify }) {
         </button>
       </div>
 
-      <section className="bg-gradient-to-r from-lime-950/45 via-slate-900/80 to-slate-900/70 ring-1 ring-lime-300/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="p-3 bg-lime-300/10 rounded-2xl text-lime-300 shrink-0"><Calendar className="w-6 h-6" /></div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-white">Próxima clase</h2>
-              {proximaReservaEnCurso && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  En curso
-                </span>
-              )}
-            </div>
-            {proximaReservaCoach ? (
-              <>
-                <p className="text-sm sm:text-base font-bold text-lime-100 mt-1">
-                  {proximaReservaCoach.profiles?.nombre || 'Alumno'}
-                  {' · '}
-                  {formatFechaBonita(proximaReservaCoach.disponibilidad?.fecha)}
-                  {' · '}
-                  {proximaReservaCoach.disponibilidad?.hora_inicio?.slice(0, 5)}
-                </p>
-                <p className="text-sm text-slate-300 mt-1">
-                  {proximaReservaCoach.disponibilidad?.modalidad || 'Presencial'}
-                  {proximaReservaCoach.disponibilidad?.ubicacion ? ` · ${proximaReservaCoach.disponibilidad.ubicacion}` : ''}
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-slate-300 mt-1">No hay clases futuras. Puedes agendar una clase o publicar horarios.</p>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={irAAgenda}
-            className="px-4 py-2.5 rounded-xl bg-white/5 ring-1 ring-white/15 text-sm font-bold text-white hover:bg-white/10"
-          >
-            Ver agenda
-          </button>
-          {!proximaReservaCoach && (
-            <button
-              type="button"
-              onClick={irAHorarios}
-              className={`px-4 py-2.5 rounded-xl bg-gradient-to-r ${temaActual.gradient} text-sm font-black text-slate-950`}
-            >
-              Agendar clase
-            </button>
-          )}
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2" aria-label="Pendientes de gestión">
-        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-300"><MessageSquarePlus className="w-5 h-5" /></div>
-              <div>
-                <h3 className="text-base font-black text-white">Feedback pendiente</h3>
-                <p className="text-sm text-slate-300 mt-1">Clases finalizadas sin valoración del alumno.</p>
-              </div>
-            </div>
-            <span className="text-xl font-black text-amber-200">
-              {Array.isArray(resenasReservasIds) ? clasesFeedbackPendiente.length : '—'}
-            </span>
-          </div>
-          {clasesFeedbackPendiente.length > 0 ? (
-            <ul className="space-y-2">
-              {clasesFeedbackPendiente.slice(0, 2).map((reserva) => (
-                <li key={reserva.id} className="flex justify-between gap-3 text-sm">
-                  <span className="font-semibold text-slate-100 truncate">{reserva.profiles?.nombre || 'Alumno'}</span>
-                  <span className="text-slate-300 whitespace-nowrap">{formatFechaBonita(reserva.disponibilidad?.fecha)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-400">
-              {errorResenasAgenda ? 'No se pudo cargar el estado de las valoraciones.' : 'No hay clases con feedback pendiente.'}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={!Array.isArray(resenasReservasIds) || clasesFeedbackPendiente.length === 0}
-            onClick={() => {
-              setFiltroAgenda('finalizadas');
-              setFiltroFeedbackAgenda('pendientes');
-              setAgendaVista('lista');
-              irAAgenda();
-            }}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/10 ring-1 ring-amber-400/25 text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Revisar clases pendientes
-          </button>
-        </div>
-
-        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-300"><Dumbbell className="w-5 h-5" /></div>
-              <div>
-                <h3 className="text-base font-black text-white">Alumnos sin planificación</h3>
-                <p className="text-sm text-slate-300 mt-1">Alumnos que aún no tienen entrenamientos asignados.</p>
-              </div>
-            </div>
-            <span className="text-xl font-black text-cyan-200">
-              {Array.isArray(alumnosConPlanIds) ? alumnosSinPlan.length : '—'}
-            </span>
-          </div>
-          {alumnosSinPlan.length > 0 ? (
-            <ul className="space-y-2">
-              {alumnosSinPlan.slice(0, 2).map((alumno) => (
-                <li key={alumno.id} className="text-sm font-semibold text-slate-100 truncate">{alumno.nombre || 'Alumno'}</li>
-              ))}
-              {alumnosSinPlan.length > 2 && (
-                <li className="text-xs text-slate-400">y {alumnosSinPlan.length - 2} más</li>
-              )}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-400">
-              {errorPlanesAgenda ? 'No se pudo cargar el estado de los entrenamientos.' : 'Todos los alumnos tienen un plan asignado.'}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={!Array.isArray(alumnosConPlanIds) || alumnosSinPlan.length === 0}
-            onClick={() => {
-              const alumno = alumnosSinPlan[0];
-              limpiarFormularioEntrenamiento();
-              setAlumnoSeleccionado(alumno.id);
-              fetchHistorialAlumno(alumno.id);
-              setActiveTab('cargas');
-            }}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-cyan-500/10 ring-1 ring-cyan-400/25 text-sm font-bold text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Asignar entrenamiento
-          </button>
-        </div>
-      </section>
 
       {/* BARRA DE NAVEGACIÓN FLOTANTE - ICONOS AMPLIADOS */}
       <div role="navigation" aria-label="Secciones del coach" className="hidden sm:grid lg:hidden sticky top-[4.75rem] z-30 grid-cols-5 gap-2 rounded-2xl bg-[#0b100d]/90 p-2 shadow-xl ring-1 ring-lime-300/10 backdrop-blur-xl">
@@ -5205,6 +5067,145 @@ function CoachDashboard({ session, profile, notify }) {
       )}
         </div>
       </div>
+
+      <section className="bg-gradient-to-r from-lime-950/45 via-slate-900/80 to-slate-900/70 ring-1 ring-lime-300/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="p-3 bg-lime-300/10 rounded-2xl text-lime-300 shrink-0"><Calendar className="w-6 h-6" /></div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-white">Próxima clase</h2>
+              {proximaReservaEnCurso && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  En curso
+                </span>
+              )}
+            </div>
+            {proximaReservaCoach ? (
+              <>
+                <p className="text-sm sm:text-base font-bold text-lime-100 mt-1">
+                  {proximaReservaCoach.profiles?.nombre || 'Alumno'}
+                  {' · '}
+                  {formatFechaBonita(proximaReservaCoach.disponibilidad?.fecha)}
+                  {' · '}
+                  {proximaReservaCoach.disponibilidad?.hora_inicio?.slice(0, 5)}
+                </p>
+                <p className="text-sm text-slate-300 mt-1">
+                  {proximaReservaCoach.disponibilidad?.modalidad || 'Presencial'}
+                  {proximaReservaCoach.disponibilidad?.ubicacion ? ` · ${proximaReservaCoach.disponibilidad.ubicacion}` : ''}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-slate-300 mt-1">No hay clases futuras. Puedes agendar una clase o publicar horarios.</p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={irAAgenda}
+            className="px-4 py-2.5 rounded-xl bg-white/5 ring-1 ring-white/15 text-sm font-bold text-white hover:bg-white/10"
+          >
+            Ver agenda
+          </button>
+          {!proximaReservaCoach && (
+            <button
+              type="button"
+              onClick={irAHorarios}
+              className={`px-4 py-2.5 rounded-xl bg-gradient-to-r ${temaActual.gradient} text-sm font-black text-slate-950`}
+            >
+              Agendar clase
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2" aria-label="Pendientes de gestión">
+        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-300"><MessageSquarePlus className="w-5 h-5" /></div>
+              <div>
+                <h3 className="text-base font-black text-white">Feedback pendiente</h3>
+                <p className="text-sm text-slate-300 mt-1">Clases finalizadas sin valoración del alumno.</p>
+              </div>
+            </div>
+            <span className="text-xl font-black text-amber-200">
+              {Array.isArray(resenasReservasIds) ? clasesFeedbackPendiente.length : '—'}
+            </span>
+          </div>
+          {clasesFeedbackPendiente.length > 0 ? (
+            <ul className="space-y-2">
+              {clasesFeedbackPendiente.slice(0, 2).map((reserva) => (
+                <li key={reserva.id} className="flex justify-between gap-3 text-sm">
+                  <span className="font-semibold text-slate-100 truncate">{reserva.profiles?.nombre || 'Alumno'}</span>
+                  <span className="text-slate-300 whitespace-nowrap">{formatFechaBonita(reserva.disponibilidad?.fecha)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-400">
+              {errorResenasAgenda ? 'No se pudo cargar el estado de las valoraciones.' : 'No hay clases con feedback pendiente.'}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!Array.isArray(resenasReservasIds) || clasesFeedbackPendiente.length === 0}
+            onClick={() => {
+              setFiltroAgenda('finalizadas');
+              setFiltroFeedbackAgenda('pendientes');
+              setAgendaVista('lista');
+              irAAgenda();
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/10 ring-1 ring-amber-400/25 text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Revisar clases pendientes
+          </button>
+        </div>
+
+        <div className="bg-[#121820]/85 ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-300"><Dumbbell className="w-5 h-5" /></div>
+              <div>
+                <h3 className="text-base font-black text-white">Alumnos sin planificación</h3>
+                <p className="text-sm text-slate-300 mt-1">Alumnos que aún no tienen entrenamientos asignados.</p>
+              </div>
+            </div>
+            <span className="text-xl font-black text-cyan-200">
+              {Array.isArray(alumnosConPlanIds) ? alumnosSinPlan.length : '—'}
+            </span>
+          </div>
+          {alumnosSinPlan.length > 0 ? (
+            <ul className="space-y-2">
+              {alumnosSinPlan.slice(0, 2).map((alumno) => (
+                <li key={alumno.id} className="text-sm font-semibold text-slate-100 truncate">{alumno.nombre || 'Alumno'}</li>
+              ))}
+              {alumnosSinPlan.length > 2 && (
+                <li className="text-xs text-slate-400">y {alumnosSinPlan.length - 2} más</li>
+              )}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-400">
+              {errorPlanesAgenda ? 'No se pudo cargar el estado de los entrenamientos.' : 'Todos los alumnos tienen un plan asignado.'}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!Array.isArray(alumnosConPlanIds) || alumnosSinPlan.length === 0}
+            onClick={() => {
+              const alumno = alumnosSinPlan[0];
+              limpiarFormularioEntrenamiento();
+              setAlumnoSeleccionado(alumno.id);
+              fetchHistorialAlumno(alumno.id);
+              setActiveTab('cargas');
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-cyan-500/10 ring-1 ring-cyan-400/25 text-sm font-bold text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Asignar entrenamiento
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
