@@ -28,7 +28,6 @@ import {
   Activity,
   AlertCircle,
   MessageSquarePlus,
-  FileText,
   Send,
   Mail,
   Lock,
@@ -3473,37 +3472,6 @@ function CoachDashboard({ session, profile, notify }) {
     fetchCoachData();
   };
 
-  const exportarReporteCoach = async () => {
-    const dataReporte = reservas.map((r) => ({
-      Fecha_Clase: r.disponibilidad?.fecha,
-      Hora: r.disponibilidad?.hora_inicio?.slice(0, 5),
-      Ubicacion: r.disponibilidad?.ubicacion,
-      Modalidad: r.disponibilidad?.modalidad || 'Presencial',
-      Alumno: r.profiles?.nombre,
-      WhatsApp: r.profiles?.telefono || 'No registrado',
-      Estado: r.standby ? 'En standby' : r.estado
-    }));
-    const ws = XLSX.utils.json_to_sheet(dataReporte);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'ReporteAsistencias');
-    XLSX.writeFile(wb, `Reporte_CC_Athletics_${new Date().toISOString().split('T')[0]}.xlsx`);
-
-    const filasHtml = dataReporte.slice(0, 15).map(
-      (item) => `<li><b>${item.Fecha_Clase}</b> (${item.Hora}) — ${item.Alumno} [${item.Modalidad}]</li>`
-    ).join('');
-
-    await enviarNotificacionCorreo({
-      to: profile?.email || session.user.email,
-      subject: `📊 Reporte de Asistencias • ${new Date().toLocaleDateString('es-CL')}`,
-      titulo: `Resumen de Asistencias (${dataReporte.length} registros)`,
-      cuerpoHtml: dataReporte.length > 0
-        ? `<ul style="padding-left:18px;margin:0;">${filasHtml}</ul>`
-        : '<p>No hay reservas registradas en el período.</p>'
-    });
-
-    notify('📊 Reporte Excel generado y enviado');
-  };
-
   const clasesFinalizadas = useMemo(() => reservas.filter((r) => {
     if (r.standby) return false;
     const fin = fechaHoraClase(r.disponibilidad?.fecha, r.disponibilidad?.hora_fin);
@@ -4027,9 +3995,6 @@ function CoachDashboard({ session, profile, notify }) {
                 className={`px-3.5 py-2.5 bg-gradient-to-r ${temaActual.gradient} text-slate-950 rounded-xl text-sm font-black flex items-center gap-1.5 shadow-lg active:scale-95 transition-all`}
               >
                 <Plus className="w-4 h-4" /> Agendar
-              </button>
-              <button onClick={exportarReporteCoach} className={`px-3.5 py-2.5 bg-white/5 hover:bg-white/10 ring-1 ring-white/10 rounded-xl text-sm font-bold ${temaActual.textPrimary} flex items-center gap-2 active:scale-95 transition-all`}>
-                <FileText className="w-4 h-4" /> Exportar reporte
               </button>
             </div>
           </div>
