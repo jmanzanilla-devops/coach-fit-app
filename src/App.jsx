@@ -2245,16 +2245,6 @@ function CoachDashboard({ session, profile, notify }) {
   const [errorResenasAgenda, setErrorResenasAgenda] = useState(false);
   const [errorPlanesAgenda, setErrorPlanesAgenda] = useState(false);
   const [fechaActual, setFechaActual] = useState(() => new Date());
-  const [recInicioFecha, setRecInicioFecha] = useState('');
-  const [recFinFecha, setRecFinFecha] = useState('');
-  const [recDias, setRecDias] = useState([1, 3, 5]);
-  const [recHoraDesde, setRecHoraDesde] = useState('08:00');
-  const [recHoraHasta, setRecHoraHasta] = useState('11:00');
-  const [recDuracionMin, setRecDuracionMin] = useState(60);
-  const [recUbicacion, setRecUbicacion] = useState('Gimnasio Edificio');
-  const [recModalidad, setRecModalidad] = useState('Presencial');
-  const [recCuposMax, setRecCuposMax] = useState(1);
-  const [publicandoHorarios, setPublicandoHorarios] = useState(false);
 
   const [dirModo, setDirModo] = useState('unica');
   const [dirAlumnoId, setDirAlumnoId] = useState('');
@@ -2504,10 +2494,6 @@ function CoachDashboard({ session, profile, notify }) {
     await fetchHistorialAlumno(alumnoSeleccionado);
   };
 
-  const toggleDiaRecurrente = (diaNum) => {
-    setRecDias((prev) => prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]);
-  };
-
   const toggleDiaAsignacion = (diaNum) => {
     setDirDias((prev) => prev.includes(diaNum) ? prev.filter((d) => d !== diaNum) : [...prev, diaNum]);
   };
@@ -2605,114 +2591,6 @@ function CoachDashboard({ session, profile, notify }) {
     setDirFechas((prev) => [...prev, ...fechasNuevas]
       .sort((a, b) => `${a.fecha}T${a.hora_inicio}`.localeCompare(`${b.fecha}T${b.hora_inicio}`)));
     notify(`Se agregaron ${fechasNuevas.length} ${fechasNuevas.length === 1 ? 'fecha' : 'fechas'} del período.`);
-  };
-
-  const generarBloquesRecurrentes = async (e) => {
-    e.preventDefault();
-    if (publicandoHorarios) return;
-    if (!recInicioFecha || !recFinFecha) return appAlert('Selecciona las fechas de inicio y término.');
-    if (recDias.length === 0) return appAlert('Selecciona al menos un día de la semana.');
-
-    const hoyStr = fechaLocalString();
-    if (recInicioFecha < hoyStr) {
-      appAlert('⚠️ No puedes publicar horarios en fechas pasadas.');
-      return;
-    }
-    if (recFinFecha < recInicioFecha) {
-      appAlert('La fecha de término debe ser posterior a la fecha de inicio.');
-      return;
-    }
-
-    const [hStart, mStart] = recHoraDesde.split(':').map(Number);
-    const [hEnd, mEnd] = recHoraHasta.split(':').map(Number);
-    const minDesde = hStart * 60 + mStart;
-    const minHasta = hEnd * 60 + mEnd;
-    const dur = Number(recDuracionMin);
-    const cupos = Number(recCuposMax);
-    if (minHasta <= minDesde || !Number.isInteger(dur) || dur <= 0 ||
-      !Number.isInteger(cupos) || cupos < 1 || cupos > 50) {
-      appAlert('Revisa el rango horario y la duración de las clases.');
-      return;
-    }
-
-    setPublicandoHorarios(true);
-    try {
-      const { data: existentes, error: errorExistentes } = await supabase
-        .from('disponibilidad')
-        .select('fecha, hora_inicio, hora_fin')
-        .gte('fecha', recInicioFecha)
-        .lte('fecha', recFinFecha);
-      if (errorExistentes) return appAlert('No se pudo consultar la agenda existente: ' + errorExistentes.message);
-
-      const nuevosBloques = [];
-      let omitidosExistentes = 0;
-      let omitidosPorCruce = 0;
-      let omitidosPorHoraPasada = 0;
-      const ahora = new Date();
-      const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
-      let cursor = new Date(`${recInicioFecha}T12:00:00`);
-      const limite = new Date(`${recFinFecha}T12:00:00`);
-
-      while (cursor <= limite) {
-        if (recDias.includes(cursor.getDay())) {
-          const fechaStr = fechaLocalString(cursor);
-          for (let t = minDesde; t + dur <= minHasta; t += dur) {
-            if (fechaStr === hoyStr && t <= minutosActuales) {
-              omitidosPorHoraPasada++;
-              continue;
-            }
-
-            const horaInicioStr = formatearMinutosHora(t);
-            const horaFinStr = formatearMinutosHora(t + dur);
-            const bloqueCruzado = (existentes || []).find((bloque) => {
-              if (bloque.fecha !== fechaStr) return false;
-              const inicioExistente = obtenerMinutosHora(bloque.hora_inicio?.slice(0, 5));
-              const finExistente = obtenerMinutosHora(bloque.hora_fin?.slice(0, 5));
-              return t < finExistente && t + dur > inicioExistente;
-            });
-
-            if (bloqueCruzado) {
-              const mismoHorario = bloqueCruzado.hora_inicio?.slice(0, 5) === horaInicioStr &&
-                bloqueCruzado.hora_fin?.slice(0, 5) === horaFinStr;
-              if (mismoHorario) omitidosExistentes++;
-              else omitidosPorCruce++;
-              continue;
-            }
-
-            nuevosBloques.push({
-              fecha: fechaStr,
-              hora_inicio: horaInicioStr,
-              hora_fin: horaFinStr,
-              ubicacion: recUbicacion,
-              modalidad: recModalidad,
-              cupos_max: cupos
-            });
-          }
-        }
-        cursor.setDate(cursor.getDate() + 1);
-      }
-
-      if (nuevosBloques.length === 0) {
-        const detalles = [
-          omitidosExistentes ? `${omitidosExistentes} ya existían` : '',
-          omitidosPorCruce ? `${omitidosPorCruce} se cruzaban con otros horarios` : '',
-          omitidosPorHoraPasada ? `${omitidosPorHoraPasada} ya habían comenzado` : ''
-        ].filter(Boolean);
-        return appAlert(detalles.length
-          ? `No se publicaron horarios. ${detalles.join('; ')}.`
-          : 'No se generaron horarios. Revisa los días seleccionados, el período y el rango horario.');
-      }
-
-      const { error } = await supabase.from('disponibilidad').insert(nuevosBloques);
-      if (error) return appAlert('No se pudieron publicar los horarios: ' + error.message);
-      const omitidos = omitidosExistentes + omitidosPorCruce + omitidosPorHoraPasada;
-      notify(`Se publicaron ${nuevosBloques.length} horarios.${omitidos ? ` Se omitieron ${omitidos} por duplicidad, cruces o porque ya habían comenzado.` : ''}`);
-      fetchCoachData();
-    } catch (error) {
-      appAlert('No se pudieron publicar los horarios: ' + (error instanceof Error ? error.message : 'Error inesperado.'));
-    } finally {
-      setPublicandoHorarios(false);
-    }
   };
 
   const asignarClaseDirectaCoach = async (e) => {
@@ -4318,12 +4196,11 @@ function CoachDashboard({ session, profile, notify }) {
                 <HelpCircle className="h-5 w-5 shrink-0 text-cyan-300" />
                 <span className="min-w-0">
                   <span className="block text-sm font-black text-cyan-100">Guía de agendamiento</span>
-                  <span className="mt-0.5 block text-[11px] text-slate-400">Horarios disponibles o citas directas · toca para abrir</span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400">Cómo agendar clases paso a paso · toca para abrir</span>
                 </span>
                 <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-cyan-300 transition-transform group-open:rotate-90" />
               </summary>
               <div className="space-y-3 border-t border-cyan-400/15 px-4 pb-4 pt-3 text-xs leading-relaxed text-slate-300">
-                <p><b className="text-white">Publicar Horarios</b> crea bloques de disponibilidad, pero no asigna alumnos ni ofrece reserva autónoma desde el portal del alumno. Para confirmar una cita, usa <b>Asignación Directa</b>.</p>
                 <p><b className="text-white">Asignación Directa</b> reserva clases para alumnos específicos y les envía una notificación.</p>
                 <ol className="list-inside list-decimal space-y-2 pl-1">
                   <li><b className="text-white">Elige alumno(s).</b> Puedes buscar y marcar varios. El orden de selección determina quién recibe el primer turno.</li>
@@ -4334,84 +4211,6 @@ function CoachDashboard({ session, profile, notify }) {
                 <p className="border-t border-white/10 pt-3 text-[11px] text-slate-400">Para alguien sin cuenta, cambia “Tipo de cliente” a “Cliente sin cuenta” y completa sus datos. Si el alumno no aparece, usa el buscador antes de seleccionar.</p>
               </div>
             </details>
-            <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
-              <h2 className="text-lg font-black text-white">Publicar Horarios</h2>
-              <p className="rounded-xl bg-cyan-500/10 p-3 text-[11px] leading-relaxed text-cyan-100 ring-1 ring-cyan-400/20">
-                Esto crea bloques en tu agenda; no asigna alumnos. Para dejar una clase confirmada, usa Asignación Directa.
-              </p>
-              <form onSubmit={generarBloquesRecurrentes} className="space-y-3">
-                <div className="grid min-w-0 grid-cols-2 gap-2">
-                  <label className="min-w-0 text-[11px] font-semibold text-slate-300">Fecha de inicio
-                    <input type="date" min={fechaLocalString()} required value={recInicioFecha} onChange={(e) => setRecInicioFecha(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
-                  </label>
-                  <label className="min-w-0 text-[11px] font-semibold text-slate-300">Fecha de término
-                    <input type="date" min={recInicioFecha || fechaLocalString()} required value={recFinFecha} onChange={(e) => setRecFinFecha(e.target.value)} className="mt-1 min-w-0 w-full max-w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2.5 py-2.5 text-sm text-white sm:px-3" />
-                  </label>
-                </div>
-                {/* SELECTOR DE DÍAS REDISEÑADO CON GRILLA Y TEMA ACTIVO */}
-                <fieldset className="min-w-0 space-y-1.5">
-                  <legend className="text-[11px] font-semibold text-slate-300">Días disponibles para agendar</legend>
-                  <div className="grid grid-cols-7 gap-1 bg-slate-950 p-1.5 rounded-2xl ring-1 ring-white/10">
-                  {diasSemanaLabels.map((d) => (
-                    <button
-                      key={d.num}
-                      type="button"
-                      onClick={() => toggleDiaRecurrente(d.num)}
-                      aria-pressed={recDias.includes(d.num)}
-                      className={`py-2 rounded-xl text-xs font-black transition-all ${
-                        recDias.includes(d.num)
-                          ? `bg-gradient-to-r ${temaActual.gradient} text-slate-950 shadow-md`
-                          : 'text-slate-400 hover:text-white bg-slate-900/60'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                  </div>
-                  <p className="text-[10px] text-slate-400" aria-live="polite">
-                    {recDias.length
-                      ? `Seleccionados: ${diasSemanaLabels.filter((dia) => recDias.includes(dia.num)).map((dia) => dia.label).join(', ')}`
-                      : 'Selecciona uno o más días para publicar.'}
-                  </p>
-                </fieldset>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Hora de inicio
-                    <input type="time" required value={recHoraDesde} onChange={(e) => setRecHoraDesde(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
-                  </label>
-                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Hora de término
-                    <input type="time" required value={recHoraHasta} onChange={(e) => setRecHoraHasta(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white" />
-                  </label>
-                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Duración
-                    <select value={recDuracionMin} onChange={(e) => setRecDuracionMin(e.target.value)} className="mt-1 min-w-0 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-2 py-2.5 text-xs text-white">
-                      <option value={60} className="bg-slate-950 text-white">60m</option>
-                      <option value={45} className="bg-slate-950 text-white">45m</option>
-                    </select>
-                  </label>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Modalidad
-                    <select value={recModalidad} onChange={(e) => setRecModalidad(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
-                      <option value="Presencial" className="bg-slate-950 text-white">📍 Presencial</option>
-                      <option value="Online" className="bg-slate-950 text-white">💻 Online</option>
-                    </select>
-                  </label>
-                  <label className="min-w-0 text-[10px] font-semibold text-slate-300">Cupos por clase
-                    <input type="number" min="1" max="50" required value={recCuposMax} onChange={(e) => setRecCuposMax(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                  </label>
-                </div>
-                <label className="block text-[10px] font-semibold text-slate-300">Ubicación o enlace
-                  <input type="text" required value={recUbicacion} onChange={(e) => setRecUbicacion(e.target.value)} className="mt-1 w-full bg-slate-950 ring-1 ring-white/10 rounded-xl px-3 py-2.5 text-xs text-white" />
-                </label>
-                <button
-                  type="submit"
-                  disabled={publicandoHorarios || recDias.length === 0}
-                  className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3 rounded-2xl text-xs active:scale-95 transition-all shadow-lg disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  {publicandoHorarios ? 'Publicando horarios...' : 'Publicar Horarios'}
-                </button>
-              </form>
-            </div>
-
             <div className="bg-[#121820]/85 backdrop-blur-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] rounded-3xl p-5 sm:p-6 space-y-3 shadow-xl">
               <h3 className="font-black text-sm text-cyan-400 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" /> Asignación Directa de Clases
