@@ -1658,13 +1658,13 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
-      <button onClick={onBack} className="px-4 py-2.5 bg-slate-900/90 ring-1 ring-white/10 rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:ring-white/30 transition-all">
+      <button onClick={onBack} className="min-h-11 px-4 py-2.5 bg-[#121820]/90 ring-1 ring-white/[0.08] rounded-2xl text-xs font-bold flex items-center gap-2 text-slate-200 hover:bg-[#19212c] hover:ring-white/20 transition-all">
         <ArrowLeft className={`w-4 h-4 ${temaActual.textPrimary}`} /> Volver al Panel
       </button>
 
-      <div className={`bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 ring-1 ${temaActual.ring} rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-2xl`}>
+      <div className={`bg-[#121820]/90 backdrop-blur-xl ring-1 ${temaActual.ring} border-t border-white/[0.12] rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-2xl shadow-black/35`}>
         <div className="flex items-center gap-4">
-          <div className="w-20 h-20 bg-slate-950 ring-2 ring-white/20 rounded-3xl flex items-center justify-center text-4xl shrink-0">
+          <div className="w-20 h-20 bg-[#080c10] shadow-inner ring-2 ring-white/15 rounded-3xl flex items-center justify-center text-4xl shrink-0">
             <ProfileAvatar value={avatar} />
           </div>
           <div className="min-w-0">
@@ -1673,9 +1673,9 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
           </div>
         </div>
 
-        <div className="bg-slate-950/80 ring-1 ring-white/10 rounded-2xl px-5 py-3 text-center shrink-0">
+        <div className="bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-5 py-3 text-center shrink-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1"><Trophy className="w-3.5 h-3.5 text-amber-400" /> Tope de Fuerza</p>
-          <p className={`text-2xl font-black ${temaActual.textPrimary} mt-0.5`}>{topeKgPerfil} kg</p>
+          <p className={`text-2xl font-black tabular-nums ${temaActual.textPrimary} mt-0.5`}>{topeKgPerfil} kg</p>
         </div>
       </div>
 
@@ -1688,7 +1688,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
               key={t.id}
               type="button"
               onClick={() => setTemaColor(t.id)}
-              className={`p-3.5 rounded-2xl ring-1 text-left flex items-center justify-between transition-all ${temaColor === t.id ? 'bg-white/10 ring-white/40 shadow-md' : 'bg-slate-950/60 ring-white/5 text-slate-400 hover:text-white'}`}
+              className={`p-3.5 rounded-2xl ring-1 text-left flex items-center justify-between transition-all ${temaColor === t.id ? 'bg-[#19212c] ring-white/30 shadow-md border-t border-white/15' : 'bg-[#080c10]/80 ring-white/[0.07] text-slate-400 hover:bg-[#161e28] hover:text-white'}`}
             >
               <div className="flex items-center gap-3">
                 <span className="w-5 h-5 rounded-full shrink-0 shadow-sm" style={{ backgroundColor: t.primary }} />
@@ -1705,7 +1705,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
         <form onSubmit={guardarPerfil} className="space-y-4">
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
             {avataresDisponibles.map((em) => (
-              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center ring-1 transition-all active:scale-95 ${avatar === em ? 'bg-white/10 ring-white/50 scale-105' : 'bg-slate-950 ring-white/5'}`}>
+              <button key={em} type="button" onClick={() => setAvatar(em)} className={`aspect-square rounded-2xl text-xl flex items-center justify-center ring-1 transition-all active:scale-95 ${avatar === em ? 'bg-[#19212c] ring-white/40 scale-105 shadow-md' : 'bg-[#080c10] ring-white/[0.07] hover:bg-[#161e28]'}`}>
                 {em}
               </button>
             ))}
@@ -1719,35 +1719,35 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nombre Completo</label>
-              <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+              <input type="text" required value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Edad</label>
-              <input type="number" min="10" max="100" value={edad} onChange={(e) => setEdad(e.target.value)} placeholder="Ej. 35" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+              <input type="number" min="10" max="100" value={edad} onChange={(e) => setEdad(e.target.value)} placeholder="Ej. 35" className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">WhatsApp</label>
-              <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="+56 9..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+              <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="+56 9..." className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Correo Electrónico</label>
-              <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+              <input type="email" required value={emailInput} onChange={(e) => setEmailInput(e.target.value)} className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
             </div>
           </div>
 
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Objetivo Principal</label>
-            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+            <input type="text" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej. Hipertrofia, Fuerza máxima" className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Lesiones o Restricciones Médicas (Opcional)</label>
-            <input type="text" value={lesiones} onChange={(e) => setLesiones(e.target.value)} placeholder="Ej. Molestia leve en hombro derecho" className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+            <input type="text" value={lesiones} onChange={(e) => setLesiones(e.target.value)} placeholder="Ej. Molestia leve en hombro derecho" className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Biografía y Antecedentes Deportivos</label>
-            <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos sobre tu experiencia previa..." className="w-full bg-slate-950 ring-1 ring-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
+            <textarea rows="3" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Cuéntale a Carlos sobre tu experiencia previa..." className="w-full bg-[#080c10] shadow-inner ring-1 ring-white/[0.08] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-emerald-500" />
           </div>
 
           <button type="submit" className={`w-full bg-gradient-to-r ${temaActual.gradient} text-slate-950 font-black py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg`}>Guardar Ficha y Preferencias</button>
