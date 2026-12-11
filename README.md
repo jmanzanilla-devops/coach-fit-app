@@ -19,11 +19,9 @@ Agenda inteligente, standby y reprogramación de clases, seguimiento de cargas y
 
 ## Vista rápida
 
-> **¿Quieres mostrar capturas aquí?** Sube tus imágenes a `docs/screenshots/` (`login.png`, `coach.png`, `alumno.png`) y se mostrarán automáticamente en esta galería.
-
 | Login | Panel del Coach | Panel del Alumno |
 | :---: | :---: | :---: |
-| *Captura pendiente (`docs/screenshots/login.png`)* | *Captura pendiente (`docs/screenshots/coach.png`)* | *Captura pendiente (`docs/screenshots/alumno.png`)* |
+| ![Login](docs/screenshots/login.png) | ![Panel del Coach](docs/screenshots/coach.png) | ![Panel del Alumno](docs/screenshots/alumno.png) |
 
 ---
 
