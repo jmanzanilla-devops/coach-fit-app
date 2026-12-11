@@ -1465,7 +1465,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#05080b] text-slate-100 flex flex-col font-sans selection:bg-lime-400 selection:text-slate-950 relative pb-28 sm:pb-8">
+    <div className="min-h-screen overflow-x-hidden bg-[#0b0f14] text-slate-100 flex flex-col font-sans selection:bg-lime-400 selection:text-slate-950 relative pb-28 sm:pb-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-56 -left-40 h-[480px] w-[480px] rounded-full bg-lime-400/[0.07] blur-[140px]" />
         <div className="absolute top-[38rem] -right-48 h-[520px] w-[520px] rounded-full bg-orange-500/[0.05] blur-[150px]" />
@@ -1663,7 +1663,7 @@ function UserProfileSettings({ session, profile, onUpdate, onBack, notify }) {
       </button>
 
       <div className={`bg-[#121820]/90 backdrop-blur-xl ring-1 ${temaActual.ring} border-t border-white/[0.12] rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-2xl shadow-black/35`}>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <div className="w-20 h-20 bg-[#080c10] shadow-inner ring-2 ring-white/15 rounded-3xl flex items-center justify-center text-4xl shrink-0">
             <ProfileAvatar value={avatar} />
           </div>
@@ -1849,7 +1849,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
       {alumnoSeleccionadoDetalle ? (
         <div className="bg-slate-900/75 backdrop-blur-2xl ring-1 ring-white/20 rounded-3xl p-6 sm:p-7 space-y-6 shadow-2xl animate-fadeIn">
           <div className="flex items-center justify-between border-b border-white/10 pb-5">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
               <span className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 ring-1 ring-white/20 flex items-center justify-center text-3xl overflow-hidden">
                 <ProfileAvatar value={alumnoSeleccionadoDetalle.avatar} />
               </span>
@@ -1866,7 +1866,7 @@ function CoachAlumnosView({ alumnos = [], tema, onBack, onUpdated }) {
             <button onClick={() => setAlumnoSeleccionadoDetalle(null)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition-all">Cerrar Ficha</button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
             <div className="bg-slate-950/90 ring-1 ring-white/5 rounded-2xl p-4">
               <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Edad</p>
               <p className="text-lg font-black text-white mt-1">{alumnoSeleccionadoDetalle.edad ? `${alumnoSeleccionadoDetalle.edad} años` : 'No registrada'}</p>
@@ -3983,18 +3983,18 @@ function CoachDashboard({ session, profile, notify }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <button
           type="button"
           aria-label={`Ver directorio de ${alumnos.length} alumnos`}
           onClick={() => setSubView('alumnos')}
-          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
+          className="group flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-4 rounded-2xl sm:rounded-3xl bg-[#121820]/85 p-3 sm:p-5 text-left shadow-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] backdrop-blur-xl hover:ring-lime-300/25"
         >
-          <div className="flex items-center gap-4">
-            <div className={`rounded-2xl bg-lime-300/10 p-3.5 ${temaActual.textPrimary} transition-transform group-hover:scale-110`}><Users className="h-7 w-7" /></div>
-            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Alumnos</p><p className="text-2xl font-black text-white mt-0.5">{alumnos.length}</p></div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div className={`rounded-2xl bg-lime-300/10 p-2 sm:p-3.5 w-fit ${temaActual.textPrimary} transition-transform group-hover:scale-110`}><Users className="h-5 w-5 sm:h-7 sm:w-7" /></div>
+            <div><p className="text-[10px] sm:text-xs uppercase font-bold tracking-wider text-slate-300 truncate">Alumnos</p><p className="text-lg sm:text-2xl font-black tabular-nums text-white mt-0.5">{alumnos.length}</p></div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
+          <ChevronRight className="hidden sm:block w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </button>
 
         <button
@@ -4006,13 +4006,13 @@ function CoachDashboard({ session, profile, notify }) {
             setSemanaAgenda(new Date());
             irAAgenda();
           }}
-          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
+          className="group flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-4 rounded-2xl sm:rounded-3xl bg-[#121820]/85 p-3 sm:p-5 text-left shadow-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] backdrop-blur-xl hover:ring-lime-300/25"
         >
-          <div className="flex items-center gap-4">
-            <div className="rounded-2xl bg-orange-400/10 p-3.5 text-orange-300 transition-transform group-hover:scale-110"><Flame className="h-7 w-7" /></div>
-            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases próximas</p><p className="text-2xl font-black text-white mt-0.5">{reservasActivas.length}</p></div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div className="rounded-2xl bg-orange-400/10 p-2 sm:p-3.5 w-fit text-orange-300 transition-transform group-hover:scale-110"><Flame className="h-5 w-5 sm:h-7 sm:w-7" /></div>
+            <div><p className="text-[10px] sm:text-xs uppercase font-bold tracking-wider text-slate-300 truncate">Próximas</p><p className="text-lg sm:text-2xl font-black tabular-nums text-white mt-0.5">{reservasActivas.length}</p></div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
+          <ChevronRight className="hidden sm:block w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </button>
 
         <button
@@ -4023,13 +4023,13 @@ function CoachDashboard({ session, profile, notify }) {
             setAgendaVista('lista');
             irAAgenda();
           }}
-          className="group flex w-full items-center justify-between rounded-3xl bg-slate-900/70 p-5 text-left shadow-xl ring-1 ring-white/10 backdrop-blur-xl hover:ring-lime-300/25"
+          className="group flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-4 rounded-2xl sm:rounded-3xl bg-[#121820]/85 p-3 sm:p-5 text-left shadow-xl ring-1 ring-white/[0.08] border-t border-white/[0.10] backdrop-blur-xl hover:ring-lime-300/25"
         >
-          <div className="flex items-center gap-4">
-            <div className="rounded-2xl bg-emerald-400/10 p-3.5 text-emerald-300 transition-transform group-hover:scale-110"><CheckCircle2 className="h-7 w-7" /></div>
-            <div><p className="text-xs uppercase font-bold tracking-wider text-slate-300">Clases finalizadas</p><p className="text-2xl font-black text-white mt-0.5">{clasesFinalizadas.length}</p></div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div className="rounded-2xl bg-emerald-400/10 p-2 sm:p-3.5 w-fit text-emerald-300 transition-transform group-hover:scale-110"><CheckCircle2 className="h-5 w-5 sm:h-7 sm:w-7" /></div>
+            <div><p className="text-[10px] sm:text-xs uppercase font-bold tracking-wider text-slate-300 truncate">Finalizadas</p><p className="text-lg sm:text-2xl font-black tabular-nums text-white mt-0.5">{clasesFinalizadas.length}</p></div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
+          <ChevronRight className="hidden sm:block w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
         </button>
       </div>
 
@@ -4074,7 +4074,7 @@ function CoachDashboard({ session, profile, notify }) {
                 <Icon className="h-5 w-5" />
                 {t.badge > 0 && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-300 px-1 text-[9px] font-black text-slate-950">{t.badge}</span>}
               </span>
-              <span className="text-[10px] font-bold">{t.label}</span>
+              <span className="text-[10px] font-bold">{t.id === 'reprogramar' ? 'Standby' : t.label}</span>
             </button>
           );
         })}
@@ -5713,7 +5713,7 @@ function StudentDashboard({ session, profile, notify }) {
                 <Icon className="h-5 w-5" />
                 {t.badge > 0 && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-300 px-1 text-[9px] font-black text-slate-950">{t.badge}</span>}
               </span>
-              <span className="text-[10px] font-bold">{t.label}</span>
+              <span className="text-[10px] font-bold">{t.id === 'reprogramar' ? 'Standby' : t.label}</span>
             </button>
           );
         })}
